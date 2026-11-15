@@ -73,6 +73,7 @@ const TYPES={
  pt:{label:"Prep Tank TDS",f:[["v","TDS (ppm)","number"]]},
  ft:{label:"Feed Tank TDS",f:[["v","TDS (ppm)","number"]]},
  rt:{label:"RO Tank TDS",f:[["v","TDS (ppm)","number"]]},
+ ls:{label:"Line Sample TDS",f:[["v","TDS (ppm)","number"],["sn","Sample point / note (optional)","text"]]},
  nt:{label:"Note",f:[["txt","Note","text"]]}
 };
 let cur="ts", items=[], db=null, canWrite=false, offline=false, editing=null, pend=null, selDay=undefined, serverRows=[], queue=[], limits={}, syncing=false, outConfirm=false, whenTouched=false, viewToday=true, tsRows=[], tsMonth="", tsQ={};
@@ -93,6 +94,7 @@ function build(type,f,ts){
  if(type==="pt")return `Preparation Tank measured at ${f.v} ppm TDS.`;
  if(type==="ft")return `Feed Tank measured at ${f.v} ppm TDS.`;
  if(type==="rt")return `RO Tank measured at ${f.v} ppm TDS.`;
+ if(type==="ls")return `Line sample measured at ${f.v} ppm TDS${f.sn?` (${f.sn})`:""}.`;
  return f.txt
 }
 
@@ -105,8 +107,8 @@ const ICO={
  stop:'<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>',
  note:'<svg viewBox="0 0 24 24"><path d="M5 19l1-4 9.5-9.5 3 3L9 18z"/></svg>'
 };
-const GROUPS=[["Transfer",["ts","te"]],["RO system",["rs","rp"]],["Measurements",["pt","ft","rt"]],["Other",["nt"]]];
-const KIND={ts:"start",rs:"start",te:"stop",rp:"stop",pt:"meas",ft:"meas",rt:"meas",nt:"note"};
+const GROUPS=[["Transfer",["ts","te"]],["RO system",["rs","rp"]],["Measurements",["pt","ft","rt","ls"]],["Other",["nt"]]];
+const KIND={ts:"start",rs:"start",te:"stop",rp:"stop",pt:"meas",ft:"meas",rt:"meas",ls:"meas",nt:"note"};
 const KICO={start:"play",stop:"stop",meas:"drop",note:"note"};
 function drawForm(){
  document.getElementById("chips").innerHTML=GROUPS.map(([g,ks])=>{const arr=ks.filter(k=>!editing||k===cur);if(!arr.length)return "";return `<div class="cgrp"><span class="cgl">${g}</span><div class="cgb">${arr.map(k=>`<button type="button" class="chip ${KIND[k]}${k===cur?" sel":""}" data-k="${k}">${TYPES[k].label}</button>`).join("")}</div></div>`}).join("");
@@ -131,7 +133,7 @@ function drawStatus(){
 }
 
 function limFlag(e){
- if(!["pt","ft","rt"].includes(e.type)||!e.f)return null;
+ if(!["pt","ft","rt","ls"].includes(e.type)||!e.f)return null;
  const r=lim(e.type,e.f.v);return r?(r.k==="high"?"above max "+r.b:"below min "+r.b):null;
 }
 function who(s){return String(s).split("@")[0]}
@@ -153,7 +155,7 @@ function drawLog(){
  el.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function draw(){drawStatus();drawDays();drawLog();drawChart()}
+function draw(){drawStatus();drawDays();drawLog();drawChart();if(!$("sampView").hidden)drawSamples()}
 
 async function copyDay(d,btn){
  const list=items.filter(e=>dayOf(e.ts)===d).sort((a,b)=>a.ts-b.ts);
@@ -179,7 +181,7 @@ document.getElementById("add").onclick=async()=>{
  const f={};
  for(const [id,lb,ty] of TYPES[cur].f){
   const v=document.getElementById("f_"+id).value.trim();
-  const optional=["why","ht","lt"].includes(id);
+  const optional=["why","ht","lt","sn"].includes(id);
   if(!v&&!optional){err.textContent=`Enter: ${lb}`;return}
   if(v)f[id]=ty==="number"?Number(v):v;
  }
@@ -281,7 +283,8 @@ function lastVal(t){const e=items.filter(x=>x.type===t).sort((a,b)=>b.ts-a.ts)[0
 function setView(v){
  if(v==="calc"&&!canWrite)v="main";
  if(v==="time"&&!isMe())v="main";
- $("mainView").hidden=v!=="main";$("calcView").hidden=v!=="calc";$("timeView").hidden=v!=="time";
+ $("mainView").hidden=v!=="main";$("calcView").hidden=v!=="calc";$("timeView").hidden=v!=="time";$("sampView").hidden=v!=="samp";
+ if(v==="samp"){sampMonth=curMonth();$("sampForm").hidden=!canWrite;sampTouched=false;syncSamp(true);drawSamples();scrollTo(0,0)}
  if(v==="time"){(async()=>{tsMonth=curMonth();await tsLoad();tsFill(dateISO(Date.now()));scrollTo(0,0)})()}
  if(v==="calc"){
   const fv=lastVal("ft"),rv=lastVal("rt");let used=false;
@@ -321,7 +324,7 @@ $("xlGo").onclick=async()=>{
  closeXl();await exportXlsx(keys);
 };
 ["cFeed","cRo","cTar","cVol"].forEach(id=>$(id).oninput=calc);
-const LKEYS=[["pt","Prep tank"],["ft","Feed tank"],["rt","RO tank"]];
+const LKEYS=[["pt","Prep tank"],["ft","Feed tank"],["rt","RO tank"],["ls","Line sample"]];
 function openLim(){
  $("limRows").innerHTML=LKEYS.map(([k,n])=>{const L=limits[k]||{};const nv=x=>(x!=null&&x!==""&&isFinite(Number(x)))?Number(x):"";const a=nv(L.min),b=nv(L.max);
   return '<div class="limrow"><b>'+n+'</b><div class="row"><div><label>Min (ppm)</label><input id="lmin_'+k+'" inputmode="decimal" value="'+a+'"></div><div><label>Max (ppm)</label><input id="lmax_'+k+'" inputmode="decimal" value="'+b+'"></div></div></div>'}).join("");
@@ -427,6 +430,7 @@ $("legend").onclick=e=>{const b=e.target.closest(".lgi");if(!b||b.classList.cont
 window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(drawChart,150)});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
 function syncWhen(force){
+ if(typeof syncSamp==="function")syncSamp(force);
  if(editing)return;
  const w=$("when");
  if(!force&&whenTouched)return;
@@ -566,6 +570,99 @@ async function exportTs(){
   await saveFile(base+".csv",new Blob([csv],{type:"text/csv"}));
  }
 }
+let sampMonth="",sampTouched=false;
+function syncSamp(force){const w=$("sampWhen");if(!w)return;if(!force&&(sampTouched||document.activeElement===w))return;const v=inputVal(Date.now());if(w.value!==v)w.value=v}
+function sampRows(){return items.filter(e=>e.type==="ls"&&e.f&&typeof e.f.v==="number"&&dateISO(e.ts).slice(0,7)===sampMonth).sort((a,b)=>a.ts-b.ts)}
+function sampHasStatus(){const L=limits.ls;return !!(L&&(L.min!=null||L.max!=null))}
+function sampStatus(v){const r=lim("ls",v);return r?[r.k==="high"?"High":"Low","bad"]:["OK","ok"]}
+function sampSummary(rows){const n=rows.length;if(!n)return null;const avg=Math.round(rows.reduce((a,e)=>a+e.f.v,0)/n*10)/10;return {n:n,avg:avg,out:sampHasStatus()?rows.filter(e=>lim("ls",e.f.v)).length:0}}
+function drawSamples(){
+ $("sampMonth").textContent=mlabel(sampMonth);
+ const rows=sampRows(),hs=sampHasStatus(),ed=canWrite;
+ const cls="srow "+(hs?(ed?"g5":"g4"):(ed?"g4x":"g3"));
+ $("sampHead").className=cls+" shead";
+ $("sampHead").innerHTML="<div>Date</div><div>Time</div><div>TDS (ppm)</div>"+(hs?"<div>Status</div>":"")+(ed?"<div></div>":"");
+ $("sampList").innerHTML=rows.length?rows.map(e=>{
+  const st=hs?sampStatus(e.f.v):null;
+  return '<div class="'+cls+'"><div>'+esc(dlabel(dateISO(e.ts)))+"</div><div>"+tOf(e.ts)+(e.pending?" \u23f3":"")+"</div><div><b>"+esc(e.f.v)+"</b></div>"+(hs?'<div class="st-'+st[1]+'">'+st[0]+"</div>":"")+(ed?'<div><button class="x" data-del="'+esc(e.id)+'" title="Delete">\u2715</button></div>':"")+"</div>";
+ }).join(""):'<div class="empty">No samples in this month</div>';
+ const s=sampSummary(rows);
+ $("sampSum").textContent=s?s.n+(s.n===1?" sample":" samples")+" \u00b7 Average "+s.avg+" ppm"+(s.out?" \u00b7 Out of limits: "+s.out:""):"";
+ $("sampList").querySelectorAll("[data-del]").forEach(b=>{b.onclick=()=>del(b.dataset.del,b)});
+}
+$("sampBtn").onclick=()=>setView("samp");
+$("sampBack").onclick=()=>setView("main");
+$("sampPrev").onclick=()=>{sampMonth=prevMonth(sampMonth);drawSamples()};
+$("sampNext").onclick=()=>{sampMonth=nextMonth(sampMonth);drawSamples()};
+$("sampWhen").addEventListener("input",()=>{sampTouched=true});
+$("sampSave").onclick=async()=>{
+ const err=$("sampErr"),ok=$("sampOk");err.textContent="";ok.textContent="";
+ const v=num($("sampV").value);
+ if(isNaN(v)||v<0){err.textContent="Enter the TDS value (ppm)";return}
+ const wv=$("sampWhen").value;if(!wv){err.textContent="Pick a date and time";return}
+ const ts=fromInput(wv),f={v:v};
+ const entry={id:uuid(),ts:ts,type:"ls",f:f,msg:build("ls",f,ts)};
+ try{
+  try{await api("POST","log",entry);await load()}
+  catch(e){if(e.net){qAdd(entry);draw()}else throw e}
+  sampMonth=dateISO(ts).slice(0,7);drawSamples();
+  $("sampV").value="";sampTouched=false;syncSamp(true);$("sampV").focus();
+  ok.textContent=queue.some(q=>q.id===entry.id)?"Saved on this device \u2014 will sync when you are online":"Saved \u2713";
+ }catch(e){err.textContent="Could not save the sample."}
+};
+$("sampV").onkeydown=e=>{if(e.key==="Enter")$("sampSave").click()};
+$("sampXl").onclick=()=>exportSampXlsx();
+$("sampPng").onclick=()=>exportSampPng();
+async function exportSampXlsx(){
+ const rows=sampRows(),hs=sampHasStatus(),s=sampSummary(rows);
+ const out=rows.map(e=>{const r={"Date":dateISO(e.ts),"Time":tOf(e.ts),"TDS (ppm)":e.f.v};if(hs)r["Status"]=sampStatus(e.f.v)[0];return r});
+ const avg={"Date":"AVERAGE","Time":"","TDS (ppm)":s?s.avg:""};if(hs)avg["Status"]="";out.push(avg);
+ const base="line-samples-"+sampMonth;
+ if(typeof XLSX!=="undefined"){
+  const ws=XLSX.utils.json_to_sheet(out);
+  ws["!cols"]=Object.keys(out[0]).map(()=>({wch:14}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Line samples");
+  const arr=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  await saveFile(base+".xlsx",new Blob([arr],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+ }else{
+  const cols=Object.keys(out[0]),q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const csv=String.fromCharCode(65279)+[cols.map(q).join(",")].concat(out.map(r=>cols.map(c=>q(r[c])).join(","))).join(String.fromCharCode(10));
+  await saveFile(base+".csv",new Blob([csv],{type:"text/csv"}));
+ }
+}
+function exportSampPng(){
+ const rows=sampRows(),hs=sampHasStatus(),s=sampSummary(rows);
+ const W=600,pad=24,titleH=92,headH=42,rowH=40,sumH=70;
+ const H=titleH+headH+Math.max(rows.length,1)*rowH+sumH+pad;
+ const sc=2,cv=document.createElement("canvas");cv.width=W*sc;cv.height=H*sc;
+ const c=cv.getContext("2d");c.scale(sc,sc);c.textBaseline="middle";
+ const F='Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+ c.fillStyle="#ffffff";c.fillRect(0,0,W,H);
+ c.textAlign="left";c.fillStyle="#0B1E2E";c.font="700 22px "+F;c.fillText("Line Sample TDS",pad,34);
+ c.fillStyle="#5B7185";c.font="500 14px "+F;c.fillText("Panorama Factory Station \u00b7 "+mlabel(sampMonth),pad,62);
+ const cols=hs?[["Date",pad+10,"left"],["Time",215,"left"],["TDS (ppm)",395,"right"],["Status",430,"left"]]:[["Date",pad+10,"left"],["Time",260,"left"],["TDS (ppm)",W-pad-14,"right"]];
+ let y=titleH;
+ c.fillStyle="#00B8B0";c.fillRect(pad,y,W-2*pad,headH);
+ c.fillStyle="#04202C";c.font="700 14px "+F;
+ cols.forEach(([h,x,al])=>{c.textAlign=al;c.fillText(h,x,y+headH/2)});
+ y+=headH;
+ if(!rows.length){c.fillStyle="#5B7185";c.textAlign="center";c.font="500 14px "+F;c.fillText("No samples in this month",W/2,y+rowH/2);y+=rowH}
+ rows.forEach((e,i)=>{
+  if(i%2===0){c.fillStyle="#F2F7FA";c.fillRect(pad,y,W-2*pad,rowH)}
+  const my=y+rowH/2;
+  c.fillStyle="#0B1E2E";c.font="500 14px "+F;
+  c.textAlign=cols[0][2];c.fillText(dlabel(dateISO(e.ts)),cols[0][1],my);
+  c.textAlign=cols[1][2];c.fillText(tOf(e.ts),cols[1][1],my);
+  c.textAlign=cols[2][2];c.font="700 14px "+F;c.fillText(String(e.f.v),cols[2][1],my);
+  if(hs){const st=sampStatus(e.f.v);c.textAlign="left";c.font="700 13px "+F;c.fillStyle=st[1]==="ok"?"#12936B":"#D6455A";c.fillText(st[0],cols[3][1],my)}
+  y+=rowH;
+ });
+ c.strokeStyle="#D5E1EA";c.lineWidth=1;c.strokeRect(pad,titleH,W-2*pad,y-titleH);
+ c.textAlign="left";c.fillStyle="#0B1E2E";c.font="600 14px "+F;
+ if(s)c.fillText(s.n+(s.n===1?" sample":" samples")+"   \u00b7   Average: "+s.avg+" ppm",pad,y+26);
+ if(s&&s.out){c.fillStyle="#D6455A";c.fillText("Out of limits: "+s.out,pad,y+50)}
+ cv.toBlob(b=>{if(b)saveFile("line-samples-"+sampMonth+".png",b)},"image/png");
+}
 async function saveFile(name,blob){
  let dl=null;try{dl=await claude.use("downloads")}catch(e){}
  if(dl){try{await dl.save({filename:name,data:blob})}catch(e){}return}
@@ -576,7 +673,7 @@ async function exportXlsx(keys){
  const set=new Set(keys);
  const list=items.filter(e=>set.has(dateISO(e.ts))).sort((a,b)=>a.ts-b.ts);
  if(!list.length)return;
- const N={ts:"Transfer Start",te:"Transfer End",rs:"RO Start",rp:"RO Stop",pt:"Prep Tank TDS",ft:"Feed Tank TDS",rt:"RO Tank TDS",nt:"Note"};
+ const N={ts:"Transfer Start",te:"Transfer End",rs:"RO Start",rp:"RO Stop",pt:"Prep Tank TDS",ft:"Feed Tank TDS",rt:"RO Tank TDS",ls:"Line Sample TDS",nt:"Note"};
  const rows=list.map(e=>{
   const f=e.f||{};
   const s=e.type==="te"?lastBefore("ts",e.ts):e.type==="rp"?lastBefore("rs",e.ts):null;

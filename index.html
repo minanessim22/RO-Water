@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💧</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <header class="top"><div class="brand"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="rgba(255,255,255,.2)"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#0b7fbf" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><div><h1 dir="rtl">محطة مصنع بانوراما</h1><div class="sub2">Panorama Factory Station · Shift Log</div></div></div><div class="who" id="who" hidden><span class="badge" id="roleBadge"></span><a href="#" id="logout">Log out</a></div></header>
@@ -33,7 +33,7 @@
 <div id="mainView">
 <div class="colA">
 <div class="card"><div class="grid" id="status"></div></div>
-<div class="right gap"><button class="sec" id="tsBtn" hidden>My timesheet</button> <button class="sec" id="limBtn" hidden>TDS limits</button> <button class="sec" id="calcBtn" hidden>Blend calculator</button></div>
+<div class="right gap"><button class="sec" id="tsBtn" hidden>My timesheet</button> <button class="sec" id="sampBtn">Line Sample</button> <button class="sec" id="limBtn" hidden>TDS limits</button> <button class="sec" id="calcBtn" hidden>Blend calculator</button></div>
 <div class="card"><div class="hrow"><div class="hl"><small class="msg tight">Showing</small><b id="histLabel"></b></div><span class="btns"><button class="sec" id="histBtn">🕒 History</button><button class="sec" id="xlBtn">⬇ Excel</button></span></div></div>
 
 <div class="card" id="formCard" hidden>
@@ -75,6 +75,24 @@
  <button class="main ghost" id="calcBack">← Back to log</button>
 </div>
 
+<div id="sampView" hidden>
+ <div class="card" id="sampForm">
+  <div class="hrow"><b class="calc-title">Line Sample TDS</b><button class="sec" id="sampBack">← Back to log</button></div>
+  <div class="row">
+   <div><label>TDS (ppm)</label><input id="sampV" inputmode="decimal" autocomplete="off"></div>
+   <div><label>Date and time (Cairo)</label><input type="datetime-local" id="sampWhen"></div>
+  </div>
+  <button class="main" id="sampSave">Save sample</button>
+  <div class="msg err" id="sampErr"></div><div class="msg" id="sampOk"></div>
+ </div>
+ <div class="card">
+  <div class="hrow"><button class="sec" id="sampPrev">◀</button><b id="sampMonth"></b><button class="sec" id="sampNext">▶</button></div>
+  <div class="srow g3 shead" id="sampHead"></div>
+  <div id="sampList"></div>
+  <div class="msg" id="sampSum"></div>
+  <div class="sbtns"><button class="sec" id="sampXl">⬇ Excel</button><button class="sec" id="sampPng">⬇ Image</button></div>
+ </div>
+</div>
 <div id="timeView" hidden>
  <div class="card">
   <div class="hrow"><b class="calc-title">My timesheet</b><button class="sec" id="tsBack">← Back to log</button></div>
@@ -138,6 +156,6 @@
  </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
