@@ -66,7 +66,7 @@ async function load(){
 }
 function lim(type,v){const L=limits[type];if(!L||typeof v!=="number")return null;if(L.min!=null&&v<L.min)return{k:"low",b:L.min};if(L.max!=null&&v>L.max)return{k:"high",b:L.max};return null}
 const TYPES={
- ts:{label:"Transfer Start",f:[["vol","Volume (L)","number"],["tds","TDS (ppm)","number"]]},
+ ts:{label:"Transfer Start",f:[["vol","Volume (L)","number"]]},
  te:{label:"Transfer End",f:[]},
  rs:{label:"RO Start",f:[["h","HTDS (ppm)","number"],["l","LTDS (ppm)","number"],["ht","HTDS water temp (°C) — optional","number"],["lt","LTDS water temp (°C) — optional","number"]]},
  rp:{label:"RO Stop",f:[["why","Reason (optional)","text"]]},
@@ -74,6 +74,7 @@ const TYPES={
  ft:{label:"Feed Tank TDS",f:[["v","TDS (ppm)","number"]]},
  rt:{label:"RO Tank TDS",f:[["v","TDS (ppm)","number"]]},
  ls:{label:"Line Sample TDS",f:[["v","TDS (ppm)","number"],["sn","Sample point / note (optional)","text"]]},
+ tl:{label:"Tank Level",f:[["l","Level (L)","number"]]},
  nt:{label:"Note",f:[["txt","Note","text"]]}
 };
 let cur="ts", items=[], db=null, canWrite=false, offline=false, editing=null, pend=null, selDay=undefined, serverRows=[], queue=[], limits={}, syncing=false, outConfirm=false, whenTouched=false, viewToday=true, tsRows=[], tsMonth="", tsQ={};
@@ -87,7 +88,7 @@ const fmt=n=>Number(n).toLocaleString("en-US");
 
 function lastBefore(type,ts){let r=null;for(const e of items){if(e.type===type&&e.ts<ts&&(!r||e.ts>r.ts))r=e}return r}
 function build(type,f,ts){
- if(type==="ts")return `Transfer Started: Prep Tank ➔ FPT (Volume: ${fmt(f.vol)} L, ${f.tds} ppm TDS).`;
+ if(type==="ts")return `Transfer Started: Prep Tank ➔ FPT (Volume: ${fmt(f.vol)} L${f.tds!=null?`, ${f.tds} ppm TDS`:""}).`;
  if(type==="te"){const s=lastBefore("ts",ts);const d=s?Math.round((ts-s.ts)/60000):null;return `Transfer Completed: Prep Tank ➔ FPT stopped${d!=null?` (${d} min duration)`:""}.`}
  if(type==="rs"){const t=v=>v!=null?" ("+v+" °C)":"";return `RO System Started: HTDS at ${f.h} ppm${t(f.ht)}, LTDS at ${f.l} ppm${t(f.lt)}.`}
  if(type==="rp"){const s=lastBefore("rs",ts);const d=s?Math.round((ts-s.ts)/60000):null;return `RO System Stopped${f.why?`: ${f.why}`:""}${d!=null?` (${d} min runtime)`:""}.`}
@@ -95,6 +96,7 @@ function build(type,f,ts){
  if(type==="ft")return `Feed Tank measured at ${f.v} ppm TDS.`;
  if(type==="rt")return `RO Tank measured at ${f.v} ppm TDS.`;
  if(type==="ls")return `Line sample measured at ${f.v} ppm TDS${f.sn?` (${f.sn})`:""}.`;
+ if(type==="tl")return `${TNAME[f.t]||"Tank"} level set to ${fmt(f.l)} L.`;
  return f.txt
 }
 
@@ -108,7 +110,7 @@ const ICO={
  note:'<svg viewBox="0 0 24 24"><path d="M5 19l1-4 9.5-9.5 3 3L9 18z"/></svg>'
 };
 const GROUPS=[["Transfer",["ts","te"]],["RO system",["rs","rp"]],["Measurements",["pt","ft","rt","ls"]],["Other",["nt"]]];
-const KIND={ts:"start",rs:"start",te:"stop",rp:"stop",pt:"meas",ft:"meas",rt:"meas",ls:"meas",nt:"note"};
+const KIND={ts:"start",rs:"start",te:"stop",rp:"stop",pt:"meas",ft:"meas",rt:"meas",ls:"meas",tl:"meas",nt:"note"};
 const KICO={start:"play",stop:"stop",meas:"drop",note:"note"};
 function drawForm(){
  document.getElementById("chips").innerHTML=GROUPS.map(([g,ks])=>{const arr=ks.filter(k=>!editing||k===cur);if(!arr.length)return "";return `<div class="cgrp"><span class="cgl">${g}</span><div class="cgb">${arr.map(k=>`<button type="button" class="chip ${KIND[k]}${k===cur?" sel":""}" data-k="${k}">${TYPES[k].label}</button>`).join("")}</div></div>`}).join("");
@@ -155,11 +157,11 @@ function drawLog(){
  el.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function draw(){drawStatus();drawDays();drawLog();drawChart();if(!$("sampView").hidden)drawSamples()}
+function draw(){drawStatus();drawDays();drawLog();drawChart();drawTanks();if(!$("sampView").hidden)drawSamples()}
 
 async function copyDay(d,btn){
  const list=items.filter(e=>dayOf(e.ts)===d).sort((a,b)=>a.ts-b.ts);
- const text="محطة مصنع بانوراما\n"+d+"\n\n"+list.map(e=>`${tOf(e.ts)} — ${e.msg}`).join("\n\n");
+ const text=d+"\n\n"+list.map(e=>`${tOf(e.ts)} — ${e.msg}`).join("\n\n");
  let ok=false;
  try{await navigator.clipboard.writeText(text);ok=true}catch(e){
   try{const t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove()}catch(e2){}
@@ -185,11 +187,16 @@ document.getElementById("add").onclick=async()=>{
   if(!v&&!optional){err.textContent=`Enter: ${lb}`;return}
   if(v)f[id]=ty==="number"?Number(v):v;
  }
+ if(cur==="ts"&&!(f.vol>0&&f.vol<=TCAP)){err.textContent="Volume must be between 1 and 5,000 L";return}
+ if(cur==="tl"){const cap=TCAPS[editing&&editing.f?editing.f.t:""]||TCAP;if(!(f.l>=0&&f.l<=cap)){err.textContent="Level must be between 0 and "+fmt(cap)+" L";return}}
+ if(!editing&&!whenTouched)syncWhen(true);
  const wv=document.getElementById("when").value;
  if(!wv){err.textContent="Pick a time";return}
  const ts=fromInput(wv);
+ if(editing&&editing.f){const ids=TYPES[cur].f.map(x=>x[0]);Object.keys(editing.f).forEach(k=>{if(k!=="tds"&&!ids.includes(k)&&f[k]===undefined)f[k]=editing.f[k]})}
+ if(cur==="ts"){const t=prepTdsAt(ts);if(t!=null)f.tds=t;else if(editing&&editing.f&&editing.f.tds!=null)f.tds=editing.f.tds}
  const entry={id:uuid(),ts,type:cur,f,msg:build(cur,f,ts)};
- if(!editing&&(KIND[cur]==="start"||KIND[cur]==="stop")&&!(await confirmEntry(entry)))return;
+ if(!editing&&(KIND[cur]==="start"||KIND[cur]==="stop")&&!(await confirmEntry(entry,cur==="ts"?transferNote(f.vol):"")))return;
  goDay(dateISO(ts));
  try{
   if(editing){
@@ -346,11 +353,11 @@ $("limGo").onclick=async()=>{
   limits=nl;writeCache();closeLim();draw();
  }catch(e){$("limMsg").textContent=e.net?"No connection.":"Could not save. Make sure the settings table was created in Supabase."}
 };
-function confirmEntry(entry){
+function confirmEntry(entry,extra){
  return new Promise(res=>{
   const m=document.getElementById("cfModal"),go=document.getElementById("cfGo"),no=document.getElementById("cfNo");
   document.getElementById("cfTitle").textContent="Confirm "+TYPES[entry.type].label;
-  document.getElementById("cfBody").textContent=tOf(entry.ts)+" \u00b7 "+entry.msg;
+  document.getElementById("cfBody").textContent=tOf(entry.ts)+" \u00b7 "+entry.msg+(extra?"\n"+extra:"");
   go.className="main "+KIND[entry.type];
   const done=v=>{m.hidden=true;go.onclick=no.onclick=m.onclick=null;res(v)};
   go.onclick=()=>done(true);no.onclick=()=>done(false);
@@ -599,6 +606,7 @@ $("sampSave").onclick=async()=>{
  const err=$("sampErr"),ok=$("sampOk");err.textContent="";ok.textContent="";
  const v=num($("sampV").value);
  if(isNaN(v)||v<0){err.textContent="Enter the TDS value (ppm)";return}
+ if(!sampTouched)syncSamp(true);
  const wv=$("sampWhen").value;if(!wv){err.textContent="Pick a date and time";return}
  const ts=fromInput(wv),f={v:v};
  const entry={id:uuid(),ts:ts,type:"ls",f:f,msg:build("ls",f,ts)};
@@ -663,6 +671,76 @@ function exportSampPng(){
  if(s&&s.out){c.fillStyle="#D6455A";c.fillText("Out of limits: "+s.out,pad,y+50)}
  cv.toBlob(b=>{if(b)saveFile("line-samples-"+sampMonth+".png",b)},"image/png");
 }
+const TCAP=5000,TCAPS={ft:5000,ro:5000,pt:5000,fp:6500},TANKS=[["ft","Feed"],["ro","RO"],["pt","Prep"],["fp","Final"]],TNAME={ft:"Feed tank",ro:"RO tank",pt:"Prep tank",fp:"Final product tank"};
+let tkCur="";
+function prepTdsAt(ts){let b=null;items.forEach(e=>{if(e.type==="pt"&&e.f&&typeof e.f.v==="number"&&e.ts<=ts&&(!b||e.ts>b.ts))b=e});return b?b.f.v:null}
+function tankLevels(){
+ const now=Date.now(),res={};
+ TANKS.forEach(([k])=>{
+  const sets=items.filter(e=>e.type==="tl"&&e.f&&e.f.t===k&&typeof e.f.l==="number"&&e.ts<=now).sort((a,b)=>a.ts-b.ts);
+  const base=sets[sets.length-1];
+  if(!base){res[k]=null;return}
+  let lv=base.f.l;
+  items.forEach(e=>{if(e.type==="ts"&&e.f&&typeof e.f.vol==="number"&&e.ts>=base.ts&&e.ts<=now){if(k==="pt")lv-=e.f.vol;if(k==="fp")lv+=e.f.vol}});
+  res[k]={l:lv,since:base.ts};
+ });
+ return res;
+}
+function transferNote(vol){
+ const L=tankLevels(),a=L.pt,b=L.fp,out=[];
+ if(a){out.push("Prep tank: "+fmt(a.l)+" L \u2192 "+fmt(a.l-vol)+" L");if(vol>a.l)out.push("\u26a0 Prep tank only has "+fmt(a.l)+" L")}
+ if(b){out.push("Final product tank: "+fmt(b.l)+" L \u2192 "+fmt(b.l+vol)+" L");if(b.l+vol>TCAPS.fp)out.push("\u26a0 Final tank would exceed "+fmt(TCAPS.fp)+" L")}
+ return out.join("\n");
+}
+function drawTanks(){
+ const L=tankLevels(),card=document.getElementById("tankCard");
+ if(!card)return;
+ card.classList.toggle("ro",!canWrite);
+ document.getElementById("tankSub").textContent=(canWrite?"Tap a tank to set its level \u00b7 max":"Max")+" 5,000 L (Final: 6,500 L)";
+ const last=t=>{let b=null;items.forEach(e=>{if(t.includes(e.type)&&(!b||e.ts>=b.ts))b=e});return b};
+ const reading={ft:"ft",ro:"rt",pt:"pt"};
+ TANKS.forEach(([k])=>{
+  const el=card.querySelector('.tk[data-t="'+k+'"]');if(!el)return;
+  const lv=L[k],w=el.querySelector(".tk-water"),pc=el.querySelector(".tk-pct"),lt=el.querySelector(".tk-l"),td=el.querySelector(".tk-tds");
+  if(!lv){w.style.height="0%";el.classList.add("unset");el.classList.remove("warn");pc.textContent=canWrite?"Set":"\u2014";lt.textContent="\u2014"}
+  else{
+   const cap=TCAPS[k],bad=lv.l<0||lv.l>cap,pct=Math.max(0,Math.min(100,lv.l/cap*100));
+   w.style.height=pct+"%";el.classList.remove("unset");el.classList.toggle("warn",bad);
+   pc.textContent=Math.round(pct)+"%";lt.textContent=fmt(Math.max(0,Math.min(cap,lv.l)))+" L"+(bad?" \u26a0":"");
+  }
+  const r=reading[k]?last([reading[k]]):null;td.textContent=r&&typeof r.f.v==="number"?r.f.v+" ppm":"";
+ });
+ const ro=last(["rs","rp"]),tr=last(["ts","te"]);
+ card.querySelector('.tk[data-t="ft"]').classList.toggle("flow",!!(ro&&ro.type==="rs"));
+ card.querySelector('.tk[data-t="pt"]').classList.toggle("flow",!!(tr&&tr.type==="ts"));
+}
+function openTank(k){
+ tkCur=k;const lv=tankLevels()[k];
+ $("tkTitle").textContent="Set "+TNAME[k]+" level";
+ $("tkMax").textContent=fmt(TCAPS[k]);$("tkFull").textContent="Full ("+fmt(TCAPS[k])+")";
+ $("tkV").value=lv?Math.round(Math.max(0,Math.min(TCAPS[k],lv.l))):"";
+ $("tkErr").textContent="";$("tkModal").hidden=false;$("tkV").focus();
+}
+function closeTank(){$("tkModal").hidden=true}
+async function saveEntry(entry){
+ try{await api("POST","log",entry);await load()}
+ catch(e){if(e.net){qAdd(entry);draw()}else throw e}
+}
+document.querySelectorAll("#tankCard .tk").forEach(b=>{b.onclick=()=>{if(canWrite)openTank(b.dataset.t)}});
+$("tkClose").onclick=closeTank;
+$("tkModal").onclick=e=>{if(e.target===$("tkModal"))closeTank()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTank()});
+$("tkEmpty").onclick=()=>{$("tkV").value=0};
+$("tkFull").onclick=()=>{$("tkV").value=TCAPS[tkCur]};
+$("tkV").onkeydown=e=>{if(e.key==="Enter")$("tkSave").click()};
+$("tkSave").onclick=async()=>{
+ const v=num($("tkV").value);
+ const cap=TCAPS[tkCur];
+ if(isNaN(v)||v<0||v>cap){$("tkErr").textContent="Enter a level between 0 and "+fmt(cap)+" L";return}
+ const ts=Math.floor(Date.now()/60000)*60000,f={t:tkCur,l:v};
+ try{await saveEntry({id:uuid(),ts:ts,type:"tl",f:f,msg:build("tl",f,ts)});closeTank()}
+ catch(e){$("tkErr").textContent="Could not save the level."}
+};
 async function saveFile(name,blob){
  let dl=null;try{dl=await claude.use("downloads")}catch(e){}
  if(dl){try{await dl.save({filename:name,data:blob})}catch(e){}return}
@@ -673,11 +751,11 @@ async function exportXlsx(keys){
  const set=new Set(keys);
  const list=items.filter(e=>set.has(dateISO(e.ts))).sort((a,b)=>a.ts-b.ts);
  if(!list.length)return;
- const N={ts:"Transfer Start",te:"Transfer End",rs:"RO Start",rp:"RO Stop",pt:"Prep Tank TDS",ft:"Feed Tank TDS",rt:"RO Tank TDS",ls:"Line Sample TDS",nt:"Note"};
+ const N={ts:"Transfer Start",te:"Transfer End",rs:"RO Start",rp:"RO Stop",pt:"Prep Tank TDS",ft:"Feed Tank TDS",rt:"RO Tank TDS",ls:"Line Sample TDS",tl:"Tank Level",nt:"Note"};
  const rows=list.map(e=>{
   const f=e.f||{};
   const s=e.type==="te"?lastBefore("ts",e.ts):e.type==="rp"?lastBefore("rs",e.ts):null;
-  return {"Date":dateISO(e.ts),"Time":tOf(e.ts),"Event":N[e.type]||e.type,"Volume (L)":f.vol??"","TDS (ppm)":f.tds??f.v??"","HTDS (ppm)":f.h??"","LTDS (ppm)":f.l??"","HTDS temp (°C)":f.ht??"","LTDS temp (°C)":f.lt??"","Duration (min)":s?Math.round((e.ts-s.ts)/60000):"","Note":f.why||f.txt||"","Message":e.msg};
+  return {"Date":dateISO(e.ts),"Time":tOf(e.ts),"Event":N[e.type]||e.type,"Volume (L)":f.vol??f.l??"","TDS (ppm)":f.tds??f.v??"","HTDS (ppm)":f.h??"","LTDS (ppm)":f.l??"","HTDS temp (°C)":f.ht??"","LTDS temp (°C)":f.lt??"","Duration (min)":s?Math.round((e.ts-s.ts)/60000):"","Note":f.why||f.txt||"","Message":e.msg};
  });
  const ks=[...set].sort();
  const base="plant-log-"+(ks.length===dayKeys().length?"all":ks.length===1?ks[0]:ks[0]+"_to_"+ks[ks.length-1]);
