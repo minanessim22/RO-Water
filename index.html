@@ -34,15 +34,25 @@
 <div class="colA">
 <div class="card"><div class="grid" id="status"></div></div>
 <div class="card" id="tankCard">
- <div class="hrow"><b class="ctitle">Tanks</b><span class="msg tight" id="tankSub"></span></div>
+ <div class="tank-heading"><b class="ctitle">Tanks</b><span class="msg tight" id="tankSub"></span></div>
  <div class="flowmap">
-  <button type="button" class="tk" data-t="ft" title="Feed tank"><span class="tk-name">Feed</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
-  <div class="plant"><i class="pl-line"></i><span class="pl-box"><svg viewBox="0 0 24 24"><path d="M12 3l5 5.5a7 7 0 1 1-10 0z"/><path d="M8.5 14.5h7"/></svg><b>RO plant</b><small class="pl-state">—</small></span></div>
-  <button type="button" class="tk" data-t="ro" title="RO tank"><span class="tk-name">RO</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
-  <div class="blend"><span>Blend</span></div>
-  <button type="button" class="tk" data-t="pt" title="Preparation tank"><span class="tk-name">Prep</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
-  <button type="button" class="tk" data-t="fp" title="Final product tank"><span class="tk-name">Final</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
-  <div class="factory"><span class="fa-box"><svg viewBox="0 0 24 24"><path d="M3 20V9l6 4V9l6 4V5h3v15z"/></svg><b>Factory</b><small>uses Final</small></span></div>
+  <div class="tank-row tank-row-top">
+   <button type="button" class="tk" data-t="ft" title="Feed tank"><span class="tk-name">Feed</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
+   <div class="plant"><i class="pl-line"></i><span class="pl-box"><svg viewBox="0 0 24 24"><path d="M12 3l5 5.5a7 7 0 1 1-10 0z"/><path d="M8.5 14.5h7"/></svg><b>RO plant</b><small class="pl-state">—</small></span></div>
+   <button type="button" class="tk" data-t="ro" title="RO tank"><span class="tk-name">RO</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
+  </div>
+  <div class="blend" aria-label="Blend feed and RO water">
+   <svg viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M50 0V52H150M250 0V52H150M150 52V68" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <path d="M144 62l6 8 6-8z" fill="currentColor"/>
+   </svg>
+   <span>BLEND</span>
+  </div>
+  <div class="tank-row tank-row-bottom">
+   <button type="button" class="tk" data-t="pt" title="Preparation tank"><span class="tk-name">Prep</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
+   <button type="button" class="tk" data-t="fp" title="Final product tank"><span class="tk-name">Final</span><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small><i class="tk-pipe"></i></button>
+   <div class="factory"><i class="fa-line"></i><span class="fa-box"><svg viewBox="0 0 24 24"><path d="M3 20V9l6 4V9l6 4V5h3v15z"/></svg><b>Factory</b><small>uses Final</small></span></div>
+  </div>
  </div>
 </div>
 <div class="right gap"><button class="sec" id="tsBtn" hidden>My timesheet</button> <button class="sec" id="sampBtn">Line Sample</button> <button class="sec" id="limBtn" hidden>TDS limits</button> <button class="sec" id="calcBtn" hidden>Blend calculator</button></div>
