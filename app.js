@@ -69,8 +69,8 @@ const TYPES={
  ts:{label:"Transfer Start",f:[["vol","Volume (L)","number"]]},
  te:{label:"Transfer End",f:[]},
  rs:{label:"RO Start",f:[["h","HTDS (ppm)","number"],["l","LTDS (ppm)","number"],["ht","HTDS water temp (°C) — optional","number"],["lt","LTDS water temp (°C) — optional","number"]]},
- rp:{label:"RO Stop",f:[["why","Reason (optional)","text"]]},
- pt:{label:"Prep Tank TDS",f:[["v","TDS (ppm)","number"]]},
+ rp:{label:"RO Stop",f:[["why","Reason (optional)","text"],["fu","Feed used (L) \u2014 optional","number"],["rp","RO produced (L) \u2014 optional (default 25% of Feed used)","number"]]},
+ pt:{label:"Prep Tank TDS",f:[["v","TDS (ppm)","number"],["fd","Added from Feed (L) \u2014 optional","number"],["ro","Added from RO (L) \u2014 optional","number"]]},
  ft:{label:"Feed Tank TDS",f:[["v","TDS (ppm)","number"]]},
  rt:{label:"RO Tank TDS",f:[["v","TDS (ppm)","number"]]},
  ls:{label:"Line Sample TDS",f:[["v","TDS (ppm)","number"],["sn","Sample point / note (optional)","text"]]},
@@ -91,8 +91,8 @@ function build(type,f,ts){
  if(type==="ts")return `Transfer Started: Prep Tank ➔ FPT (Volume: ${fmt(f.vol)} L${f.tds!=null?`, ${f.tds} ppm TDS`:""}).`;
  if(type==="te"){const s=lastBefore("ts",ts);const d=s?Math.round((ts-s.ts)/60000):null;return `Transfer Completed: Prep Tank ➔ FPT stopped${d!=null?` (${d} min duration)`:""}.`}
  if(type==="rs"){const t=v=>v!=null?" ("+v+" °C)":"";return `RO System Started: HTDS at ${f.h} ppm${t(f.ht)}, LTDS at ${f.l} ppm${t(f.lt)}.`}
- if(type==="rp"){const s=lastBefore("rs",ts);const d=s?Math.round((ts-s.ts)/60000):null;return `RO System Stopped${f.why?`: ${f.why}`:""}${d!=null?` (${d} min runtime)`:""}.`}
- if(type==="pt")return `Preparation Tank measured at ${f.v} ppm TDS.`;
+ if(type==="rp"){const s=lastBefore("rs",ts);const d=s?Math.round((ts-s.ts)/60000):null;return `RO System Stopped${f.why?`: ${f.why}`:""}${d!=null?` (${d} min runtime)`:""}${roText(f)}.`}
+ if(type==="pt")return `Preparation Tank measured at ${f.v} ppm TDS${blendText(f)}.`;
  if(type==="ft")return `Feed Tank measured at ${f.v} ppm TDS.`;
  if(type==="rt")return `RO Tank measured at ${f.v} ppm TDS.`;
  if(type==="ls")return `Line sample measured at ${f.v} ppm TDS${f.sn?` (${f.sn})`:""}.`;
@@ -183,20 +183,31 @@ document.getElementById("add").onclick=async()=>{
  const f={};
  for(const [id,lb,ty] of TYPES[cur].f){
   const v=document.getElementById("f_"+id).value.trim();
-  const optional=["why","ht","lt","sn"].includes(id);
+  const optional=["why","ht","lt","sn","fd","ro","fu","rp"].includes(id);
   if(!v&&!optional){err.textContent=`Enter: ${lb}`;return}
   if(v)f[id]=ty==="number"?Number(v):v;
  }
  if(cur==="ts"&&!(f.vol>0&&f.vol<=TCAP)){err.textContent="Volume must be between 1 and 5,000 L";return}
+ if(cur==="pt"){
+  const bad=x=>x!==undefined&&!(x>=0&&x<=TCAP);
+  if(bad(f.fd)||bad(f.ro)){err.textContent="Added water must be between 0 and 5,000 L";return}
+  if((f.fd||0)+(f.ro||0)>TCAPS.pt){err.textContent="Feed + RO cannot exceed 5,000 L (Prep tank capacity)";return}
+ }
+ if(cur==="rp"){
+  const bad=x=>x!==undefined&&!(x>=0&&x<=TCAP);
+  if(bad(f.fu)||bad(f.rp)){err.textContent="Feed used / RO produced must be between 0 and 5,000 L";return}
+ }
  if(cur==="tl"){const cap=TCAPS[editing&&editing.f?editing.f.t:""]||TCAP;if(!(f.l>=0&&f.l<=cap)){err.textContent="Level must be between 0 and "+fmt(cap)+" L";return}}
  if(!editing&&!whenTouched)syncWhen(true);
  const wv=document.getElementById("when").value;
  if(!wv){err.textContent="Pick a time";return}
  const ts=fromInput(wv);
  if(editing&&editing.f){const ids=TYPES[cur].f.map(x=>x[0]);Object.keys(editing.f).forEach(k=>{if(k!=="tds"&&!ids.includes(k)&&f[k]===undefined)f[k]=editing.f[k]})}
+ if(["ts","pt","rp"].includes(cur)&&f.at===undefined)f.at=Date.now();
  if(cur==="ts"){const t=prepTdsAt(ts);if(t!=null)f.tds=t;else if(editing&&editing.f&&editing.f.tds!=null)f.tds=editing.f.tds}
  const entry={id:uuid(),ts,type:cur,f,msg:build(cur,f,ts)};
- if(!editing&&(KIND[cur]==="start"||KIND[cur]==="stop")&&!(await confirmEntry(entry,cur==="ts"?transferNote(f.vol):"")))return;
+ if(!editing&&(KIND[cur]==="start"||KIND[cur]==="stop")&&!(await confirmEntry(entry,cur==="ts"?transferNote(f.vol):cur==="rp"?roNote(f):"")))return;
+ if(!editing&&cur==="pt"&&(f.fd>0||f.ro>0)){const w=blendWarn(f);if(w&&!(await confirmEntry(entry,w)))return}
  goDay(dateISO(ts));
  try{
   if(editing){
@@ -671,7 +682,7 @@ function exportSampPng(){
  if(s&&s.out){c.fillStyle="#D6455A";c.fillText("Out of limits: "+s.out,pad,y+50)}
  cv.toBlob(b=>{if(b)saveFile("line-samples-"+sampMonth+".png",b)},"image/png");
 }
-const TCAP=5000,TCAPS={ft:5000,ro:5000,pt:5000,fp:6500},TANKS=[["ft","Feed"],["ro","RO"],["pt","Prep"],["fp","Final"]],TNAME={ft:"Feed tank",ro:"RO tank",pt:"Prep tank",fp:"Final product tank"};
+const RO_RECOVERY=0.25,TCAP=5000,TCAPS={ft:5000,ro:5000,pt:5000,fp:6500},TANKS=[["ft","Feed"],["ro","RO"],["pt","Prep"],["fp","Final"]],TNAME={ft:"Feed tank",ro:"RO tank",pt:"Prep tank",fp:"Final product tank"};
 let tkCur="";
 function prepTdsAt(ts){let b=null;items.forEach(e=>{if(e.type==="pt"&&e.f&&typeof e.f.v==="number"&&e.ts<=ts&&(!b||e.ts>b.ts))b=e});return b?b.f.v:null}
 function tankLevels(){
@@ -681,10 +692,42 @@ function tankLevels(){
   const base=sets[sets.length-1];
   if(!base){res[k]=null;return}
   let lv=base.f.l;
-  items.forEach(e=>{if(e.type==="ts"&&e.f&&typeof e.f.vol==="number"&&e.ts>=base.ts&&e.ts<=now){if(k==="pt")lv-=e.f.vol;if(k==="fp")lv+=e.f.vol}});
+  const bm=Math.floor(base.ts/60000)*60000;
+  items.forEach(e=>{
+   if(!e.f||e.ts>now||e.ts<bm)return;
+   if(e.ts===bm&&!((e.f.at||0)>base.ts))return;
+   if(e.type==="ts"&&typeof e.f.vol==="number"){if(k==="pt")lv-=e.f.vol;if(k==="fp")lv+=e.f.vol}
+   if(e.type==="pt"){const fd=+e.f.fd||0,ro=+e.f.ro||0;if(k==="pt")lv+=fd+ro;if(k==="ft")lv-=fd;if(k==="ro")lv-=ro}
+   if(e.type==="rp"){const fu=+e.f.fu||0;if(k==="ft")lv-=fu;if(k==="ro")lv+=roProd(e.f)}
+  });
   res[k]={l:lv,since:base.ts};
  });
  return res;
+}
+function roProd(f){return f.rp!=null&&isFinite(+f.rp)?+f.rp:Math.round(RO_RECOVERY*(+f.fu||0))}
+function roText(f){
+ const fu=+f.fu||0,pr=roProd(f),p=[];
+ if(fu>0)p.push("Feed used "+fmt(fu)+" L");if(pr>0)p.push("RO +"+fmt(pr)+" L");
+ return p.length?" \u2014 "+p.join(", "):"";
+}
+function roNote(f){
+ const fu=+f.fu||0,pr=roProd(f);if(!(fu>0)&&!(pr>0))return "";
+ const L=tankLevels(),out=[],w=[];
+ if(f.rp==null&&fu>0)out.push("RO produced \u2248 "+Math.round(RO_RECOVERY*100)+"% of Feed used = "+fmt(pr)+" L");
+ if(fu>0&&L.ft){out.push("Feed tank: "+fmt(L.ft.l)+" L \u2192 "+fmt(L.ft.l-fu)+" L");if(fu>L.ft.l)w.push("\u26a0 Feed tank only has "+fmt(L.ft.l)+" L")}
+ if(pr>0&&L.ro){out.push("RO tank: "+fmt(L.ro.l)+" L \u2192 "+fmt(L.ro.l+pr)+" L");if(L.ro.l+pr>TCAPS.ro)w.push("\u26a0 RO tank would exceed "+fmt(TCAPS.ro)+" L (full)")}
+ return out.concat(w).join("\n");
+}
+function blendText(f){
+ const p=[];if(f.fd>0)p.push("Feed "+fmt(f.fd)+" L");if(f.ro>0)p.push("RO "+fmt(f.ro)+" L");
+ return p.length?" (added: "+p.join(", ")+")":"";
+}
+function blendWarn(f){
+ const L=tankLevels(),fd=f.fd||0,ro=f.ro||0,w=[],eff=[];
+ if(L.ft){eff.push("Feed tank: "+fmt(L.ft.l)+" L \u2192 "+fmt(L.ft.l-fd)+" L");if(fd>L.ft.l)w.push("\u26a0 Feed tank only has "+fmt(L.ft.l)+" L")}
+ if(L.ro){eff.push("RO tank: "+fmt(L.ro.l)+" L \u2192 "+fmt(L.ro.l-ro)+" L");if(ro>L.ro.l)w.push("\u26a0 RO tank only has "+fmt(L.ro.l)+" L")}
+ if(L.pt){eff.push("Prep tank: "+fmt(L.pt.l)+" L \u2192 "+fmt(L.pt.l+fd+ro)+" L");if(L.pt.l+fd+ro>TCAPS.pt)w.push("\u26a0 Prep tank would exceed "+fmt(TCAPS.pt)+" L")}
+ return w.length?eff.concat(w).join("\n"):"";
 }
 function transferNote(vol){
  const L=tankLevels(),a=L.pt,b=L.fp,out=[];
@@ -699,6 +742,7 @@ function drawTanks(){
  document.getElementById("tankSub").textContent=(canWrite?"Tap a tank to set its level \u00b7 max":"Max")+" 5,000 L (Final: 6,500 L)";
  const last=t=>{let b=null;items.forEach(e=>{if(t.includes(e.type)&&(!b||e.ts>=b.ts))b=e});return b};
  const reading={ft:"ft",ro:"rt",pt:"pt"};
+ let lb=null;items.forEach(e=>{if(e.type==="pt"&&e.f&&(+e.f.fd>0||+e.f.ro>0)&&(!lb||e.ts>=lb.ts))lb=e});
  TANKS.forEach(([k])=>{
   const el=card.querySelector('.tk[data-t="'+k+'"]');if(!el)return;
   const lv=L[k],w=el.querySelector(".tk-water"),pc=el.querySelector(".tk-pct"),lt=el.querySelector(".tk-l"),td=el.querySelector(".tk-tds");
@@ -709,9 +753,12 @@ function drawTanks(){
    pc.textContent=Math.round(pct)+"%";lt.textContent=fmt(Math.max(0,Math.min(cap,lv.l)))+" L"+(bad?" \u26a0":"");
   }
   const r=reading[k]?last([reading[k]]):null;td.textContent=r&&typeof r.f.v==="number"?r.f.v+" ppm":"";
+  const sb=el.querySelector(".tk-sub"),pl=[];if(k==="pt"&&lb){if(+lb.f.fd>0)pl.push("+Feed "+fmt(lb.f.fd));if(+lb.f.ro>0)pl.push("+RO "+fmt(lb.f.ro))}sb.textContent=pl.join("\n");
  });
  const ro=last(["rs","rp"]),tr=last(["ts","te"]);
- card.querySelector('.tk[data-t="ft"]').classList.toggle("flow",!!(ro&&ro.type==="rs"));
+ const roOn=!!(ro&&ro.type==="rs"),pl=card.querySelector(".plant");
+ card.querySelector('.tk[data-t="ft"]').classList.toggle("flow",roOn);
+ pl.classList.toggle("flow",roOn);pl.querySelector(".pl-state").textContent=ro?(roOn?"Running":"Idle"):"\u2014";
  card.querySelector('.tk[data-t="pt"]').classList.toggle("flow",!!(tr&&tr.type==="ts"));
 }
 function openTank(k){
@@ -737,7 +784,7 @@ $("tkSave").onclick=async()=>{
  const v=num($("tkV").value);
  const cap=TCAPS[tkCur];
  if(isNaN(v)||v<0||v>cap){$("tkErr").textContent="Enter a level between 0 and "+fmt(cap)+" L";return}
- const ts=Math.floor(Date.now()/60000)*60000,f={t:tkCur,l:v};
+ const ts=Date.now(),f={t:tkCur,l:v};
  try{await saveEntry({id:uuid(),ts:ts,type:"tl",f:f,msg:build("tl",f,ts)});closeTank()}
  catch(e){$("tkErr").textContent="Could not save the level."}
 };
@@ -755,7 +802,7 @@ async function exportXlsx(keys){
  const rows=list.map(e=>{
   const f=e.f||{};
   const s=e.type==="te"?lastBefore("ts",e.ts):e.type==="rp"?lastBefore("rs",e.ts):null;
-  return {"Date":dateISO(e.ts),"Time":tOf(e.ts),"Event":N[e.type]||e.type,"Volume (L)":f.vol??f.l??"","TDS (ppm)":f.tds??f.v??"","HTDS (ppm)":f.h??"","LTDS (ppm)":f.l??"","HTDS temp (°C)":f.ht??"","LTDS temp (°C)":f.lt??"","Duration (min)":s?Math.round((e.ts-s.ts)/60000):"","Note":f.why||f.txt||"","Message":e.msg};
+  return {"Date":dateISO(e.ts),"Time":tOf(e.ts),"Event":N[e.type]||e.type,"Volume (L)":f.vol??f.l??"","Feed added (L)":f.fd??"","RO added (L)":f.ro??"","Feed used (L)":f.fu??"","RO produced (L)":(f.fu>0||f.rp!=null)?roProd(f):"","TDS (ppm)":f.tds??f.v??"","HTDS (ppm)":f.h??"","LTDS (ppm)":f.l??"","HTDS temp (°C)":f.ht??"","LTDS temp (°C)":f.lt??"","Duration (min)":s?Math.round((e.ts-s.ts)/60000):"","Note":f.why||f.txt||"","Message":e.msg};
  });
  const ks=[...set].sort();
  const base="plant-log-"+(ks.length===dayKeys().length?"all":ks.length===1?ks[0]:ks[0]+"_to_"+ks[ks.length-1]);

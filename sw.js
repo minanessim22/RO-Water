@@ -1,6 +1,6 @@
 /* Panorama Factory Station — Shift Log · service worker (offline app shell) */
-const V = "plantlog-v19";
-const FILES = ["./", "index.html", "style.css?v=17", "app.js?v=19", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const V = "plantlog-v22";
+const FILES = ["./", "index.html", "style.css?v=21", "app.js?v=22", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
