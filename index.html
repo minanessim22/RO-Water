@@ -7,17 +7,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>محطة مصنع بانوراما — Shift Log</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#071521">
+<meta name="theme-color" content="#090D16">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💧</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
-<header class="top" role="banner" id="appHeader"><div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="rgba(255,255,255,.2)"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#0b7fbf" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><div><h1 dir="rtl">محطة مصنع بانوراما</h1><div class="sub2">Panorama Factory Station · Shift Log</div></div></div><div class="who-wrap" id="who" hidden><button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar-initials" id="avatarInitials">--</span></button><div class="account-menu" id="accountMenu" role="menu" aria-labelledby="avatarBtn" hidden><div class="menu-identity" role="presentation"><div class="menu-avatar-small" id="menuAvatarInitials">--</div><div class="menu-user-details"><b class="menu-user-name" id="menuName">User</b><span class="menu-user-email" id="menuEmail">user@example.com</span></div></div><div class="menu-badge-row" role="presentation"><span class="badge" id="roleBadge">Viewer</span></div><div class="menu-separator" role="separator"></div><button type="button" role="menuitem" class="menu-item" id="menuTsBtn" hidden><span class="m-icon" aria-hidden="true">⏱</span><span>My timesheet</span></button><button type="button" role="menuitem" class="menu-item" id="menuSampBtn"><span class="m-icon" aria-hidden="true">💧</span><span>Line Sample</span></button><button type="button" role="menuitem" class="menu-item" id="menuLimBtn" hidden><span class="m-icon" aria-hidden="true">⚙️</span><span>TDS limits</span></button><button type="button" role="menuitem" class="menu-item" id="menuCalcBtn" hidden><span class="m-icon" aria-hidden="true">🧮</span><span>Blend calculator</span></button><div class="menu-separator" role="separator"></div><button type="button" role="menuitem" class="menu-item menu-item-danger" id="logout"><span class="m-icon" aria-hidden="true">🚪</span><span id="logoutText">Log out</span></button></div></div></header>
+<header class="top" role="banner" id="appHeader"><div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="rgba(255,255,255,.2)"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#3B82F6" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><div><h1 dir="rtl">محطة مصنع بانوراما</h1><div class="sub2">Panorama Factory Station · Shift Log</div></div></div><div class="who-wrap" id="who" hidden><button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar-initials" id="avatarInitials">--</span></button><div class="account-menu" id="accountMenu" role="menu" aria-labelledby="avatarBtn" hidden><div class="menu-identity" role="presentation"><div class="menu-avatar-small" id="menuAvatarInitials">--</div><div class="menu-user-details"><b class="menu-user-name" id="menuName">User</b><span class="menu-user-email" id="menuEmail">user@example.com</span></div></div><div class="menu-badge-row" role="presentation"><span class="badge" id="roleBadge">Viewer</span></div><div class="menu-separator" role="separator"></div><button type="button" role="menuitem" class="menu-item" id="menuTsBtn" hidden><span class="m-icon" aria-hidden="true">⏱</span><span>My timesheet</span></button><button type="button" role="menuitem" class="menu-item" id="menuSampBtn"><span class="m-icon" aria-hidden="true">💧</span><span>Line Sample</span></button><button type="button" role="menuitem" class="menu-item" id="menuLimBtn" hidden><span class="m-icon" aria-hidden="true">⚙️</span><span>TDS limits</span></button><button type="button" role="menuitem" class="menu-item" id="menuCalcBtn" hidden><span class="m-icon" aria-hidden="true">🧮</span><span>Blend calculator</span></button><div class="menu-separator" role="separator"></div><button type="button" role="menuitem" class="menu-item menu-item-danger" id="logout"><span class="m-icon" aria-hidden="true">🚪</span><span id="logoutText">Log out</span></button></div></div></header>
 
 <main id="mainContent">
 <div id="boot" class="skeleton-wrap" aria-busy="true" aria-live="polite" aria-label="Loading plant log...">
@@ -45,7 +45,7 @@
 </div>
 <div id="loginView" hidden>
  <div class="card login">
-  <div class="lg"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#0b7fbf"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#0b7fbf" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+  <div class="lg"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#3B82F6"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#3B82F6" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
   <h2>Sign in</h2><div class="msg">Use the account given to you by the administrator</div>
   <label>Email</label><input id="em" type="email" autocomplete="username">
   <label>Password</label><input id="pw" type="password" autocomplete="current-password">
@@ -204,6 +204,6 @@
  </div>
 </dialog>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-<script defer src="app.js?v=30"></script>
+<script defer src="app.js?v=31"></script>
 </body>
 </html>
