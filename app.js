@@ -171,18 +171,32 @@ function rowHtml(e){
  const btns=canWrite?`<button class="x" data-edit="${esc(e.id)}" title="Edit">\u270e</button><button class="x" data-del="${esc(e.id)}" title="Delete">\u2715</button>`:"";
  return `<div class="ev k-${k}${e.pending?" pending":""}${fl?" out":""}"><i class="eico">${ICO[KICO[k]]}</i><div class="ebody"><time>${tOf(e.ts)}</time><p>${esc(e.msg)}${fl?` <span class="flag">\u26a0 ${esc(fl)}</span>`:""}</p>${meta.length?`<small class="meta">${esc(meta.join(" \u00b7 "))}</small>`:""}</div>${btns}</div>`;
 }
+const revealObserver=('IntersectionObserver' in window)?new IntersectionObserver((entries,obs)=>{
+ entries.forEach(entry=>{
+  if(entry.isIntersecting){entry.target.classList.add('is-revealed');obs.unobserve(entry.target)}
+ });
+},{threshold:0.08,rootMargin:'0px 0px -20px 0px'}):null;
+
+function applyScrollReveal(root){
+ const base=root||document;
+ const targets=base.querySelectorAll('.reveal-on-scroll:not(.is-revealed)');
+ if(!revealObserver){targets.forEach(el=>el.classList.add('is-revealed'));return}
+ targets.forEach(el=>revealObserver.observe(el));
+}
+
 function drawLog(){
  const el=document.getElementById("log");
  const vis=items.filter(e=>selDay==="all"||dateISO(e.ts)===selDay);
  if(!vis.length){el.innerHTML='<div class="empty">'+(selDay===dateISO(Date.now())?'No entries today yet':'No entries on this day')+'</div>';return}
  const days={};vis.slice().sort((a,b)=>a.ts-b.ts).forEach(e=>{(days[dayOf(e.ts)]=days[dayOf(e.ts)]||[]).push(e)});
- el.innerHTML=Object.keys(days).reverse().map(d=>`<div class="day"><h2>${d}<span class="cnt">${days[d].length}</span></h2><button class="sec" data-copy="${d}">Copy for WhatsApp</button></div><div class="card">${days[d].map(rowHtml).join("")}</div>`).join("");
+ el.innerHTML=Object.keys(days).reverse().map(d=>`<div class="day"><h2>${d}<span class="cnt">${days[d].length}</span></h2><button class="sec" data-copy="${d}">Copy for WhatsApp</button></div><div class="card reveal-on-scroll">${days[d].map(rowHtml).join("")}</div>`).join("");
  el.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyDay(b.dataset.copy,b));
  el.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>del(b.dataset.del,b));
  el.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
+ applyScrollReveal(el);
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function draw(){drawStatus();drawDays();drawLog();drawChart();drawTanks();if(!$("sampView").hidden)drawSamples()}
+function draw(){drawStatus();drawDays();drawLog();drawChart();drawTanks();if(!$("sampView").hidden)drawSamples();applyScrollReveal()}
 
 async function copyDay(d,btn){
  const list=items.filter(e=>dayOf(e.ts)===d).sort((a,b)=>a.ts-b.ts);
@@ -289,6 +303,17 @@ function drawDays(){
  else{const n=items.filter(e=>dateISO(e.ts)===selDay).length;const d=items.find(e=>dateISO(e.ts)===selDay);txt=(selDay===today?"Today":(d?dayOf(d.ts):selDay))+" ("+n+")"}
  $("histLabel").textContent=txt;
 }
+const $=id=>document.getElementById(id);
+function openModal(m){
+ if(!m)return;
+ if(typeof m.showModal==="function"){try{m.showModal()}catch(e){m.hidden=false}}
+ else{m.hidden=false}
+}
+function closeModal(m){
+ if(!m)return;
+ if(typeof m.close==="function"&&m.open){try{m.close()}catch(e){m.hidden=true}}
+ else{m.hidden=true}
+}
 function openHist(){
  const today=dateISO(Date.now()),cnt={},lab={};
  items.forEach(e=>{const k=dateISO(e.ts);cnt[k]=(cnt[k]||0)+1;lab[k]=dayOf(e.ts)});
@@ -297,16 +322,15 @@ function openHist(){
  h+=dayKeys().filter(k=>k!==today).map(k=>row(k,lab[k],cnt[k])).join("");
  $("histList").innerHTML=h;
  $("histList").querySelectorAll(".histrow").forEach(b=>{b.onclick=()=>{goDay(b.dataset.day);closeHist()}});
- $("histModal").hidden=false;
+ openModal($("histModal"));
 }
-function closeHist(){$("histModal").hidden=true}
+function closeHist(){closeModal($("histModal"))}
 document.getElementById("histBtn").onclick=openHist;
 document.getElementById("histClose").onclick=closeHist;
 document.getElementById("histModal").onclick=e=>{if(e.target===document.getElementById("histModal"))closeHist()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeHist()});
 function num(v){v=String(v==null?"":v).replace(/[\u0660-\u0669]/g,d=>"\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d)).replace(/[\u066b,]/g,".").trim();const n=parseFloat(v);return isFinite(n)?n:NaN}
 const f2=n=>(Math.round(n*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
-const $=id=>document.getElementById(id);
 function calc(){
  const fd=num($("cFeed").value),ro=num($("cRo").value),t=num($("cTar").value),V=Math.round(num($("cVol").value));
  $("cRatio").textContent="\u2014";$("cLiters").textContent="\u2014";
@@ -327,6 +351,9 @@ function setView(v){
  if(v==="calc"&&!canWrite)v="main";
  if(v==="time"&&!isMe())v="main";
  $("mainView").hidden=v!=="main";$("calcView").hidden=v!=="calc";$("timeView").hidden=v!=="time";$("sampView").hidden=v!=="samp";
+ [["calcBtn","calc"],["tsBtn","time"],["sampBtn","samp"],["menuCalcBtn","calc"],["menuTsBtn","time"],["menuSampBtn","samp"]].forEach(([id,tgt])=>{
+  const el=$(id);if(el)el.setAttribute("aria-current",v===tgt?"page":"false");
+ });
  if(v==="samp"){sampMonth=curMonth();$("sampForm").hidden=!canWrite;sampTouched=false;syncSamp(true);drawSamples();scrollTo(0,0)}
  if(v==="time"){(async()=>{tsMonth=curMonth();await tsLoad();tsFill(dateISO(Date.now()));scrollTo(0,0)})()}
  if(v==="calc"){
@@ -336,6 +363,7 @@ function setView(v){
   $("cHint").textContent=used?"Feed and RO TDS were filled from the latest log entries. You can change them.":"";
   calc();scrollTo(0,0);
  }
+ applyScrollReveal();
 }
 $("calcBtn").onclick=()=>setView("calc");
 $("calcBack").onclick=()=>setView("main");
@@ -352,9 +380,9 @@ function openXl(){
   $("xlList").innerHTML=keys.map(k=>'<label class="chk"><input type="checkbox" class="xlDay" value="'+k+'"'+((selDay==="all"||selDay===k)?" checked":"")+'><span>'+lab[k]+'</span><span class="n">'+cnt[k]+'</span></label>').join("");
   xlSync();
  }
- $("xlModal").hidden=false;
+ openModal($("xlModal"));
 }
-function closeXl(){$("xlModal").hidden=true}
+function closeXl(){closeModal($("xlModal"))}
 $("xlBtn").onclick=openXl;
 $("xlClose").onclick=closeXl;
 $("xlModal").onclick=e=>{if(e.target===$("xlModal"))closeXl()};
@@ -371,9 +399,9 @@ const LKEYS=[["pt","Prep tank"],["ft","Feed tank"],["rt","RO tank"],["ls","Line 
 function openLim(){
  $("limRows").innerHTML=LKEYS.map(([k,n])=>{const L=limits[k]||{};const nv=x=>(x!=null&&x!==""&&isFinite(Number(x)))?Number(x):"";const a=nv(L.min),b=nv(L.max);
   return '<div class="limrow"><b>'+n+'</b><div class="row"><div><label>Min (ppm)</label><input id="lmin_'+k+'" inputmode="decimal" value="'+a+'"></div><div><label>Max (ppm)</label><input id="lmax_'+k+'" inputmode="decimal" value="'+b+'"></div></div></div>'}).join("");
- $("limMsg").textContent="";$("limModal").hidden=false;
+ $("limMsg").textContent="";openModal($("limModal"));
 }
-function closeLim(){$("limModal").hidden=true}
+function closeLim(){closeModal($("limModal"))}
 $("limBtn").onclick=openLim;
 $("limClose").onclick=closeLim;
 $("limModal").onclick=e=>{if(e.target===$("limModal"))closeLim()};
@@ -395,13 +423,13 @@ function confirmEntry(entry,extra){
   document.getElementById("cfTitle").textContent="Confirm "+TYPES[entry.type].label;
   document.getElementById("cfBody").textContent=tOf(entry.ts)+" \u00b7 "+entry.msg+(extra?"\n"+extra:"");
   go.className="main "+KIND[entry.type];
-  const done=v=>{m.hidden=true;go.onclick=no.onclick=m.onclick=null;res(v)};
+  const done=v=>{closeModal(m);go.onclick=no.onclick=m.onclick=null;res(v)};
   go.onclick=()=>done(true);no.onclick=()=>done(false);
   m.onclick=e=>{if(e.target===m)done(false)};
-  m.hidden=false;
+  openModal(m);
  });
 }
-document.addEventListener("keydown",e=>{const m=document.getElementById("cfModal");if(e.key==="Escape"&&m&&!m.hidden)document.getElementById("cfNo").click()});
+document.addEventListener("keydown",e=>{const m=document.getElementById("cfModal");if(e.key==="Escape"&&m&&(m.open||!m.hidden))document.getElementById("cfNo").click()});
 let chartRange="7",chartOff={},rzT;
 const TIP0="Tap a point to see its value";
 function dlab(ts){return new Date(ts).toLocaleDateString("en-US",{timeZone:TZ,month:"short",day:"numeric"})+" "+tOf(ts)}
@@ -795,9 +823,9 @@ function openTank(k){
  $("tkTitle").textContent="Set "+TNAME[k]+" level";
  $("tkMax").textContent=fmt(TCAPS[k]);$("tkFull").textContent="Full ("+fmt(TCAPS[k])+")";
  $("tkV").value=lv?Math.round(Math.max(0,Math.min(TCAPS[k],lv.l))):"";
- $("tkErr").textContent="";$("tkModal").hidden=false;$("tkV").focus();
+ $("tkErr").textContent="";openModal($("tkModal"));$("tkV").focus();
 }
-function closeTank(){$("tkModal").hidden=true}
+function closeTank(){closeModal($("tkModal"))}
 async function saveEntry(entry){
  try{await api("POST","log",entry);await load()}
  catch(e){if(e.net){qAdd(entry);draw()}else throw e}
@@ -862,11 +890,28 @@ async function loadRole(){
   hasTs=!!(r&&r[0]&&r[0].timesheet);
  }catch(e){role=null}
 }
+function userInitials(email){
+ if(!email)return"U";
+ const name=String(email).split("@")[0].replace(/[^a-zA-Z0-9._-]/g,"");
+ const parts=name.split(/[._-]/).filter(Boolean);
+ if(parts.length>=2)return(parts[0][0]+parts[1][0]).toUpperCase();
+ return(name.slice(0,2)||"U").toUpperCase();
+}
 function applyAuth(){
  canWrite=role==="editor";
  $("formCard").hidden=!canWrite;$("calcBtn").hidden=!canWrite;$("limBtn").hidden=!canWrite;
+ if($("menuCalcBtn"))$("menuCalcBtn").hidden=!canWrite;
+ if($("menuLimBtn"))$("menuLimBtn").hidden=!canWrite;
  $("roleBadge").textContent=canWrite?"Editor":"Viewer";
  $("tsBtn").hidden=!isMe();
+ if($("menuTsBtn"))$("menuTsBtn").hidden=!isMe();
+ const uEmail=(session&&session.user&&session.user.email)||(jwt()&&jwt().email)||"";
+ const uName=uEmail?who(uEmail):"User";
+ const inits=userInitials(uEmail);
+ if($("avatarInitials"))$("avatarInitials").textContent=inits;
+ if($("menuAvatarInitials"))$("menuAvatarInitials").textContent=inits;
+ if($("menuName"))$("menuName").textContent=uName;
+ if($("menuEmail"))$("menuEmail").textContent=uEmail;
  if(!canWrite||(!isMe()&&!$("timeView").hidden))setView("main");
  draw();
 }
@@ -882,6 +927,19 @@ async function enter(){
  if(role!=="viewer"&&role!=="editor"){signOut(role?"Your account has not been approved yet. Please contact the administrator.":"Could not verify your access. Check your connection and try again.");return}
  applyAuth();show("app");await load();stopPoll();pollT=setInterval(load,10000);
 }
+function toggleAccountMenu(force){
+ const m=$("accountMenu"),btn=$("avatarBtn");
+ if(!m||!btn)return;
+ const open=force!=null?force:m.hidden;
+ m.hidden=!open;
+ btn.setAttribute("aria-expanded",open?"true":"false");
+ if(open){
+  const first=m.querySelector('.menu-item:not([hidden])');
+  if(first)first.focus();
+ }
+}
+function closeAccountMenu(){toggleAccountMenu(false)}
+
 async function init(){
  var bt=document.getElementById("boot");if(bt)bt.hidden=true;
  drawForm();whenTouched=false;syncWhen(true);draw();
@@ -892,6 +950,57 @@ async function init(){
  window.addEventListener("focus",()=>syncWhen());
  window.addEventListener("pageshow",()=>syncWhen());
  try{tsQ=JSON.parse(localStorage.getItem("plantlog_tsq")||"{}")}catch(e){tsQ={}}
+
+ if($("avatarBtn"))$("avatarBtn").onclick=e=>{e.stopPropagation();toggleAccountMenu()};
+ document.addEventListener("click",e=>{if(!e.target.closest(".who-wrap"))closeAccountMenu()});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("accountMenu")&&!$("accountMenu").hidden){closeAccountMenu();$("avatarBtn").focus()}});
+ $("accountMenu")?.addEventListener("keydown",e=>{
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+   e.preventDefault();
+   const items=[...$("accountMenu").querySelectorAll('.menu-item:not([hidden])')];
+   if(!items.length)return;
+   const idx=items.indexOf(document.activeElement);
+   let next=e.key==="ArrowDown"?idx+1:idx-1;
+   if(next>=items.length)next=0;
+   if(next<0)next=items.length-1;
+   items[next].focus();
+  }
+ });
+ if($("menuTsBtn"))$("menuTsBtn").onclick=()=>{closeAccountMenu();setView("time")};
+ if($("menuSampBtn"))$("menuSampBtn").onclick=()=>{closeAccountMenu();setView("samp")};
+ if($("menuLimBtn"))$("menuLimBtn").onclick=()=>{closeAccountMenu();openLim()};
+ if($("menuCalcBtn"))$("menuCalcBtn").onclick=()=>{closeAccountMenu();setView("calc")};
+
+ ["tkModal","cfModal","histModal","limModal","xlModal"].forEach(id=>{
+  const d=document.getElementById(id);
+  if(d){
+   d.onclick=e=>{
+    if(e.target===d){
+     if(id==="cfModal"){const no=document.getElementById("cfNo");if(no)no.click()}
+     else if(id==="tkModal")closeTank();
+     else if(id==="histModal")closeHist();
+     else if(id==="limModal")closeLim();
+     else if(id==="xlModal")closeXl();
+    }
+   };
+  }
+ });
+
+ let lastScrollY=window.pageYOffset||0;
+ const SCROLL_DELTA=8;
+ window.addEventListener("scroll",()=>{
+  const hdr=document.getElementById("appHeader");
+  if(!hdr)return;
+  const menuOpen=$("accountMenu")&&!$("accountMenu").hidden;
+  const modalOpen=!!document.querySelector("dialog[open]");
+  if(menuOpen||modalOpen)return;
+  const curY=window.pageYOffset||0;
+  if(curY<=50){hdr.classList.remove("top--hidden");lastScrollY=curY;return}
+  if(curY>lastScrollY+SCROLL_DELTA){hdr.classList.add("top--hidden")}
+  else if(curY<lastScrollY-SCROLL_DELTA){hdr.classList.remove("top--hidden")}
+  lastScrollY=curY;
+ },{passive:true});
+
  $("loginBtn").onclick=async()=>{
   const er=$("loginErr");er.textContent="";
   try{
@@ -903,8 +1012,10 @@ async function init(){
  $("pw").onkeydown=e=>{if(e.key==="Enter")$("loginBtn").click()};
  $("logout").onclick=e=>{
   e.preventDefault();
-  if(queue.length&&!outConfirm){outConfirm=true;$("logout").textContent=queue.length+" unsynced will be lost \u2014 tap again";setTimeout(()=>{outConfirm=false;$("logout").textContent="Log out"},4000);return}
-  outConfirm=false;$("logout").textContent="Log out";
+  const txt=$("logoutText")||$("logout");
+  if(queue.length&&!outConfirm){outConfirm=true;txt.textContent=queue.length+" unsynced will be lost \u2014 tap again";setTimeout(()=>{outConfirm=false;txt.textContent="Log out"},4000);return}
+  outConfirm=false;txt.textContent="Log out";
+  closeAccountMenu();
   queue=[];qSave();signOut("");
  };
  window.addEventListener("online",()=>{if(session)load()});
