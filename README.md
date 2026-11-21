@@ -55,7 +55,7 @@ node node_modules/typescript/lib/tsc.js --noEmit
 > النتيجة: 0 أخطاء (Strict Clean).
 
 ### 3. بناء نسخة الإنتاج (Production Build)
-- **على بيئة الحاسب العادي أو السيرفر (Vercel, Netlify, Ubuntu):**
+- **على بيئة الحاسب العادي أو السيرفر (Ubuntu / macOS / Windows):**
 ```bash
 npm install
 npm run build
