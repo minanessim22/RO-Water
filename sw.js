@@ -1,15 +1,13 @@
 /* Panorama Factory Station — Shift Log · service worker (auto-generated from Vite manifest) */
-const CACHE_NAME = "plantlog-v34-mwqghlhv";
+const CACHE_NAME = "plantlog-v34-mwqgwmr0";
 const PRECACHE = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
-  "/assets/icon-192-CCHCalpI.png",
   "/assets/index-DaLv-r1U.js",
   "/assets/index-B6IY7nji.css",
-  "/assets/manifest-BYsqPboY.webmanifest",
   "/assets/xlsx-5UHajvCp.js"
 ];
 

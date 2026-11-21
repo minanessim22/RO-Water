@@ -4,11 +4,11 @@
   "version": "34.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build && node scripts/generate-sw.mjs",
-    "preview": "vite preview",
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node node_modules/typescript/lib/tsc.js && node node_modules/vite/bin/vite.js build && node scripts/generate-sw.mjs",
+    "preview": "node node_modules/vite/bin/vite.js preview",
     "test": "node --experimental-strip-types --test tests/domain/*.test.ts tests/sw.test.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/typescript/lib/tsc.js --noEmit",
     "postinstall": "node scripts/patch-android.mjs"
   },
   "dependencies": {
