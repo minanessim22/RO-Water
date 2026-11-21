@@ -98,11 +98,17 @@ const TYPES={
 };
 let cur="ts", items=[], db=null, canWrite=false, offline=false, editing=null, pend=null, selDay=undefined, serverRows=[], queue=[], limits={}, syncing=false, outConfirm=false, whenTouched=false, viewToday=true, tsRows=[], tsMonth="", tsQ={};
 
-function parts(ts,opt){const o={};new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",...opt}).formatToParts(new Date(ts)).forEach(p=>o[p.type]=p.value);return o}
-function tOf(ts){return new Date(ts).toLocaleTimeString("en-US",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}
-function dayOf(ts){return new Date(ts).toLocaleDateString("en-US",{timeZone:TZ,weekday:"long",month:"short",day:"numeric",year:"numeric"})}
-function inputVal(ts){const p=parts(ts,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`}
-function fromInput(s){const g=Date.parse(s+":00Z");const p=parts(g,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});const loc=Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`);const off=loc-g;return g-off}
+const dtfParts=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const dtfTime=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+const dtfDay=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"long",month:"short",day:"numeric",year:"numeric"});
+const dtfInput=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+const _tOfC=new Map(),_dayOfC=new Map(),_isoC=new Map();
+function parts(ts,opt){const o={};(opt?new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",...opt}):dtfParts).formatToParts(new Date(ts)).forEach(p=>o[p.type]=p.value);return o}
+function tOf(ts){let v=_tOfC.get(ts);if(!v){v=dtfTime.format(new Date(ts));if(_tOfC.size<800)_tOfC.set(ts,v)}return v}
+function dayOf(ts){let v=_dayOfC.get(ts);if(!v){v=dtfDay.format(new Date(ts));if(_dayOfC.size<800)_dayOfC.set(ts,v)}return v}
+function inputVal(ts){const p={};dtfInput.formatToParts(new Date(ts)).forEach(x=>p[x.type]=x.value);return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`}
+function dateISO(ts){let v=_isoC.get(ts);if(!v){v=inputVal(ts).slice(0,10);if(_isoC.size<800)_isoC.set(ts,v)}return v}
+function fromInput(s){const g=Date.parse(s+":00Z");const p={};dtfParts.formatToParts(new Date(g)).forEach(x=>p[x.type]=x.value);const loc=Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`);const off=loc-g;return g-off}
 const fmt=n=>Number(n).toLocaleString("en-US");
 
 function lastBefore(type,ts){let r=null;for(const e of items){if(e.type===type&&e.ts<ts&&(!r||e.ts>r.ts))r=e}return r}
@@ -816,7 +822,6 @@ async function saveFile(name,blob){
  if(dl){try{await dl.save({filename:name,data:blob})}catch(e){}return}
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-function dateISO(ts){return inputVal(ts).slice(0,10)}
 async function exportXlsx(keys){
  const set=new Set(keys);
  const list=items.filter(e=>set.has(dateISO(e.ts))).sort((a,b)=>a.ts-b.ts);
