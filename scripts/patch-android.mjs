@@ -1,10 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 
-const isAndroid = process.env.ANDROID_BUILD === '1' || process.env.ANDROID_ROOT !== undefined || process.platform === 'android';
+const isAndroid = process.env.ANDROID_BUILD === '1' || process.env.ANDROID_ROOT !== undefined;
 
 if (!isAndroid) {
-  console.log('[patch-android] Not running on Android. Skipping patches.');
+  console.log('[patch-android] Not running on Android (ANDROID_BUILD !== "1" && ANDROID_ROOT === undefined). Skipping patches.');
   process.exit(0);
 }
 
