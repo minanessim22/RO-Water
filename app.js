@@ -746,10 +746,10 @@ function drawTanks(){
  TANKS.forEach(([k])=>{
   const el=card.querySelector('.tk[data-t="'+k+'"]');if(!el)return;
   const lv=L[k],w=el.querySelector(".tk-water"),pc=el.querySelector(".tk-pct"),lt=el.querySelector(".tk-l"),td=el.querySelector(".tk-tds");
-  if(!lv){w.style.height="0%";el.classList.add("unset");el.classList.remove("warn");pc.textContent=canWrite?"Set":"\u2014";lt.textContent="\u2014"}
+  if(!lv){w.style.height="0%";el.classList.add("unset");el.classList.remove("warn","empty");pc.textContent=canWrite?"Set":"\u2014";lt.textContent="\u2014"}
   else{
    const cap=TCAPS[k],bad=lv.l<0||lv.l>cap,pct=Math.max(0,Math.min(100,lv.l/cap*100));
-   w.style.height=pct+"%";el.classList.remove("unset");el.classList.toggle("warn",bad);
+   w.style.height=pct+"%";el.classList.remove("unset");el.classList.toggle("empty",pct<=0);el.classList.toggle("warn",bad);
    pc.textContent=Math.round(pct)+"%";lt.textContent=fmt(Math.max(0,Math.min(cap,lv.l)))+" L"+(bad?" \u26a0":"");
   }
   const r=reading[k]?last([reading[k]]):null;td.textContent=r&&typeof r.f.v==="number"?r.f.v+" ppm":"";
