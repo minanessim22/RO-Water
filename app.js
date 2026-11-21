@@ -33,8 +33,23 @@ function merge(){
  items=serverRows.filter(r=>!ids.has(r.id)).concat(queue.map(q=>({id:q.id,ts:q.ts,type:q.type,f:q.f,msg:q.msg,pending:true})));
 }
 function qAdd(entry){queue.push({id:entry.id,ts:entry.ts,type:entry.type,f:entry.f,msg:entry.msg});qSave();merge();setConn(false,connText(false))}
-function writeCache(){try{localStorage.setItem("plantlog_cache",JSON.stringify({role:role,rows:serverRows,limits:limits,ts:hasTs}))}catch(e){}}
+function writeCache(){
+ const data={role:role,rows:serverRows,limits:limits,ts:hasTs};
+ const save=()=>{try{localStorage.setItem("plantlog_cache",JSON.stringify(data))}catch(e){}};
+ if(window.requestIdleCallback)requestIdleCallback(save);else setTimeout(save,0);
+}
 function readCache(){try{return JSON.parse(localStorage.getItem("plantlog_cache")||"null")}catch(e){return null}}
+function rowsEqual(a,b){
+ if(!a||!b||a.length!==b.length)return false;
+ for(let i=a.length-1;i>=0;i--){if(a[i].id!==b[i].id||a[i].ts!==b[i].ts||a[i].msg!==b[i].msg)return false}
+ return true;
+}
+let drawPending=false;
+function scheduleDraw(){
+ if(drawPending)return;
+ drawPending=true;
+ requestAnimationFrame(()=>{drawPending=false;draw()});
+}
 async function syncQueue(){
  if(!queue.length||!session||syncing)return;
  syncing=true;
@@ -55,13 +70,17 @@ async function load(){
   await syncQueue();
   if(isMe())await tsSync();
   const res=await Promise.all([api("GET","log?select=*&order=ts.asc"),api("GET","app_settings?select=value&key=eq.limits").catch(()=>null)]);
-  serverRows=res[0];
-  if(res[1])limits=(res[1][0]&&res[1][0].value)||{};
-  merge();writeCache();setConn(true,connText(true));draw();
+  const newRows=res[0]||[];
+  const newLimits=(res[1]&&res[1][0]&&res[1][0].value)||{};
+  const changed=!rowsEqual(serverRows,newRows)||JSON.stringify(limits)!==JSON.stringify(newLimits);
+  if(changed||!serverRows.length){
+   serverRows=newRows;limits=newLimits;merge();writeCache();scheduleDraw();
+  }
+  setConn(true,connText(true));
  }catch(e){
   merge();setConn(false,e.net?connText(false):"Connection problem");
   if(!session){stopPoll();show("login")}
-  draw();
+  scheduleDraw();
  }
 }
 function lim(type,v){const L=limits[type];if(!L||typeof v!=="number")return null;if(L.min!=null&&v<L.min)return{k:"low",b:L.min};if(L.max!=null&&v>L.max)return{k:"high",b:L.max};return null}
@@ -686,20 +705,24 @@ const RO_RECOVERY=0.25,TCAP=5000,TCAPS={ft:5000,ro:5000,pt:5000,fp:6500},TANKS=[
 let tkCur="";
 function prepTdsAt(ts){let b=null;items.forEach(e=>{if(e.type==="pt"&&e.f&&typeof e.f.v==="number"&&e.ts<=ts&&(!b||e.ts>b.ts))b=e});return b?b.f.v:null}
 function tankLevels(){
- const now=Date.now(),res={};
+ const now=Date.now(),res={},bases={};
+ for(let i=items.length-1;i>=0;i--){
+  const e=items[i];
+  if(e.type==="tl"&&e.f&&e.f.t&&typeof e.f.l==="number"&&e.ts<=now&&!bases[e.f.t]){bases[e.f.t]=e}
+ }
  TANKS.forEach(([k])=>{
-  const sets=items.filter(e=>e.type==="tl"&&e.f&&e.f.t===k&&typeof e.f.l==="number"&&e.ts<=now).sort((a,b)=>a.ts-b.ts);
-  const base=sets[sets.length-1];
+  const base=bases[k];
   if(!base){res[k]=null;return}
   let lv=base.f.l;
   const bm=Math.floor(base.ts/60000)*60000;
-  items.forEach(e=>{
-   if(!e.f||e.ts>now||e.ts<bm)return;
-   if(e.ts===bm&&!((e.f.at||0)>base.ts))return;
+  for(let i=0;i<items.length;i++){
+   const e=items[i];
+   if(!e.f||e.ts>now||e.ts<bm)continue;
+   if(e.ts===bm&&!((e.f.at||0)>base.ts))continue;
    if(e.type==="ts"&&typeof e.f.vol==="number"){if(k==="pt")lv-=e.f.vol;if(k==="fp")lv+=e.f.vol}
    if(e.type==="pt"){const fd=+e.f.fd||0,ro=+e.f.ro||0;if(k==="pt")lv+=fd+ro;if(k==="ft")lv-=fd;if(k==="ro")lv-=ro}
    if(e.type==="rp"){const fu=+e.f.fu||0;if(k==="ft")lv-=fu;if(k==="ro")lv+=roProd(e.f)}
-  });
+  }
   res[k]={l:lv,since:base.ts};
  });
  return res;
