@@ -196,7 +196,7 @@ function drawLog(){
  applyScrollReveal(el);
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function draw(){drawStatus();drawDays();drawLog();drawChart();drawTanks();if(!$("sampView").hidden)drawSamples();applyScrollReveal()}
+function draw(){drawStatus();drawDays();drawLog();if($("chart"))drawChart();drawTanks();if(!$("sampView").hidden)drawSamples();applyScrollReveal()}
 
 async function copyDay(d,btn){
  const list=items.filter(e=>dayOf(e.ts)===d).sort((a,b)=>a.ts-b.ts);
@@ -351,7 +351,7 @@ function setView(v){
  if(v==="calc"&&!canWrite)v="main";
  if(v==="time"&&!isMe())v="main";
  $("mainView").hidden=v!=="main";$("calcView").hidden=v!=="calc";$("timeView").hidden=v!=="time";$("sampView").hidden=v!=="samp";
- [["calcBtn","calc"],["tsBtn","time"],["sampBtn","samp"],["menuCalcBtn","calc"],["menuTsBtn","time"],["menuSampBtn","samp"]].forEach(([id,tgt])=>{
+ [["calcBtn","calc"],["tsBtn","time"],["sampBtn","samp"],["menuCalcBtn","calc"],["menuTsBtn","time"],["menuSampBtn","samp"],["menuHomeBtn","main"]].forEach(([id,tgt])=>{
   const el=$(id);if(el)el.setAttribute("aria-current",v===tgt?"page":"false");
  });
  if(v==="samp"){sampMonth=curMonth();$("sampForm").hidden=!canWrite;sampTouched=false;syncSamp(true);drawSamples();scrollTo(0,0)}
@@ -448,6 +448,7 @@ function robustRange(vals,extra){
  return {lo:Math.max(0,lo-pad),hi:hi+pad};
 }
 function drawChart(){
+ if(!$("chart")||!$("legend"))return;
  const S=[["pt","Prep tank","#19BDEB"],["ft","Feed tank","#F5A524"],["rt","RO tank","#00B8B0"]];
  const from=chartRange==="all"?0:Date.now()-(+chartRange)*86400000;
  const pts={};S.forEach(([k])=>{pts[k]=items.filter(e=>e.type===k&&e.f&&typeof e.f.v==="number"&&e.ts>=from).sort((a,b)=>a.ts-b.ts)});
@@ -495,10 +496,10 @@ function drawChart(){
  if(ext)$("chartNote").textContent=ext+" reading"+(ext>1?"s":"")+" outside the chart scale (hollow red ring) \u2014 tap it to see the value";
  $("chart").innerHTML='<svg viewBox="0 0 '+W+" "+H+'" class="chart" role="img" aria-label="TDS trend">'+g+s+"</svg>";
 }
-$("chart").onclick=e=>{const c=e.target.closest(".hit");if(c){$("chartTip").textContent=c.dataset.tip;$("chartTip").style.borderInlineStartColor=c.dataset.c}};
-$("chartRange").onclick=e=>{const b=e.target.closest("button");if(!b)return;chartRange=b.dataset.r;$("chartRange").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));$("chartTip").textContent=TIP0;drawChart()};
-$("legend").onclick=e=>{const b=e.target.closest(".lgi");if(!b||b.classList.contains("none"))return;chartOff[b.dataset.k]=!chartOff[b.dataset.k];$("chartTip").textContent=TIP0;drawChart()};
-window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(drawChart,150)});
+if($("chart"))$("chart").onclick=e=>{const c=e.target.closest(".hit");if(c){$("chartTip").textContent=c.dataset.tip;$("chartTip").style.borderInlineStartColor=c.dataset.c}};
+if($("chartRange"))$("chartRange").onclick=e=>{const b=e.target.closest("button");if(!b)return;chartRange=b.dataset.r;$("chartRange").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));$("chartTip").textContent=TIP0;drawChart()};
+if($("legend"))$("legend").onclick=e=>{const b=e.target.closest(".lgi");if(!b||b.classList.contains("none"))return;chartOff[b.dataset.k]=!chartOff[b.dataset.k];$("chartTip").textContent=TIP0;drawChart()};
+window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if($("chart"))drawChart()},150)});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js",{scope:"/"}).catch(()=>{})});
 function syncWhen(force){
  if(typeof syncSamp==="function")syncSamp(force);
@@ -966,6 +967,8 @@ async function init(){
    items[next].focus();
   }
  });
+ if($("menuHomeBtn"))$("menuHomeBtn").onclick=()=>{closeAccountMenu();setView("main")};
+ if($("menuHistBtn"))$("menuHistBtn").onclick=()=>{closeAccountMenu();openHist()};
  if($("menuTsBtn"))$("menuTsBtn").onclick=()=>{closeAccountMenu();setView("time")};
  if($("menuSampBtn"))$("menuSampBtn").onclick=()=>{closeAccountMenu();setView("samp")};
  if($("menuLimBtn"))$("menuLimBtn").onclick=()=>{closeAccountMenu();openLim()};
