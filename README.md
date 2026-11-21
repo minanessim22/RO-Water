@@ -55,9 +55,31 @@ node node_modules/typescript/lib/tsc.js --noEmit
 > النتيجة: 0 أخطاء (Strict Clean).
 
 ### 3. بناء نسخة الإنتاج (Production Build)
+- **على بيئة الحاسب العادي أو السيرفر (Vercel, Netlify, Ubuntu):**
 ```bash
-ESBUILD_BINARY_PATH=/data/user/0/com.agy/files/usr/bin/esbuild node node_modules/vite/bin/vite.js build
+npm install
+npm run build
 ```
+- **على بيئة الأندرويد (Antigravity / Termux):**
+```bash
+npm run postinstall
+ESBUILD_BINARY_PATH=/data/user/0/com.agy/files/usr/bin/esbuild npm run build
+```
+
+---
+
+## 📱 ملاحظات وتعديلات بيئة أندرويد (Android Notes)
+
+بسبب القيود الأمنية الخاصة بنظام Android على الذاكرة المشتركة (`/storage/emulated/0` مقيدة بـ `noexec`)، تم إدراج سكريبت تلقائي `scripts/patch-android.mjs` يعمل كـ `postinstall`:
+1. **Rollup Native Fallback**:
+   - لا يمكن تحميل إضافات Node الثنائية (`.node` addons مثل `@rollup/rollup-android-arm64`) من مسار مشترك يحتوي على علامة `noexec`.
+   - يقوم السكريبت بتوجيه Rollup داخلياً تلقائياً إلى حزمة `@rollup/wasm-node/dist/native.js` التي تعمل 100% عبر WebAssembly الخالص.
+2. **Esbuild Daemon CWD**:
+   - خدمة `esbuild` في وضع الخدمة تتطلب تشغيلها من مسار نظام تشغيل مسموح فيه بالـ execution (`/data/user/0/com.agy/files`) لتفادي مشكلة EACCES.
+3. **Vite Config Bundler (`absWorkingDir`)**:
+   - تم تعديل دالة `bundleConfigFile` في كاش Vite لحذف مسار `absWorkingDir` الصريح الذي يسبب تعذر حل المسارات الثنائية لمكتبات Go داخل مساحة تخزين أندرويد.
+4. **توليد Service Worker التلقائي (`generate-sw.mjs`)**:
+   - يتولّد ملف `sw.js` في كل عملية بناء مباشرة من `.vite/manifest.json` لضمان تضمين الـ Hashed Assets الدقيقة وحذف الكاش القديم `plantlog-v33` تلقائياً.
 
 ---
 

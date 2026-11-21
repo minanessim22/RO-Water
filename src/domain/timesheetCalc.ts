@@ -6,6 +6,7 @@ export function toMin(t: string | null | undefined): number | null {
   if (a.length < 2) return null;
   return +a[0] * 60 + +a[1];
 }
+export const toM = toMin;
 
 export function spanMin(
   a: string | null | undefined,
@@ -18,6 +19,7 @@ export function spanMin(
   if (d < 0) d += 1440;
   return d;
 }
+export const spanM = spanMin;
 
 export function sdiff(
   a: string | null | undefined,
