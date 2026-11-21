@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 
 export function generateServiceWorker() {
   const distDir = path.resolve('dist');
@@ -26,8 +27,11 @@ export function generateServiceWorker() {
   }
 
   const fileList = Array.from(precacheFiles);
-  // Generate unique hash based on manifest content
-  const hash = Date.now().toString(36);
+  const sortedPrecache = Array.from(fileList).sort();
+  const hash = crypto.createHash('sha256')
+    .update(JSON.stringify(sortedPrecache))
+    .digest('hex')
+    .slice(0, 12);
   const cacheName = `plantlog-v34-${hash}`;
 
   const swContent = `/* Panorama Factory Station — Shift Log · service worker (auto-generated from Vite manifest) */
@@ -85,8 +89,7 @@ self.addEventListener("fetch", (e) => {
 `;
 
   fs.writeFileSync(path.join(distDir, 'sw.js'), swContent);
-  fs.writeFileSync(path.resolve('sw.js'), swContent); // also keep root copy in sync
-  console.log(`[SW Generator] Generated sw.js in dist and root with ${fileList.length} precached assets into ${cacheName}`);
+  console.log(`[SW Generator] Generated dist/sw.js with ${fileList.length} precached assets into ${cacheName}`);
 }
 
 generateServiceWorker();

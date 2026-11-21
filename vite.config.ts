@@ -6,6 +6,7 @@ import path from 'path';
 const isAndroid = process.env.ANDROID_BUILD === '1' || process.env.ANDROID_ROOT !== undefined || process.platform === 'android';
 
 export default defineConfig({
+  base: '/',
   plugins: [react()],
   resolve: {
     alias: isAndroid

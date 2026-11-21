@@ -3,6 +3,10 @@ import fs from 'fs';
 import path from 'path';
 
 const distDir = path.resolve('dist');
+if (!fs.existsSync(path.join(distDir, 'index.html'))) {
+  console.error('dist is missing. Run npm run build before npm run preview:local.');
+  process.exit(1);
+}
 
 const mimeTypes = {
   '.html': 'text/html',
@@ -23,16 +27,14 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(filePath);
     res.setHeader('Content-Type', mimeTypes[ext] || 'application/octet-stream');
     res.setHeader('Access-Control-Allow-Origin', '*');
-    // Ensure service-worker-allowed
     if (reqPath === '/sw.js') {
       res.setHeader('Service-Worker-Allowed', '/');
     }
     fs.createReadStream(filePath).pipe(res);
   } else {
-    // SPA fallback
-    const indexPath = path.join(distDir, 'index.html');
-    res.setHeader('Content-Type', 'text/html');
-    fs.createReadStream(indexPath).pipe(res);
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('Not found');
   }
 });
 
