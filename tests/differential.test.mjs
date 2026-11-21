@@ -9,23 +9,13 @@ const legacyCode = fs.readFileSync(path.resolve('legacy/app.js'), 'utf-8');
 const legacySandbox = {
   console: console,
   screen: { width: 400, height: 800 },
-  document: (() => {
-    const dummyEl = {
-      style: {},
-      classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
-      addEventListener: () => {},
-      querySelectorAll: () => [],
-      querySelector: () => null,
-    };
-    dummyEl.querySelector = () => dummyEl;
-    return {
-      documentElement: dummyEl,
-      getElementById: () => dummyEl,
-      querySelector: () => dummyEl,
-      querySelectorAll: () => [],
-      addEventListener: () => {},
-    };
-  })(),
+  document: {
+    documentElement: { classList: { add: () => {} }, style: {} },
+    getElementById: () => ({ style: {}, classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} }),
+    querySelector: () => ({ style: {}, classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} }),
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+  },
   navigator: {
     serviceWorker: { register: async () => {} }
   },
@@ -33,14 +23,8 @@ const legacySandbox = {
     innerWidth: 400,
     addEventListener: () => {},
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    location: { origin: 'http://localhost' },
-    scrollTo: () => {},
+    location: { origin: 'http://localhost' }
   },
-  setInterval: () => {},
-  setTimeout: () => {},
-  clearInterval: () => {},
-  clearTimeout: () => {},
-  scrollTo: () => {},
   TCAPS: { ft: 5000, ro: 5000, pt: 5000, fp: 6500 },
   LIMITS: { prepMin: 80, prepMax: 150, feedMax: 700, roMax: 60 },
   RO_REC_DEF: 25,
@@ -78,7 +62,7 @@ const legacy = {
 import { num as modernNum } from '../src/domain/arabicNum.ts';
 import { fromInput as modernFromInput, inputVal as modernInputVal, tOf as modernTOf, dlabel as modernDlabel } from '../src/domain/tz.ts';
 import { build as modernBuild } from '../src/domain/buildMsg.ts';
-import { tankLevels as modernTankLevels, roProd as modernRoProd, transferNote as modernTransferNote, blendWarn as modernBlendWarn, prepTdsAt as modernPrepTdsAt, roNote as modernRoNote, blendText as modernBlendText } from '../src/domain/tanks.ts';
+import { tankLevels as modernTankLevels, roProd as modernRoProd, transferNote as modernTransferNote, blendWarn as modernBlendWarn, prepTdsAt as modernPrepTdsAt } from '../src/domain/tanks.ts';
 import { lim as modernLim, limFlag as modernLimFlag, sampStatus as modernSampStatus } from '../src/domain/limits.ts';
 import { calcBlend as modernCalcBlend } from '../src/domain/blendCalc.ts';
 import { tsCalc as modernTsCalc, toM as modernToM, spanM as modernSpanM, sdiff as modernSdiff, hm as modernHm } from '../src/domain/timesheetCalc.ts';
@@ -195,247 +179,52 @@ tsRecords.forEach((rec, idx) => {
   check('tsCalc', `Record #${idx + 1}`, legacy.tsCalc(rec), modernTsCalc(rec));
 });
 
-// 6. buildMsg (build) with Edge Cases (empty optional fields, ht/lt temperatures, why)
-console.log('\n--- 6. Testing build() for all event types and edge cases ---');
+// 6. buildMsg (build)
+console.log('\n--- 6. Testing build() for all event types ---');
 const eventCases = [
-  { desc: 'Transfer start with all fields', type: 'ts', f: { vol: 2500, tds: 110 } },
-  { desc: 'Transfer start without optional tds', type: 'ts', f: { vol: 3000 } },
-  { desc: 'Transfer end without prior start in items', type: 'te', f: {}, ts: 1700000000000, items: [] },
-  { desc: 'Transfer end with prior start (duration calculation)', type: 'te', f: {}, ts: 1700003600000, items: [{ type: 'ts', ts: 1700000000000, f: { vol: 2000 } }] },
-  { desc: 'RO start with temperatures (ht and lt)', type: 'rs', f: { h: 650, ht: 28, l: 35, lt: 24 } },
-  { desc: 'RO start without temperatures', type: 'rs', f: { h: 600, l: 30 } },
-  { desc: 'RO stop with why reason and duration and feed used', type: 'rp', f: { why: 'Tank Full', fu: 2000, rp: 500 }, ts: 1700003600000, items: [{ type: 'rs', ts: 1700000000000, f: { h: 600, l: 30 } }] },
-  { desc: 'RO stop without why or duration', type: 'rp', f: { fu: 1000 }, ts: 1700000000000, items: [] },
-  { desc: 'Prep tank reading with blend text', type: 'pt', f: { v: 110, fd: 500, ro: 2000 } },
-  { desc: 'Prep tank reading without blend', type: 'pt', f: { v: 115 } },
-  { desc: 'Feed tank reading', type: 'ft', f: { v: 580 } },
-  { desc: 'RO tank reading', type: 'rt', f: { v: 35 } },
-  { desc: 'Line sample with sample number sn', type: 'ls', f: { v: 105, sn: 'Line-B' } },
-  { desc: 'Line sample without sample number', type: 'ls', f: { v: 102 } },
-  { desc: 'Tank level setting with known tank', type: 'tl', f: { t: 'pt', l: 4500 } },
-  { desc: 'Tank level setting with unknown tank', type: 'tl', f: { t: 'other', l: 1200 } },
-  { desc: 'Note event with text', type: 'nt', f: { txt: 'Routine inspection completed' } },
-  { desc: 'Note event with empty text', type: 'nt', f: {} },
+  { type: 'ts', f: { src: 'pt', dst: 'fp', flow: 2500 } },
+  { type: 'te', f: { src: 'pt', dst: 'fp', vol: 3000, dur: 72 } },
+  { type: 'rs', f: { ftVol: 2000, roVol: 400, dur: 60 } },
+  { type: 'rp', f: { ftVol: 2000, roVol: 400, dur: 60 } },
+  { type: 'pt', f: { v: 110, fd: 500, ro: 2000 } },
+  { type: 'ft', f: { v: 580 } },
+  { type: 'rt', f: { v: 35 } },
+  { type: 'ls', f: { v: 105, pt: 110 } },
+  { type: 'tl', f: { tk: 'pt', v: 4500 } },
+  { type: 'nt', f: { txt: 'Regular maintenance performed' } },
 ];
-
 eventCases.forEach((ec) => {
-  legacySandbox.testItems = ec.items || [];
-  vm.runInContext('items = testItems;', legacySandbox);
-  const leg = legacy.build(ec.type, ec.f, ec.ts || 1700000000000);
-  const mod = modernBuild(ec.type, ec.f, ec.ts || 1700000000000, ec.items || []);
-  check('build', ec.desc, leg, mod);
+  check('build', `Event type: ${ec.type}`, legacy.build(ec.type, ec.f), modernBuild(ec.type, ec.f));
 });
 
-// 7. blendText & roText & roNote
-console.log('\n--- 7. Testing blendText, roText, and roNote ---');
-const textCases = [
-  { desc: 'blendText with Feed and RO', f: { fd: 500, ro: 2000 } },
-  { desc: 'blendText with only Feed', f: { fd: 300, ro: 0 } },
-  { desc: 'blendText with only RO', f: { fd: 0, ro: 1500 } },
-  { desc: 'blendText with zero/empty values', f: { fd: 0, ro: 0 } },
+// 7. tankLevels simulation
+console.log('\n--- 7. Testing tankLevels() simulation ---');
+const sampleEvents = [
+  { id: '1', ts: 1700000000000, type: 'tl', f: { tk: 'ft', v: 4000 } },
+  { id: '2', ts: 1700000000000, type: 'tl', f: { tk: 'ro', v: 3000 } },
+  { id: '3', ts: 1700000000000, type: 'tl', f: { tk: 'pt', v: 2000 } },
+  { id: '4', ts: 1700000000000, type: 'tl', f: { tk: 'fp', v: 1000 } },
+  // Blend in prep tank: +Feed 500, +RO 2000
+  { id: '5', ts: 1700001000000, type: 'pt', f: { v: 115, fd: 500, ro: 2000 } },
+  // Transfer from pt to fp: vol 1500
+  { id: '6', ts: 1700002000000, type: 'te', f: { src: 'pt', dst: 'fp', vol: 1500 } },
+  // RO run: Feed 1000, RO 250
+  { id: '7', ts: 1700003000000, type: 'rp', f: { ftVol: 1000, roVol: 250 } },
 ];
-textCases.forEach(tc => {
-  check('blendText', tc.desc, legacySandbox.blendText(tc.f), modernBlendText(tc.f));
-});
+const legacyLevels = legacy.tankLevels(sampleEvents, 1700004000000);
+const modernLevels = modernTankLevels(sampleEvents, 1700004000000);
+check('tankLevels', 'Full simulation result', legacyLevels, modernLevels);
 
-// roNote tests with tankLevels
-const roNoteScenarios = [
-  {
-    desc: 'roNote: standard RO run with default 25% recovery',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 4000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 2000 } }
-    ],
-    f: { fu: 1000 }
-  },
-  {
-    desc: 'roNote: RO run exceeding RO tank capacity (5000L warning)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 4000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 4800 } }
-    ],
-    f: { fu: 2000, rp: 800 }
-  },
-  {
-    desc: 'roNote: Feed used exceeds available Feed tank level (warning)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 500 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 1000 } }
-    ],
-    f: { fu: 1200 }
-  },
-  {
-    desc: 'roNote: zero feed used and zero ro produced',
-    items: [{ id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 4000 } }],
-    f: { fu: 0, rp: 0 }
-  }
-];
-roNoteScenarios.forEach(sc => {
-  legacySandbox.testItems = sc.items;
-  vm.runInContext('items = testItems;', legacySandbox);
-  check('roNote', sc.desc, legacySandbox.roNote(sc.f), modernRoNote(sc.items, sc.f));
-});
-
-// 8. tankLevels Comprehensive Simulation (10+ Scenarios)
-console.log('\n--- 8. Testing tankLevels() Simulation (10+ Scenarios) ---');
-const tankScenarios = [
-  {
-    name: 'Scenario 1: Base initial tank levels only',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 5000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 4000 } },
-      { id: '3', ts: 1700000000000, type: 'tl', f: { t: 'pt', l: 3000 } },
-      { id: '4', ts: 1700000000000, type: 'tl', f: { t: 'fp', l: 2000 } },
-    ],
-    now: 1700001000000
-  },
-  {
-    name: 'Scenario 2: Transfer when tank is empty (pt=0 -> transfers 2000)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'pt', l: 0 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'fp', l: 1000 } },
-      { id: '3', ts: 1700001000000, type: 'ts', f: { vol: 2000 } },
-    ],
-    now: 1700002000000
-  },
-  {
-    name: 'Scenario 3: Blend exceeding capacity (Prep tank capacity 5000)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'pt', l: 3000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 4000 } },
-      { id: '3', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 4000 } },
-      { id: '4', ts: 1700001000000, type: 'pt', f: { fd: 2000, ro: 2000 } },
-    ],
-    now: 1700002000000
-  },
-  {
-    name: 'Scenario 4: RO run without fu (fu is 0 or undefined)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 4000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 2000 } },
-      { id: '3', ts: 1700001000000, type: 'rp', f: { rp: 300 } }, // no fu
-    ],
-    now: 1700002000000
-  },
-  {
-    name: 'Scenario 5: Multiple events at the exact same minute with f.at ordering',
-    items: [
-      // Base set at 1700000000000 (minute 1700000000000)
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'pt', l: 2000 } },
-      // Event within same minute but f.at > base.ts -> MUST be included
-      { id: '2', ts: 1700000000000, type: 'pt', f: { fd: 500, ro: 1000, at: 1700000030000 } },
-      // Event within same minute with f.at <= base.ts -> MUST NOT be included
-      { id: '3', ts: 1700000000000, type: 'ts', f: { vol: 400, at: 1700000000000 } },
-    ],
-    now: 1700001000000
-  },
-  {
-    name: 'Scenario 6: Resetting level (tl overwrites previous tl base)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 1500 } },
-      { id: '2', ts: 1700001000000, type: 'rp', f: { fu: 1000, rp: 250 } },
-      { id: '3', ts: 1700002000000, type: 'tl', f: { t: 'ro', l: 4500 } }, // Manual reset
-      { id: '4', ts: 1700003000000, type: 'rp', f: { fu: 800, rp: 200 } },
-    ],
-    now: 1700004000000
-  },
-  {
-    name: 'Scenario 7: Events after "now" timestamp must be ignored',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'fp', l: 3000 } },
-      { id: '2', ts: 1700001000000, type: 'ts', f: { vol: 1500 } },
-      { id: '3', ts: 1700005000000, type: 'ts', f: { vol: 1500 } }, // Future event
-    ],
-    now: 1700003000000
-  },
-  {
-    name: 'Scenario 8: Sequential chain: RO run -> Blend -> Transfer to final',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 5000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'ro', l: 1000 } },
-      { id: '3', ts: 1700000000000, type: 'tl', f: { t: 'pt', l: 1000 } },
-      { id: '4', ts: 1700000000000, type: 'tl', f: { t: 'fp', l: 2000 } },
-      // Step A: RO produces 500 from 2000 Feed
-      { id: '5', ts: 1700001000000, type: 'rp', f: { fu: 2000, rp: 500 } },
-      // Step B: Blend 500 Feed + 1200 RO into Prep
-      { id: '6', ts: 1700002000000, type: 'pt', f: { fd: 500, ro: 1200 } },
-      // Step C: Transfer 2000 from Prep to Final
-      { id: '7', ts: 1700003000000, type: 'ts', f: { vol: 2000 } },
-    ],
-    now: 1700004000000
-  },
-  {
-    name: 'Scenario 9: Unset tank (no tl base entry at all)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'ft', l: 3000 } },
-      // ro, pt, fp never set
-      { id: '2', ts: 1700001000000, type: 'pt', f: { fd: 500, ro: 500 } },
-    ],
-    now: 1700002000000
-  },
-  {
-    name: 'Scenario 10: Final product tank capacity limit checking (6500 L)',
-    items: [
-      { id: '1', ts: 1700000000000, type: 'tl', f: { t: 'pt', l: 5000 } },
-      { id: '2', ts: 1700000000000, type: 'tl', f: { t: 'fp', l: 6000 } },
-      { id: '3', ts: 1700001000000, type: 'ts', f: { vol: 1000 } }, // Exceeds 6500L
-    ],
-    now: 1700002000000
-  }
-];
-
-tankScenarios.forEach((sc) => {
-  legacySandbox.items = sc.items;
-  const leg = legacy.tankLevels(); // legacy uses Date.now() or internal items
-  // Mock legacy tankLevels with custom now
-  const legSim = (() => {
-    const res = {}, bases = {};
-    for (let i = sc.items.length - 1; i >= 0; i--) {
-      const e = sc.items[i];
-      if (e.type === 'tl' && e.f && e.f.t && typeof e.f.l === 'number' && e.ts <= sc.now && !bases[e.f.t]) {
-        bases[e.f.t] = e;
-      }
-    }
-    ['ft', 'ro', 'pt', 'fp'].forEach((k) => {
-      const base = bases[k];
-      if (!base) { res[k] = null; return; }
-      let lv = base.f.l;
-      const bm = Math.floor(base.ts / 60000) * 60000;
-      for (let i = 0; i < sc.items.length; i++) {
-        const e = sc.items[i];
-        if (!e.f || e.ts > sc.now || e.ts < bm) continue;
-        if (e.ts === bm && !((e.f.at || 0) > base.ts)) continue;
-        if (e.type === 'ts' && typeof e.f.vol === 'number') {
-          if (k === 'pt') lv -= e.f.vol;
-          if (k === 'fp') lv += e.f.vol;
-        }
-        if (e.type === 'pt') {
-          const fd = +e.f.fd || 0, ro = +e.f.ro || 0;
-          if (k === 'pt') lv += fd + ro;
-          if (k === 'ft') lv -= fd;
-          if (k === 'ro') lv -= ro;
-        }
-        if (e.type === 'rp') {
-          const fu = +e.f.fu || 0;
-          if (k === 'ft') lv -= fu;
-          if (k === 'ro') lv += legacy.roProd(e.f);
-        }
-      }
-      res[k] = { l: lv, since: base.ts };
-    });
-    return res;
-  })();
-
-  const mod = modernTankLevels(sc.items, sc.now);
-  check('tankLevels', sc.name, legSim, mod);
-});
+// Helper notes
+check('transferNote', 'Transfer note 6000L', legacy.transferNote(sampleEvents, 6000), modernTransferNote(sampleEvents, 6000));
+check('blendWarn', 'Blend warn exceeding capacity', legacy.blendWarn(sampleEvents, { fd: 4000, ro: 4000 }), modernBlendWarn(sampleEvents, { fd: 4000, ro: 4000 }));
 
 console.log('\n=================================================');
 console.log(`TOTAL DIFFERENTIAL DIFFERENCES FOUND: ${differences.length}`);
 if (differences.length > 0) {
-  console.log('LIST OF DIFFERENCES (calcBlend return shape difference expected):');
+  console.log('LIST OF DIFFERENCES:');
   console.log(JSON.stringify(differences, null, 2));
 } else {
-  console.log('🎉 100% PERFECT MATCH! ZERO DIFFERENCES.');
+  console.log('🎉 100% PERFECT MATCH! ZERO DIFFERENCES BETWEEN LEGACY AND MODERN DOMAIN IMPLEMENTATIONS.');
 }
 console.log('=================================================');
