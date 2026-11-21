@@ -1,0 +1,558 @@
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import type { LogRow, LogType, AppLimits, TankKey } from '../domain/types.ts';
+import { supabase, type AuthSession } from '../api/supabase.ts';
+import { OfflineStorage } from '../offline/storage.ts';
+import { SyncEngine } from '../offline/syncEngine.ts';
+import { dateISO } from '../domain/tz.ts';
+import { build } from '../domain/buildMsg.ts';
+
+export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'login';
+
+export type ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm';
+
+export interface ConfirmState {
+  title: string;
+  body: string;
+  extra?: string;
+  kindClass?: string;
+  onConfirm: () => void;
+}
+
+export interface AppContextType {
+  session: AuthSession | null;
+  role: 'viewer' | 'editor' | null;
+  hasTs: boolean;
+  canWrite: boolean;
+  userEmail: string;
+  userName: string;
+  userInitials: string;
+  items: LogRow[];
+  limits: AppLimits;
+  currentView: ViewType;
+  selectedDay: string;
+  viewToday: boolean;
+  isOnline: boolean;
+  connStatus: string;
+  editingItem: LogRow | null;
+  isBooting: boolean;
+  loginError: string;
+
+  // Modals
+  activeModal: ActiveModal;
+  activeTankKey: TankKey | null;
+  confirmState: ConfirmState | null;
+  openHistoryModal: () => void;
+  openExcelModal: () => void;
+  openLimitsModal: () => void;
+  openTankModal: (tank: TankKey) => void;
+  openConfirmModal: (data: ConfirmState) => void;
+  closeModal: () => void;
+
+  // Actions
+  setView: (v: ViewType) => void;
+  setSelectedDay: (d: string) => void;
+  signIn: (email: string, pass: string) => Promise<boolean>;
+  signOut: (msg?: string) => Promise<void>;
+  addEntry: (type: LogType, f: Record<string, any>, ts: number) => Promise<void>;
+  updateEntry: (id: string, type: LogType, f: Record<string, any>, ts: number) => Promise<void>;
+  deleteEntry: (id: string) => Promise<void>;
+  startEditing: (item: LogRow) => void;
+  cancelEditing: () => void;
+  saveTankLevel: (tank: TankKey, level: number) => Promise<void>;
+  saveLimits: (newLimits: AppLimits) => Promise<void>;
+  recalc: () => Promise<void>;
+  reload: () => Promise<void>;
+}
+
+const AppContext = createContext<AppContextType | null>(null);
+
+function decodeJwt(token: string): Record<string, any> {
+  try {
+    const p = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(p + '='.repeat((4 - (p.length % 4)) % 4)));
+  } catch {
+    return {};
+  }
+}
+
+function who(s: string): string {
+  return String(s).split('@')[0];
+}
+
+function userInitials(email: string): string {
+  if (!email) return 'U';
+  const name = String(email).split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+  const parts = name.split(/[._-]/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return (name.slice(0, 2) || 'U').toUpperCase();
+}
+
+function uuid(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 3) | 8).toString(16);
+  });
+}
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [session, setSessionState] = useState<AuthSession | null>(() => supabase.loadSession());
+  const [role, setRole] = useState<'viewer' | 'editor' | null>(null);
+  const [hasTs, setHasTs] = useState(false);
+  const [currentView, setViewRaw] = useState<ViewType>('main');
+  const [serverRows, setServerRows] = useState<LogRow[]>([]);
+  const [queue, setQueue] = useState<LogRow[]>(() => OfflineStorage.loadQueue());
+  const [limits, setLimits] = useState<AppLimits>({});
+  const [selectedDay, setSelectedDayState] = useState<string>(() => dateISO(Date.now()));
+  const [viewToday, setViewToday] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
+  const [editingItem, setEditingItem] = useState<LogRow | null>(null);
+  const [isBooting, setIsBooting] = useState(true);
+  const [loginError, setLoginError] = useState('');
+
+  const [activeModal, setActiveModal] = useState<ActiveModal>('none');
+  const [activeTankKey, setActiveTankKey] = useState<TankKey | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+
+  const openHistoryModal = useCallback(() => setActiveModal('history'), []);
+  const openExcelModal = useCallback(() => setActiveModal('excel'), []);
+  const openLimitsModal = useCallback(() => setActiveModal('limits'), []);
+  const openTankModal = useCallback((tank: TankKey) => {
+    setActiveTankKey(tank);
+    setActiveModal('tank');
+  }, []);
+  const openConfirmModal = useCallback((data: ConfirmState) => {
+    setConfirmState(data);
+    setActiveModal('confirm');
+  }, []);
+  const closeModal = useCallback(() => {
+    setActiveModal('none');
+    setActiveTankKey(null);
+    setConfirmState(null);
+  }, []);
+
+  const pollIntervalRef = useRef<any>(null);
+
+  const canWrite = role === 'editor';
+
+  const userEmail = useMemo(() => {
+    if (!session) return '';
+    const j = decodeJwt(session.access);
+    return j.email || '';
+  }, [session]);
+
+  const userName = useMemo(() => (userEmail ? who(userEmail) : 'User'), [userEmail]);
+  const userInitialsVal = useMemo(() => userInitials(userEmail), [userEmail]);
+
+  const items = useMemo(() => SyncEngine.merge(serverRows, queue), [serverRows, queue]);
+
+  const connStatus = useMemo(
+    () => SyncEngine.connText(isOnline, queue.length),
+    [isOnline, queue.length]
+  );
+
+  const setView = useCallback(
+    (v: ViewType) => {
+      if (v === 'calc' && !canWrite) v = 'main';
+      if (v === 'time' && !(session && hasTs)) v = 'main';
+      setViewRaw(v);
+    },
+    [canWrite, session, hasTs]
+  );
+
+  const setSelectedDay = useCallback((d: string) => {
+    setViewToday(d === dateISO(Date.now()));
+    setSelectedDayState(d);
+  }, []);
+
+  const loadRole = useCallback(async (): Promise<{ r: 'viewer' | 'editor' | null; ts: boolean }> => {
+    try {
+      let r: any;
+      try {
+        r = await supabase.api('GET', 'user_roles?select=role,timesheet');
+      } catch (e: any) {
+        if (e.net) throw e;
+        r = await supabase.api('GET', 'user_roles?select=role');
+      }
+      const fetchedRole = r && r[0] ? (r[0].role as 'viewer' | 'editor') : null;
+      const fetchedTs = !!(r && r[0] && r[0].timesheet);
+      return { r: fetchedRole, ts: fetchedTs };
+    } catch {
+      return { r: null, ts: false };
+    }
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const syncRes = await SyncEngine.syncQueue();
+      setQueue(syncRes.remaining);
+
+      const [logRows, settingsRes] = await Promise.all([
+        supabase.api<LogRow[]>('GET', 'log?select=*&order=ts.asc'),
+        supabase.api<{ value: AppLimits }[]>('GET', 'app_settings?select=value&key=eq.limits').catch(() => null),
+      ]);
+
+      const newRows = logRows || [];
+      const newLimits = (settingsRes && settingsRes[0] && settingsRes[0].value) || {};
+
+      setServerRows(newRows);
+      setLimits(newLimits);
+      setIsOnline(true);
+
+      OfflineStorage.saveCache({
+        role,
+        rows: newRows,
+        limits: newLimits,
+        ts: hasTs,
+      });
+    } catch (e: any) {
+      setIsOnline(false);
+    }
+  }, [role, hasTs]);
+
+  const signOut = useCallback(
+    async (msg?: string) => {
+      await supabase.signOut();
+      setSessionState(null);
+      setRole(null);
+      setHasTs(false);
+      setServerRows([]);
+      setLimits({});
+      setEditingItem(null);
+      OfflineStorage.clearCache();
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+      setLoginError(msg || '');
+    },
+    []
+  );
+
+  const enterApp = useCallback(
+    async (sess: AuthSession) => {
+      setSessionState(sess);
+      const roleInfo = await loadRole();
+      if (roleInfo.r !== 'viewer' && roleInfo.r !== 'editor') {
+        await signOut(
+          roleInfo.r
+            ? 'Your account has not been approved yet. Please contact the administrator.'
+            : 'Could not verify your access. Check your connection and try again.'
+        );
+        return;
+      }
+      setRole(roleInfo.r);
+      setHasTs(roleInfo.ts);
+      await reload();
+
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = setInterval(reload, 10000);
+    },
+    [loadRole, reload, signOut]
+  );
+
+  const signIn = useCallback(
+    async (email: string, pass: string): Promise<boolean> => {
+      setLoginError('');
+      try {
+        const r = await supabase.authCall('password', { email: email.trim(), password: pass });
+        if (!r.ok) {
+          setLoginError('Wrong email or password');
+          return false;
+        }
+        const j = await r.json();
+        const sess: AuthSession = { access: j.access_token, refresh: j.refresh_token };
+        supabase.setSession(sess);
+        await enterApp(sess);
+        return true;
+      } catch {
+        setLoginError('No connection. Try again.');
+        return false;
+      }
+    },
+    [enterApp]
+  );
+
+  const recalc = useCallback(async () => {
+    const currentItems = SyncEngine.merge(serverRows, queue);
+    for (const e of currentItems) {
+      if (e.type !== 'te' && e.type !== 'rp') continue;
+      const m = build(e.type, e.f || {}, e.ts, currentItems);
+      if (m === e.msg) continue;
+      e.msg = m;
+      if (e.pending) {
+        const q = queue.find(x => x.id === e.id);
+        if (q) {
+          q.msg = m;
+          OfflineStorage.saveQueue(queue);
+          setQueue([...queue]);
+        }
+      } else {
+        try {
+          await supabase.api('PATCH', `log?id=eq.${encodeURIComponent(e.id)}`, { msg: m });
+        } catch (er: any) {
+          if (er.net) break;
+        }
+      }
+    }
+  }, [serverRows, queue]);
+
+  const addEntry = useCallback(
+    async (type: LogType, f: Record<string, any>, ts: number) => {
+      const entry: LogRow = {
+        id: uuid(),
+        ts,
+        type,
+        f,
+        msg: build(type, f, ts, items),
+      };
+
+      try {
+        await supabase.api('POST', 'log', entry);
+        await reload();
+      } catch (e: any) {
+        if (e.net) {
+          const newQueue = [...queue, entry];
+          OfflineStorage.saveQueue(newQueue);
+          setQueue(newQueue);
+          setIsOnline(false);
+        } else {
+          throw e;
+        }
+      }
+    },
+    [items, queue, reload]
+  );
+
+  const updateEntry = useCallback(
+    async (id: string, type: LogType, f: Record<string, any>, ts: number) => {
+      const msg = build(type, f, ts, items);
+      const isPending = queue.some(x => x.id === id);
+
+      if (isPending) {
+        const newQueue = queue.map(q => (q.id === id ? { ...q, ts, type, f, msg } : q));
+        OfflineStorage.saveQueue(newQueue);
+        setQueue(newQueue);
+      } else {
+        await supabase.api('PATCH', `log?id=eq.${encodeURIComponent(id)}`, { ts, type, f, msg });
+        setServerRows(prev => prev.map(e => (e.id === id ? { ...e, ts, type, f, msg } : e)));
+      }
+
+      await recalc();
+      if (!isPending) await reload();
+      setEditingItem(null);
+    },
+    [items, queue, recalc, reload]
+  );
+
+  const deleteEntry = useCallback(
+    async (id: string) => {
+      const isPending = queue.some(x => x.id === id);
+      if (isPending) {
+        const newQueue = queue.filter(x => x.id !== id);
+        OfflineStorage.saveQueue(newQueue);
+        setQueue(newQueue);
+        return;
+      }
+      await supabase.api('DELETE', `log?id=eq.${encodeURIComponent(id)}`);
+      await reload();
+    },
+    [queue, reload]
+  );
+
+  const saveTankLevel = useCallback(
+    async (tank: TankKey, level: number) => {
+      const ts = Date.now();
+      const f = { t: tank, l: level };
+      await addEntry('tl', f, ts);
+    },
+    [addEntry]
+  );
+
+  const saveLimits = useCallback(
+    async (newLimits: AppLimits) => {
+      await supabase.api(
+        'POST',
+        'app_settings?on_conflict=key',
+        { key: 'limits', value: newLimits },
+        true,
+        'resolution=merge-duplicates,return=minimal'
+      );
+      setLimits(newLimits);
+      await reload();
+    },
+    [reload]
+  );
+
+  const startEditing = useCallback((item: LogRow) => {
+    setEditingItem(item);
+  }, []);
+
+  const cancelEditing = useCallback(() => {
+    setEditingItem(null);
+  }, []);
+
+  // Initialization: check session and cache
+  useEffect(() => {
+    let mounted = true;
+
+    async function init() {
+      const sess = supabase.loadSession();
+      if (!sess) {
+        if (mounted) setIsBooting(false);
+        return;
+      }
+
+      const refreshed = await supabase.refresh();
+      if (refreshed && mounted) {
+        await enterApp(supabase.getSession()!);
+        if (mounted) setIsBooting(false);
+        return;
+      }
+
+      // Offline fallback: try reading cached state
+      const cached = OfflineStorage.loadCache();
+      if (cached && cached.role && mounted) {
+        setRole(cached.role as 'viewer' | 'editor');
+        setHasTs(!!cached.ts);
+        setServerRows(cached.rows || []);
+        setLimits(cached.limits || {});
+        setIsOnline(false);
+        setIsBooting(false);
+        return;
+      }
+
+      if (mounted) {
+        supabase.clearSession();
+        setSessionState(null);
+        setIsBooting(false);
+      }
+    }
+
+    init();
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (supabase.getSession()) reload();
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+    };
+  }, [enterApp, reload]);
+
+  // Keep viewToday in sync with date changes
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (viewToday) {
+        setSelectedDayState(dateISO(Date.now()));
+      }
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [viewToday]);
+
+  const value = useMemo(
+    () => ({
+      session,
+      role,
+      hasTs,
+      canWrite,
+      userEmail,
+      userName,
+      userInitials: userInitialsVal,
+      items,
+      limits,
+      currentView,
+      selectedDay,
+      viewToday,
+      isOnline,
+      connStatus,
+      editingItem,
+      isBooting,
+      loginError,
+      activeModal,
+      activeTankKey,
+      confirmState,
+      openHistoryModal,
+      openExcelModal,
+      openLimitsModal,
+      openTankModal,
+      openConfirmModal,
+      closeModal,
+      setView,
+      setSelectedDay,
+      signIn,
+      signOut,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      startEditing,
+      cancelEditing,
+      saveTankLevel,
+      saveLimits,
+      recalc,
+      reload,
+    }),
+    [
+      session,
+      role,
+      hasTs,
+      canWrite,
+      userEmail,
+      userName,
+      userInitialsVal,
+      items,
+      limits,
+      currentView,
+      selectedDay,
+      viewToday,
+      isOnline,
+      connStatus,
+      editingItem,
+      isBooting,
+      loginError,
+      activeModal,
+      activeTankKey,
+      confirmState,
+      openHistoryModal,
+      openExcelModal,
+      openLimitsModal,
+      openTankModal,
+      openConfirmModal,
+      closeModal,
+      setView,
+      setSelectedDay,
+      signIn,
+      signOut,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      startEditing,
+      cancelEditing,
+      saveTankLevel,
+      saveLimits,
+      recalc,
+      reload,
+    ]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export const useApp = (): AppContextType => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within an AppProvider');
+  return ctx;
+};
