@@ -365,7 +365,7 @@ function setView(v){
  }
  applyScrollReveal();
 }
-$("calcBtn").onclick=()=>setView("calc");
+if($("calcBtn"))$("calcBtn").onclick=()=>setView("calc");
 $("calcBack").onclick=()=>setView("main");
 function xlSync(){
  const boxes=[...document.querySelectorAll(".xlDay")];
@@ -402,7 +402,7 @@ function openLim(){
  $("limMsg").textContent="";openModal($("limModal"));
 }
 function closeLim(){closeModal($("limModal"))}
-$("limBtn").onclick=openLim;
+if($("limBtn"))$("limBtn").onclick=openLim;
 $("limClose").onclick=closeLim;
 $("limModal").onclick=e=>{if(e.target===$("limModal"))closeLim()};
 $("limGo").onclick=async()=>{
@@ -592,7 +592,7 @@ function tsDraw(){
 ["tsIn","tsOut","tsSf","tsSt"].forEach(id=>{$(id).oninput=tsResult});
 $("tsInNow").onclick=()=>{$("tsIn").value=nowHM();tsResult()};
 $("tsOutNow").onclick=()=>{$("tsOut").value=nowHM();tsResult()};
-$("tsBtn").onclick=()=>setView("time");
+if($("tsBtn"))$("tsBtn").onclick=()=>setView("time");
 $("tsBack").onclick=()=>setView("main");
 $("tsDay").onchange=async()=>{const d=$("tsDay").value;if(!d)return;if(d.slice(0,7)!==tsMonth){tsMonth=d.slice(0,7);await tsLoad()}tsFill(d)};
 $("tsPrev").onclick=()=>{tsMonth=prevMonth(tsMonth);tsLoad()};
@@ -662,7 +662,7 @@ function drawSamples(){
  $("sampSum").textContent=s?s.n+(s.n===1?" sample":" samples")+" \u00b7 Average "+s.avg+" ppm"+(s.out?" \u00b7 Out of limits: "+s.out:""):"";
  $("sampList").querySelectorAll("[data-del]").forEach(b=>{b.onclick=()=>del(b.dataset.del,b)});
 }
-$("sampBtn").onclick=()=>setView("samp");
+if($("sampBtn"))$("sampBtn").onclick=()=>setView("samp");
 $("sampBack").onclick=()=>setView("main");
 $("sampPrev").onclick=()=>{sampMonth=prevMonth(sampMonth);drawSamples()};
 $("sampNext").onclick=()=>{sampMonth=nextMonth(sampMonth);drawSamples()};
@@ -900,11 +900,11 @@ function userInitials(email){
 }
 function applyAuth(){
  canWrite=role==="editor";
- $("formCard").hidden=!canWrite;$("calcBtn").hidden=!canWrite;$("limBtn").hidden=!canWrite;
+ $("formCard").hidden=!canWrite;if($("calcBtn"))$("calcBtn").hidden=!canWrite;if($("limBtn"))$("limBtn").hidden=!canWrite;
  if($("menuCalcBtn"))$("menuCalcBtn").hidden=!canWrite;
  if($("menuLimBtn"))$("menuLimBtn").hidden=!canWrite;
  $("roleBadge").textContent=canWrite?"Editor":"Viewer";
- $("tsBtn").hidden=!isMe();
+ if($("tsBtn"))$("tsBtn").hidden=!isMe();
  if($("menuTsBtn"))$("menuTsBtn").hidden=!isMe();
  const uEmail=(session&&session.user&&session.user.email)||(jwt()&&jwt().email)||"";
  const uName=uEmail?who(uEmail):"User";
@@ -973,6 +973,7 @@ async function init(){
  if($("menuSampBtn"))$("menuSampBtn").onclick=()=>{closeAccountMenu();setView("samp")};
  if($("menuLimBtn"))$("menuLimBtn").onclick=()=>{closeAccountMenu();openLim()};
  if($("menuCalcBtn"))$("menuCalcBtn").onclick=()=>{closeAccountMenu();setView("calc")};
+ if($("menuXlBtn"))$("menuXlBtn").onclick=()=>{closeAccountMenu();openXl()};
 
  ["tkModal","cfModal","histModal","limModal","xlModal"].forEach(id=>{
   const d=document.getElementById(id);
