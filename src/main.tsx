@@ -1,3 +1,6 @@
+// Must stay the first import: sets html.phone and the root font-size before
+// React renders (the CSP forbids an inline bootstrap script).
+import './boot/phone.ts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { AppProvider } from './store/AppContext.tsx';
