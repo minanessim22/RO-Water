@@ -135,7 +135,7 @@ Playwright behavioural run against the built `dist/`.
 | --- | --- | --- |
 | Form is filled only after the month request settles, so an existing day is prefilled (and "Save day" can no longer blank it) | `src/components/views/TimesheetView.tsx` (`pendingFillRef`, `fillFrom`, `combineRows`, `loadMonth`) | e2e `T8` — `#tsIn` reads `08:00` after mount |
 | Choosing a date in another month defers the fill until that month loads | same file, `onChange` of `#tsDay` | e2e `T9` — switching to `2026-10-20` yields `07:30` and note `oct` |
-| `user_id` comes from a padded JWT decode shared with the store | new `src/domain/jwt.ts` (`decodeJwt`, `userIdFromSession`), used by `TimesheetView` and `AppContext` (`emailFromSession`) | unit `tests/storageCompat.test.mjs` uses a real-shaped token; `tsc` clean |
+| `user_id` comes from a padded JWT decode shared with the store | new `src/domain/jwt.ts` (`decodeJwt`, `userIdFromSession`), used by `TimesheetView` and `AppContext` (`emailFromSession`) | unit `tests/domain/jwt.test.ts` (5 tests: normal payload, all real base64 remainders, a hand-made `len % 4 === 1` part that `atob` rejects, malformed input, helpers); `tsc` clean |
 
 ## R2.2 Session, logout, PWA bootstrap (A8, A9, A10, html.phone)
 
@@ -182,7 +182,7 @@ Playwright behavioural run against the built `dist/`.
 
 ```
 tsc --noEmit                         exit 0
-node --test (domain+sw+diff+storage) 26/26 pass, 7 suites, exit 0
+node --test (domain+sw+diff+storage) 31/31 pass, 7 suites, exit 0
 vite build                           ✓ built; app JS 213.51 kB (gzip 68.56), CSS 30.07 kB (gzip 7.06)
 generate-sw.mjs                      plantlog-v34 (hash per build), 7 precached assets
 verify-dist.mjs                      PASSED

@@ -120,7 +120,7 @@ pnpm preview   # http://127.0.0.1:4173
 بتاريخ 23 نوفمبر 2026، ووفق [`docs/VERIFICATION.md`](docs/VERIFICATION.md):
 
 - `tsc --noEmit` → **exit 0** بلا تشخيصات (`strict: true`).
-- الاختبارات → **26 pass / 0 fail** (23 Domain في 7 ملفات + `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
+- الاختبارات → **31 pass / 0 fail** (28 Domain في 8 ملفات منها `jwt.test.ts` الجديد + `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
 - البناء → **PASSED**، `dist verification PASSED`، والـ SW يُولَّد لكل بناء (اسم الكاش يتغيّر مع الـ hash، مثلًا `plantlog-v34-<hash>`) ويحتوي **7 أصول precached** بعد إزالة chunk `xlsx`.
 - أحجام الحزمة (آخر بناء موثّق، جولة التحقق الثانية): app JS **213.51 kB** (gzip 68.56)، CSS **30.07 kB** (gzip 7.06)، **بلا أي chunk لـ `xlsx`** (كان 428.98 kB) — المكتبة تُحمَّل من cdnjs عند التصدير فقط.
 - 42 لقطة شاشة (بعد/قبل) على 3 مقاسات و0 أخطاء console/page في Chrome headless، على خلفية Supabase وهمية.

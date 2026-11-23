@@ -65,7 +65,7 @@
 المصدر: [`docs/VERIFICATION.md`](docs/VERIFICATION.md) (نُفِّذ على `migration/vite-react-ts` يوم 23 نوفمبر 2026).
 
 - **Typecheck**: `node node_modules/typescript/lib/tsc.js --noEmit` → **exit 0**، بلا تشخيصات (`strict: true`).
-- **Tests**: `26 pass / 0 fail` (7 suites) — هذا هو العدد الحالي **بعد** إعادة كتابة `differential` (87 مقارنة، 5 فروق مسموحة مُثبَّتة بالقيمة) و`storageCompat` (صيغ v33 الحقيقية). `sw.test.mjs` يتحقق من `dist/sw.js`، لذا شُغّل **بعد** البناء.
+- **Tests**: `31 pass / 0 fail` (7 suites، منها 5 اختبارات جديدة لـ `decodeJwt`) — هذا هو العدد الحالي **بعد** إعادة كتابة `differential` (87 مقارنة، 5 فروق مسموحة مُثبَّتة بالقيمة) و`storageCompat` (صيغ v33 الحقيقية). `sw.test.mjs` يتحقق من `dist/sw.js`، لذا شُغّل **بعد** البناء.
 - **Build**: `vite build` + `generate-sw.mjs` + `verify-dist.mjs` → **PASSED**، `dist verification PASSED`، والـ SW (اسم كاش متغيّر مع كل بناء) يحتوي **7 أصول** بعد إزالة chunk `xlsx`.
 - **الأحجام (آخر بناء موثّق)**: app JS 213.51 kB (gzip 68.56) · CSS 30.07 kB (gzip 7.06) · **بلا chunk `xlsx`** (كان 428.98 kB / 143.08 gzip) لأن المكتبة تُحمَّل من CDN عند التصدير.
 - **سلوكياً**: 9/9 فحوص Playwright على البناء الحقيقي (A8/A9/A10، تحذير الخروج والإفراغ، T8/T9، `html.phone`، xlsx عبر CDN+SRI ثم CSV عند الحجب) — التفاصيل في `docs/VERIFICATION.md` §Round 2.
