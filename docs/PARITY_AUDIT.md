@@ -5,7 +5,9 @@
 > `T8`, `T9`, `T10` (timesheet prefill + padded JWT decode), `A8`, `A9`, `A10` (session/refresh/offline
 > boot + polling), the logout tap-again behaviour (L-item), the `xlsx` CDN/SRI contract item, the
 > `html.phone` bootstrap, `storageCompat`'s fictional formats, and `differential.test.mjs` never
-> failing. Evidence for each is in `docs/VERIFICATION.md` → **Round 2**. Everything else in this file
+> failing. **Round 3** then closed L11, M11, M8, T7, M1, O7, C7 and C11 (SW manifest/icon strategy),
+> removed the stale v33 files from the repo root (only `legacy/` keeps them), added an end-to-end
+> v33→v34 service-worker upgrade test and a pnpm 9 CI rehearsal. Evidence for each is in `docs/VERIFICATION.md` → **Round 2**. Everything else in this file
 > (C7, L6, L11, M1, M8, M11, T7, O7, T12, …) is still open as described.
 
 Auditor: verification-only pass. Source of truth = `legacy/app.js` (1038 lines), `legacy/index.html`,

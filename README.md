@@ -120,15 +120,17 @@ pnpm preview   # http://127.0.0.1:4173
 بتاريخ 23 نوفمبر 2026، ووفق [`docs/VERIFICATION.md`](docs/VERIFICATION.md):
 
 - `tsc --noEmit` → **exit 0** بلا تشخيصات (`strict: true`).
-- الاختبارات → **31 pass / 0 fail** (28 Domain في 8 ملفات منها `jwt.test.ts` الجديد + `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
+- الاختبارات → **36 pass / 0 fail** (28 Domain في 8 ملفات منها `jwt.test.ts` + 6 اختبارات لـ `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
 - البناء → **PASSED**، `dist verification PASSED`، والـ SW يُولَّد لكل بناء (اسم الكاش يتغيّر مع الـ hash، مثلًا `plantlog-v34-<hash>`) ويحتوي **7 أصول precached** بعد إزالة chunk `xlsx`.
-- أحجام الحزمة (آخر بناء موثّق، جولة التحقق الثانية): app JS **213.51 kB** (gzip 68.56)، CSS **30.07 kB** (gzip 7.06)، **بلا أي chunk لـ `xlsx`** (كان 428.98 kB) — المكتبة تُحمَّل من cdnjs عند التصدير فقط.
+- أحجام الحزمة (آخر بناء موثّق، الجولة الثالثة): app JS **214.24 kB** (gzip 68.81)، CSS **30.72 kB** (gzip 7.11)، **بلا أي chunk لـ `xlsx`** (كان 428.98 kB) — المكتبة تُحمَّل من cdnjs عند التصدير فقط.
 - 42 لقطة شاشة (بعد/قبل) على 3 مقاسات و0 أخطاء console/page في Chrome headless، على خلفية Supabase وهمية.
-- **9/9 فحوص سلوكية** على البناء الفعلي (Playwright): A8/A9/A10، تحذير الخروج «اضغط مرة أخرى» ثم مسح الطابور، T8/T9، `html.phone`، وتصدير xlsx عبر CDN مع SRI ثم الـ CSV fallback عند حجبه.
+- **21/21 فحص سلوكي** على البناء الفعلي (Playwright): 9 في الجولة الثانية (A8/A9/A10، تحذير الخروج، T8/T9، `html.phone`، xlsx عبر CDN مع SRI ثم CSV عند الحجب) + 7 في الجولة الثالثة (L11, M11, M8, T7, M1, O7, C7) + 5 لترقية الـ Service Worker (v33 → v34 بنفس الأصل: الجلسة باقية، الطابور اتزامن، الكاش بيخدم أوفلاين، وكاش v33 اتمسح).
 
-> ℹ️ `docs/PARITY_AUDIT.md` **لقطة تاريخية** لحالة الفرع قبل جولة الإصلاحات؛ أُضيف في أولها ملاحظة بحالة البنود بعد الإصلاح. سجل الجولتين (قبل/بعد) في `docs/VERIFICATION.md` (قسم **Round 2**).
+> ℹ️ `docs/PARITY_AUDIT.md` **لقطة تاريخية** لحالة الفرع قبل جولات الإصلاح؛ في أولها ملاحظة بالبنود التي عُولجت. سجل الجولات (قبل/بعد) في `docs/VERIFICATION.md` (أقسام **Round 2** و**Round 3**).
 
-**لم يُنفَّذ** (لا تعتبره أخضر): Lighthouse، حسابات Supabase حقيقية/RLS، تصدير PNG في متصفح حقيقي، ترقية SW من `plantlog-v33` على عميل حقيقي، Mobile Safari/Android WebView، تشغيل GitHub Actions، وأي نشر على Pages.
+- **إعادة تمثيل CI محلياً** بـ **pnpm 9.15.9** (نفس النسخة المثبتة في الـ workflow): `pnpm install --frozen-lockfile` → typecheck → build → verify-dist → test كلها exit 0. ده يثبت توافق الـ lockfile مع pnpm 9، لكنه **مش** تشغيل GitHub Actions حقيقي.
+
+**لم يُنفَّذ** (لا تعتبره أخضر): Lighthouse، حسابات Supabase حقيقية/RLS، تصدير PNG في متصفح حقيقي، ترقية SW على Safari/Firefox أو جهاز حقيقي، تشغيل GitHub Actions فعلياً، وأي نشر على Pages.
 
 ---
 
@@ -137,7 +139,7 @@ pnpm preview   # http://127.0.0.1:4173
 | الملف | ماذا يحتوي |
 |---|---|
 | [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | تدقيق مطابقة 95 بنداً بين `legacy/app.js` (v33) والنسخة React: 61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED، مع الأدلة والملفات والأسطر. |
-| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | سجل ما نُفِّذ فعلاً (تثبيت، typecheck، 26 اختبار، بناء + verify-dist، 42 لقطة شاشة، إصلاح حدود TDS) وما **لم** يُنفَّذ. |
+| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | سجل ما نُفِّذ فعلاً في كل جولة (typecheck، 36 اختبار، بناء + verify-dist، 42 لقطة شاشة، 21 فحص Playwright، ترقية SW، محاكاة CI بـ pnpm 9) وما **لم** يُنفَّذ. |
 | [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md) | كيف طُبِّق نظام التصميم "Obsidian Telemetry" على نسخة React، والانحرافات المقصودة عن المواصفة، وما لم يتغيّر من سلوك. |
 
 ---

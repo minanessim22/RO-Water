@@ -65,10 +65,11 @@
 المصدر: [`docs/VERIFICATION.md`](docs/VERIFICATION.md) (نُفِّذ على `migration/vite-react-ts` يوم 23 نوفمبر 2026).
 
 - **Typecheck**: `node node_modules/typescript/lib/tsc.js --noEmit` → **exit 0**، بلا تشخيصات (`strict: true`).
-- **Tests**: `31 pass / 0 fail` (7 suites، منها 5 اختبارات جديدة لـ `decodeJwt`) — هذا هو العدد الحالي **بعد** إعادة كتابة `differential` (87 مقارنة، 5 فروق مسموحة مُثبَّتة بالقيمة) و`storageCompat` (صيغ v33 الحقيقية). `sw.test.mjs` يتحقق من `dist/sw.js`، لذا شُغّل **بعد** البناء.
+- **Tests**: `36 pass / 0 fail` (7 suites؛ منها 5 لـ `decodeJwt` و6 لـ Service Worker) — هذا هو العدد الحالي **بعد** إعادة كتابة `differential` (87 مقارنة، 5 فروق مسموحة مُثبَّتة بالقيمة) و`storageCompat` (صيغ v33 الحقيقية). `sw.test.mjs` يتحقق من `dist/sw.js`، لذا شُغّل **بعد** البناء.
 - **Build**: `vite build` + `generate-sw.mjs` + `verify-dist.mjs` → **PASSED**، `dist verification PASSED`، والـ SW (اسم كاش متغيّر مع كل بناء) يحتوي **7 أصول** بعد إزالة chunk `xlsx`.
-- **الأحجام (آخر بناء موثّق)**: app JS 213.51 kB (gzip 68.56) · CSS 30.07 kB (gzip 7.06) · **بلا chunk `xlsx`** (كان 428.98 kB / 143.08 gzip) لأن المكتبة تُحمَّل من CDN عند التصدير.
-- **سلوكياً**: 9/9 فحوص Playwright على البناء الحقيقي (A8/A9/A10، تحذير الخروج والإفراغ، T8/T9، `html.phone`، xlsx عبر CDN+SRI ثم CSV عند الحجب) — التفاصيل في `docs/VERIFICATION.md` §Round 2.
+- **الأحجام (آخر بناء موثّق، الجولة الثالثة)**: app JS 214.24 kB (gzip 68.81) · CSS 30.72 kB (gzip 7.11) · **بلا chunk `xlsx`** (كان 428.98 kB / 143.08 gzip) لأن المكتبة تُحمَّل من CDN عند التصدير.
+- **سلوكياً**: 21/21 فحص Playwright على البناء الحقيقي — 9 في Round 2 (الجلسة/الخروج/التايم شيت/`html.phone`/xlsx)، 7 في Round 3 (L11, M11, M8, T7, M1, O7, C7)، و5 لترقية Service Worker من v33 إلى v34 على نفس الأصل — التفاصيل في `docs/VERIFICATION.md` §Round 2/§Round 3.
+- **CI**: أُعيد تمثيل خطوات الـ workflow محلياً بـ pnpm 9.15.9 (frozen install + typecheck + build + verify-dist + test) → كلها exit 0. تشغيل GitHub Actions الحقيقي لم يحدث.
 - **بصرياً**: 42 لقطة شاشة (7 شاشات × 3 مقاسات: 390/820/1280) على **خلفية Supabase وهمية**، 0 أخطاء console/page في Chrome headless.
 - **حدود TDS**: أُصلح ترتيب وسائط `lim()` في `StatusGrid.tsx` و`LogList.tsx`؛ أُثبت بلقطتي قبل/بعد (بطاقة حمراء + `ABOVE MAX` + ⚠ على الصف).
 

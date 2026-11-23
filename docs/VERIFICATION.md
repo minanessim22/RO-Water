@@ -206,3 +206,117 @@ payload drops by that amount even though the main bundle grew ~1 kB (the CDN loa
   `pages: write` permission; the publish step targets `gh-pages-preview`.
 - `--frozen-lockfile` is expected to work with the committed `pnpm-lock.yaml` (lockfileVersion 9) but
   has not been run in CI.
+
+---
+
+# Round 3 — parity gaps, root cleanup, SW upgrade and CI rehearsal (2026-11-23)
+
+All of it on the same branch, still **not pushed**. Same order as before: edit → `tsc` → build +
+`generate-sw` + `verify-dist` → unit suite → Playwright against the built `dist/`.
+
+## R3.1 Parity gaps fixed and exercised in a browser
+
+New harness `.tools/visual/e2e2.mjs` (7 checks, **7/7 pass** against `dist/`):
+
+| Item | Fix | Evidence |
+| --- | --- | --- |
+| **L11** | A failed delete now surfaces "No connection. Deleting needs internet." / "Could not delete." in `#logErr` (role="alert", auto-clears) instead of being swallowed | e2e: DELETE mocked 500, two clicks → `#logErr` text asserted |
+| **M11** | `addEntry()` now returns `'synced' \| 'queued'`; the Line Sample form says "Saved on this device — will sync when you are online" when the row only reached the queue | e2e: offline save → message asserted, `Saved ✓` rejected |
+| **M8** | Blend calculator prefill runs **once per visit** (`prefilledRef`) and waits for the first data; the 10 s poll can no longer overwrite typed values | e2e: type `999` into `#cFeed`, wait one poll → still `999` |
+| **T7** | The private timesheet queue is flushed by the global reload (`syncTimesheetQueue()` in `reload()` when `hasTs`), not only when the timesheet view is open. The poll now calls the latest `reload` through `reloadRef` | e2e: open **only** the main view with a queued day → a `POST /timesheet` arrives within one cycle and `plantlog_tsq` drains. Regression note: the first version wrote `tsQ` on every sync, which re-created `loadMonth` and caused an infinite fetch loop in the timesheet view — the round-2 regression suite caught it (T8 hung), and the fix only writes state when the queue actually changed |
+| **M1** | `.xl-item` (History modal rows) has real CSS: flex row, 1px divider, pointer cursor, selected state, focus ring | e2e asserts `display:flex`, `border-bottom:1px`, `cursor:pointer`, `justify-content:space-between` |
+| **O7** | The connection dot finally gets `.live` when online and `.err` offline, plus `aria-label` | e2e: online → class contains `live`; cached offline boot → `err` + label "Offline" |
+| **C7** | Clickjacking guard hides `documentElement` and wraps the top-navigation in `try/catch` (legacy `app.js:3`) | e2e: a page that iframes the app is replaced by the app (top navigation happens) |
+
+## R3.2 Service worker strategies (C11)
+
+`scripts/generate-sw.mjs` now emits three explicit strategies instead of one cache-first rule:
+
+1. **Navigations** (`mode === 'navigate' / destination === 'document'`) → network-first, cached shell
+   as offline fallback (`/index.html`, then `/`).
+2. **Hashed build assets** (`/assets/*`) → cache-first (immutable, content-hashed).
+3. **Everything else same-origin** (manifest, icons, CNAME) → **stale-while-revalidate**: the cached
+   copy answers immediately and the network response refreshes the cache in the background.
+
+Precache is still generated from `.vite/manifest.json`, old caches are still deleted on activate, and
+Supabase/CDN/cross-origin requests are never intercepted.
+
+`tests/sw.test.mjs` was rewritten (6 tests, all passing) around the real `dist/sw.js`:
+precache contents (7 entries, actual hashed filenames, no `xlsx`), v33/v32 purge **on activate**,
+offline hashed asset, offline navigation fallback, the SWR stale-then-refresh cycle (asserts the
+background `put`), network-first navigation, and that POST/cross-origin requests are left alone.
+
+## R3.3 Root cleanup (only `legacy/` keeps the v33 sources)
+
+Removed from the repo root (all tracked, all byte-identical to a kept copy modulo line endings, except
+the manifest which was stale):
+
+| Removed | Verified equivalent / reason |
+| --- | --- |
+| `app.js` (66 210 B) | identical to `legacy/app.js` after newline normalisation (65 136 B each) |
+| `sw.js` (1 057 B, v33) | identical to `legacy/sw.js` after newline normalisation (1 027 B each); the shipped SW is generated into `dist/` |
+| `icon-192.png`, `icon-512.png` | SHA-256 identical to `public/icon-192.png` / `public/icon-512.png` (Vite copies `public/` into `dist/`) |
+| `manifest.webmanifest` | **stale** copy (`#090D16`); the current one is `public/manifest.webmanifest` (`#070B12`) |
+| `CNAME` | SHA-256 identical to `public/CNAME` (`panorama.qd.je`), which is what the build publishes |
+
+Kept at the root because the build needs them: `index.html` (Vite entry + CSP), `style.css` (imported
+by `src/main.tsx`), plus the config/lock/doc files. After the removal the build still emits `CNAME`,
+both icons and the manifest into `dist/` (verified by listing `dist/` and rerunning `verify-dist`).
+
+## R3.4 Service worker upgrade, end to end
+
+New harness `.tools/visual/swupgrade.mjs` (5 checks, **5/5 pass**), one origin, one browser context:
+
+1. Serves the **legacy v33 app** (`legacy/*` + icons/manifest) on `127.0.0.1:4321`, with
+   `plantlog_sess`, a 2-item `plantlog_queue`, `plantlog_cache` and `plantlog_tsq` seeded, while
+   `POST /rest/v1/log` is aborted so the queue stays unsynced.
+   Asserts the page installed **`plantlog-v33`**.
+2. **Swaps the server root to `dist/`** on the same port and reloads. The new SW installs, activates,
+   `clients.claim()`s and deletes the old caches.
+   Asserts: the stored session survives (access token unchanged; the refresh token is rotated, which
+   is the legacy `setSession()` behaviour), the queue drains to 0 with **2 POSTs** carrying only
+   `id/ts/type/f/msg`, and `caches.keys()` contains exactly one `plantlog-v34-*` with **no
+   `plantlog-v33`**.
+3. Goes **offline** (network emulation + mocked API failures), reloads: the app boots from the new
+   cache, shows "Offline" and still renders the cached log rows.
+4. No uncaught page errors in the whole sequence.
+
+## R3.5 CI rehearsal with pnpm 9
+
+The workflow pins `pnpm/action-setup@v4` with `version: 9`, while the local installs used pnpm 11.
+Rehearsed the exact steps in a clean copy (no `node_modules`/`dist`) with **pnpm 9.15.9**:
+
+```
+pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist   → exit 0
+pnpm run typecheck                                                     → exit 0
+pnpm run build                                                         → built, SW generated
+pnpm run preview (n/a) · node scripts/verify-dist.mjs                  → PASSED
+pnpm test                                                              → 36/36 pass
+```
+
+Re-run again after the final commit-worthy state (same result). So the lockfile is compatible with pnpm 9 and the frozen install works. This still is **not** a real
+GitHub Actions run: the runner image, `actions/checkout`, `setup-node` and the artifact/publish
+actions were not executed.
+
+## R3.6 Round-3 results (current HEAD state)
+
+```
+tsc --noEmit                     exit 0
+unit + differential + storage + sw   36/36 pass (7 suites)
+vite build                       app JS 214.24 kB (gzip 68.81) · CSS 30.72 kB (gzip 7.11)
+generate-sw.mjs                  7 precached assets (SWR for manifest/icons)
+verify-dist.mjs                  PASSED
+Playwright round-2 regression    9/9
+Playwright round-3 parity        7/7
+Playwright SW upgrade            5/5
+pnpm 9 CI rehearsal              all steps exit 0
+```
+
+## R3.7 Still not verified
+
+- A real GitHub Actions execution (and Pages/artifact permissions on the runner).
+- Lighthouse, real Supabase accounts/RLS, iOS Safari/Android WebView, real-device PWA install.
+- The upgrade path was exercised in Chromium only; Safari/Firefox SW upgrade behaviour is untested.
+- The Excel/PNG exports are still only exercised against mocked routes (xlsx from the CDN and the CSV
+  fallback); the `xlsx` CDN itself was additionally hashed offline and one accidental run hit the
+  real cdnjs endpoint successfully.
