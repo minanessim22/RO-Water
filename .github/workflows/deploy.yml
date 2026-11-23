@@ -1,94 +1,145 @@
-name: Deploy GitHub Pages
+name: Preview build (manual only)
 
+# ⚠️ هذا الـ workflow يدوي فقط — لا يُشغَّل تلقائياً أبداً.
+# لا توجد triggers من نوع push / pull_request / schedule / workflow_run.
+# تشغيله لا ينشر على الفرع الذي يخدم الموقع المباشر (`main`)؛ النشر الحي يظل
+# قراراً بشرياً عبر Settings → Pages ولا يمسّه هذا الملف.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       target:
-        description: 'Deployment target'
+        description: >-
+          preview = بناء + دفع المعاينة إلى فرع gh-pages-preview،
+          pages-preview = بناء + رفع الملفات كـ artifact فقط (بدون أي كتابة على الفروع)
         required: true
-        default: new
+        default: preview
         type: choice
         options:
-          - new
-          - legacy
+          - preview
+          - pages-preview
+      ref:
+        description: 'الفرع / الوسم / الـ commit المطلوب بناؤه (افتراضياً: الـ commit الذي شُغِّل منه التشغيل)'
+        required: false
+        type: string
+        default: ''
 
+# أقل صلاحيات ممكنة على مستوى الـ workflow؛ فقط job النشر يحصل على contents: write.
+# لا pages: write ولا id-token: write — لا يوجد أي deploy إلى GitHub Pages هنا.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# تشغيل واحد لكل target؛ لا نُلغي عملية نشر جارية في منتصفها.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: preview-${{ inputs.target }}
+  cancel-in-progress: false
 
 jobs:
   build:
+    name: Build preview
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
+          cache: pnpm
 
-      - name: Resolve deployment target
-        id: target
-        run: echo "value=${{ inputs.target || 'new' }}" >> "$GITHUB_OUTPUT"
-
+      # pnpm هو مدير الحزم المعتمد: pnpm-lock.yaml (lockfileVersion 9.0) هو الـ
+      # lockfile الوحيد الحديث في المستودع. package-lock.json قديم ولا يُستخدم هنا،
+      # لذلك نستخدم --frozen-lockfile حتى يفشل البناء إذا لم يطابق package.json.
       - name: Install dependencies
-        if: steps.target.outputs.value == 'new'
-        run: npm ci
+        run: pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist
 
-      - name: Build Vite site
-        if: steps.target.outputs.value == 'new'
-        run: npm run build
+      - name: Type check
+        run: pnpm run typecheck
+
+      - name: Build (tsc + vite + generate-sw + verify-dist)
+        run: pnpm run build
 
       - name: Verify dist
-        if: steps.target.outputs.value == 'new'
         run: node scripts/verify-dist.mjs
 
-      - name: Prepare legacy rollback site
-        if: steps.target.outputs.value == 'legacy'
-        run: |
-          mkdir -p _site
-          cp -a legacy/. _site/
-          cp public/manifest.webmanifest public/icon-192.png public/icon-512.png public/CNAME _site/
-          test -f _site/index.html
-          test -f _site/app.js
-          test -f _site/style.css
-          test -f _site/sw.js
-          test -f _site/manifest.webmanifest
-          test -f _site/icon-192.png
-          test -f _site/icon-512.png
-          test -f _site/CNAME
+      # بعد البناء: tests/sw.test.mjs يتحقق من dist/sw.js المُولَّد، فلا يمكن
+      # تشغيل الاختبارات قبل build.
+      - name: Test
+        run: pnpm test
 
-      - name: Select Pages artifact
-        id: artifact
-        run: |
-          if [ "${{ steps.target.outputs.value }}" = "legacy" ]; then
-            echo "path=_site" >> "$GITHUB_OUTPUT"
-          else
-            echo "path=dist" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
         with:
-          path: ${{ steps.artifact.outputs.path }}
+          name: preview-site
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+      - name: Summary
+        run: |
+          {
+            echo "### Preview build"
+            echo ""
+            echo "- target: \`${{ inputs.target }}\`"
+            echo "- ref: \`${{ inputs.ref || github.sha }}\`"
+            echo "- artifact: \`preview-site\` (احتفاظ 14 يوماً)"
+            echo "- ملاحظة: الموقع المباشر لم يُمَس؛ لا يوجد deploy إلى Pages."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-preview:
+    name: Publish preview branch
     needs: build
+    if: inputs.target == 'preview'
+    runs-on: ubuntu-latest
+    # contents: write مطلوبة فقط لدفع فرع المعاينة gh-pages-preview.
+    permissions:
+      contents: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-site
+          path: dist
+
+      # يُزال CNAME من نسخة المعاينة حتى لا يستطيع فرع المعاينة أن يطالب
+      # بالنطاق panorama.qd.je لو غيّر أحد مصدر Pages مستقبلاً.
+      - name: Stage preview without CNAME
+        run: |
+          mkdir -p _preview
+          cp -a dist/. _preview/
+          rm -f _preview/CNAME
+          test -f _preview/index.html
+          test -f _preview/sw.js
+
+      - name: Push to gh-pages-preview
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages-preview
+          publish_dir: ./_preview
+          force_orphan: true
+          enable_jekyll: false
+          commit_message: "preview build: ${{ inputs.ref || github.sha }}"
+
+      - name: Summary
+        run: |
+          {
+            echo "### Preview published"
+            echo ""
+            echo "دُفعت المعاينة إلى الفرع \`gh-pages-preview\`:"
+            echo "فرع منفصل تماماً عن \`main\`، وليس مصدر GitHub Pages، وبلا CNAME."
+            echo "الموقع المباشر https://panorama.qd.je لم يُمَس."
+          } >> "$GITHUB_STEP_SUMMARY"
