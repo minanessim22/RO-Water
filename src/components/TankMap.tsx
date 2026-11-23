@@ -89,6 +89,17 @@ export const TankMap: React.FC = () => {
 
     const isFlowing = (t.key === 'ft' && roOn) || (t.key === 'pt' && trOn);
 
+    // Explicit vessel state text: colour is never the only status signal.
+    const state = isUnset
+      ? { text: canWrite ? 'Set level' : 'No data', cls: 'idle' }
+      : bad
+        ? { text: 'Check level', cls: 'warn' }
+        : isFlowing
+          ? { text: 'Live flow', cls: 'flow' }
+          : isEmpty
+            ? { text: 'Empty', cls: 'idle' }
+            : { text: 'Static', cls: 'idle' };
+
     const classNames = [
       'tk',
       isUnset ? 'unset' : '',
@@ -106,6 +117,7 @@ export const TankMap: React.FC = () => {
         className={classNames}
         data-t={t.key}
         title={t.title}
+        aria-label={`${t.title}: ${pctText === '—' ? 'no level set' : pctText} — ${state.text}`}
         onClick={() => {
           if (canWrite) openTankModal(t.key);
         }}
@@ -119,6 +131,7 @@ export const TankMap: React.FC = () => {
           </span>
           <i className="tk-pipe" />
         </span>
+        <span className={`tk-state ${state.cls}`}>{state.text}</span>
         <span className="tk-l">{literText}</span>
         <small className="tk-tds">{tdsText}</small>
         <small className="tk-sub" style={{ whiteSpace: 'pre-line' }}>

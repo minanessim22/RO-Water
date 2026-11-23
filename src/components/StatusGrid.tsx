@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+﻿import React, { useMemo } from 'react';
 import { useApp } from '../store/AppContext.tsx';
 import type { LogRow } from '../domain/types.ts';
 import { lim } from '../domain/limits.ts';
@@ -29,59 +29,82 @@ export const StatusGrid: React.FC = () => {
     const lc = (t: string, e?: LogRow) => {
       const L = (limits as any)[t];
       if (!e || !L || (L.min == null && L.max == null)) return '';
-      return lim(t as any, e.f.v, limits) ? 'bad' : 'on';
+      return lim(limits, t, Number(e.f.v)) ? 'bad' : 'on';
     };
 
     const ls = (t: string, e?: LogRow) => {
-      const r = e ? lim(t as any, e.f.v, limits) : null;
-      return r ? (r.k === 'high' ? ' · above max' : ' · below min') : '';
+      const r = e ? lim(limits, t, Number(e.f.v)) : null;
+      return r ? (r.k === 'high' ? ' Â· above max' : ' Â· below min') : '';
+    };
+
+    // Explicit limit-state chip: the text carries the meaning, the colour only
+    // reinforces it (no colour-only status signal).
+    const limBadge = (t: string, e?: LogRow) => {
+      if (!e || e.f?.v == null) return { text: 'No data', cls: 'neutral' };
+      const n = Number(e.f.v);
+      if (!Number.isFinite(n)) return { text: 'No data', cls: 'neutral' };
+      const r = lim(limits, t, n);
+      if (!r) return { text: 'In range', cls: 'ok' };
+      return r.k === 'high'
+        ? { text: 'Above max', cls: 'bad' }
+        : { text: 'Below min', cls: 'warn' };
     };
 
     return [
       {
         h: 'RO system',
-        v: ro ? (roOn ? 'Running' : 'Stopped') : '—',
+        v: ro ? (roOn ? 'Running' : 'Stopped') : 'â€”',
         cls: roOn ? 'on' : 'offc',
         s: ro
-          ? `since ${tOf(ro.ts)}${roOn && ro.f.l != null ? ` · LTDS ${ro.f.l}` : ''}`
+          ? `since ${tOf(ro.ts)}${roOn && ro.f.l != null ? ` Â· LTDS ${ro.f.l}` : ''}`
           : 'no data',
+        badge: ro
+          ? { text: roOn ? 'Running' : 'Stopped', cls: roOn ? 'ok' : 'neutral' }
+          : { text: 'No data', cls: 'neutral' },
         ic: 'drop',
       },
       {
         h: 'Transfer',
-        v: tr ? (trOn ? 'In progress' : 'Idle') : '—',
+        v: tr ? (trOn ? 'In progress' : 'Idle') : 'â€”',
         cls: trOn ? 'on' : 'offc',
         s: tr
-          ? `since ${tOf(tr.ts)}${trOn && tr.f.vol ? ` · ${fmt(tr.f.vol)} L` : ''}`
+          ? `since ${tOf(tr.ts)}${trOn && tr.f.vol ? ` Â· ${fmt(tr.f.vol)} L` : ''}`
           : 'no data',
+        badge: tr
+          ? { text: trOn ? 'Transfer' : 'Idle', cls: trOn ? 'ok' : 'neutral' }
+          : { text: 'No data', cls: 'neutral' },
         ic: 'flow',
       },
       {
         h: 'Prep tank',
-        v: pt ? `${pt.f.v} ppm` : '—',
+        v: pt ? `${pt.f.v} ppm` : 'â€”',
         cls: lc('pt', pt),
         s: pt ? `measured ${tOf(pt.ts)}${ls('pt', pt)}` : 'no data',
+        badge: limBadge('pt', pt),
         ic: 'tank',
       },
       {
         h: 'Feed tank',
-        v: ft ? `${ft.f.v} ppm` : '—',
+        v: ft ? `${ft.f.v} ppm` : 'â€”',
         cls: lc('ft', ft),
         s: ft ? `measured ${tOf(ft.ts)}${ls('ft', ft)}` : 'no data',
+        badge: limBadge('ft', ft),
         ic: 'tank',
       },
       {
         h: 'RO tank',
-        v: rt ? `${rt.f.v} ppm` : '—',
+        v: rt ? `${rt.f.v} ppm` : 'â€”',
         cls: lc('rt', rt),
         s: rt ? `measured ${tOf(rt.ts)}${ls('rt', rt)}` : 'no data',
+        badge: limBadge('rt', rt),
         ic: 'tank',
       },
       {
         h: 'Last update',
-        v: any ? tOf(any.ts) : '—',
+        v: any ? tOf(any.ts) : 'â€”',
         cls: '',
         s: any ? dayOf(any.ts) : 'no data',
+        badge: any ? { text: 'Latest', cls: 'neutral' } : { text: 'No data', cls: 'neutral' },
         ic: 'clock',
       },
     ];
@@ -131,6 +154,7 @@ export const StatusGrid: React.FC = () => {
               <i className={`sdot ${card.cls}`} />
             </div>
             <span className={card.cls}>{card.v}</span>
+            <span className={`st-badge ${card.badge.cls}`}>{card.badge.text}</span>
             <small>{card.s}</small>
           </div>
         ))}

@@ -143,7 +143,7 @@ export const LogList: React.FC = () => {
 
   const getLimFlag = (e: LogRow) => {
     if (!['pt', 'ft', 'rt', 'ls'].includes(e.type) || !e.f) return null;
-    const r = lim(e.type as any, e.f.v, limits);
+    const r = lim(limits, e.type, Number(e.f.v));
     return r ? (r.k === 'high' ? 'above max ' + r.b : 'below min ' + r.b) : null;
   };
 
