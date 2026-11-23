@@ -171,6 +171,10 @@ Playwright behavioural run against the built `dist/`.
   each one is **pinned to its exact value pair**, so any drift fails. Injected-difference runs exit
   non-zero (verified in a scratch copy, then reverted). A `checksRun >= 80` guard prevents the suite
   from silently becoming vacuous.
+- **First-hand proof** (this round): one character changed in a message literal inside `legacy/app.js`
+  makes the suite exit **1** with 2 unexpected differences; restoring the file returns exit **0**
+  (run with `--experimental-test-isolation=none` because the standard runner spawns child processes,
+  which this sandbox blocks).
 - `tests/storageCompat.test.mjs`: rewritten to the **real v33 formats** — `plantlog_cache`
   `{role, rows, limits:{pt:{min,max},…}, ts:boolean}`, `plantlog_tsq` as a **day-keyed object**,
   `plantlog_sched {from,to}`, `plantlog_queue` items carrying only `id/ts/type/f/msg`, `tl` rows as
@@ -196,7 +200,9 @@ payload drops by that amount even though the main bundle grew ~1 kB (the CDN loa
 
 - Lighthouse / PWA installability, real Supabase accounts and RLS, real devices (iOS Safari,
   Android WebView), and the `plantlog-v33 → v34` upgrade in a real browser.
-- The GitHub Actions workflow has never been executed (no push was made) and the YAML was reviewed
-  by hand — no YAML library was available in this environment to machine-parse it.
+- The GitHub Actions workflow was never executed (no push was made). The YAML was **machine-parsed**
+  (js-yaml): exactly one trigger (`workflow_dispatch`), inputs `target`/`ref`, workflow permissions
+  `contents: read`, `contents: write` only on the publish job, no Pages deploy action and no
+  `pages: write` permission; the publish step targets `gh-pages-preview`.
 - `--frozen-lockfile` is expected to work with the committed `pnpm-lock.yaml` (lockfileVersion 9) but
   has not been run in CI.
