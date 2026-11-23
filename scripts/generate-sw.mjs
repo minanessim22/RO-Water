@@ -66,15 +66,15 @@ self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
-  if (u.origin !== location.origin) return; // Never intercept Supabase or third-party requests
+  if (u.origin !== location.origin) return; // never intercept Supabase or CDN requests
 
-  e.respondWith(
-    caches.match(r, { ignoreSearch: true }).then((cached) => {
-      // Cache-first for hashed static assets, network-first for navigation
-      if (cached && r.destination !== "document") {
-        return cached;
-      }
-      return fetch(r)
+  const isNavigation = r.mode === "navigate" || r.destination === "document";
+  const isHashedAsset = u.pathname.startsWith("/assets/");
+
+  // 1) Navigations: network-first, cached shell as the offline fallback.
+  if (isNavigation) {
+    e.respondWith(
+      fetch(r)
         .then((res) => {
           if (res && res.status === 200) {
             const cp = res.clone();
@@ -82,7 +82,45 @@ self.addEventListener("fetch", (e) => {
           }
           return res;
         })
-        .catch(() => cached || caches.match("/index.html") || caches.match("/"));
+        .catch(() =>
+          caches
+            .match(r, { ignoreSearch: true })
+            .then((m) => m || caches.match("/index.html") || caches.match("/"))
+        )
+    );
+    return;
+  }
+
+  // 2) Hashed build assets are immutable: cache-first.
+  if (isHashedAsset) {
+    e.respondWith(
+      caches.match(r).then((cached) => {
+        if (cached) return cached;
+        return fetch(r).then((res) => {
+          if (res && res.status === 200) {
+            const cp = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(r, cp));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // 3) Everything else same-origin (manifest, icons, CNAME, updates): stale-while-revalidate.
+  e.respondWith(
+    caches.match(r, { ignoreSearch: true }).then((cached) => {
+      const network = fetch(r)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const cp = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(r, cp));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || network;
     })
   );
 });
