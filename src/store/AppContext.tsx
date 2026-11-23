@@ -4,6 +4,7 @@ import { supabase, type AuthSession } from '../api/supabase.ts';
 import { OfflineStorage } from '../offline/storage.ts';
 import { SyncEngine } from '../offline/syncEngine.ts';
 import { dateISO } from '../domain/tz.ts';
+import { emailFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
 
 export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'login';
@@ -36,6 +37,8 @@ export interface AppContextType {
   editingItem: LogRow | null;
   isBooting: boolean;
   loginError: string;
+  loginRequired: boolean;
+  pendingCount: number;
 
   // Modals
   activeModal: ActiveModal;
@@ -53,6 +56,7 @@ export interface AppContextType {
   setSelectedDay: (d: string) => void;
   signIn: (email: string, pass: string) => Promise<boolean>;
   signOut: (msg?: string) => Promise<void>;
+  discardQueue: () => void;
   addEntry: (type: LogType, f: Record<string, any>, ts: number) => Promise<void>;
   updateEntry: (id: string, type: LogType, f: Record<string, any>, ts: number) => Promise<void>;
   deleteEntry: (id: string) => Promise<void>;
@@ -65,15 +69,6 @@ export interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | null>(null);
-
-function decodeJwt(token: string): Record<string, any> {
-  try {
-    const p = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(p + '='.repeat((4 - (p.length % 4)) % 4)));
-  } catch {
-    return {};
-  }
-}
 
 function who(s: string): string {
   return String(s).split('@')[0];
@@ -111,6 +106,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [editingItem, setEditingItem] = useState<LogRow | null>(null);
   const [isBooting, setIsBooting] = useState(true);
   const [loginError, setLoginError] = useState('');
+  // Set when the session is still valid but the app must show the login screen
+  // (e.g. a cold start with no network and no cached state). The stored session
+  // is deliberately kept so the user is not forced to type a password.
+  const [loginRequired, setLoginRequired] = useState(false);
 
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
   const [activeTankKey, setActiveTankKey] = useState<TankKey | null>(null);
@@ -137,11 +136,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const canWrite = role === 'editor';
 
-  const userEmail = useMemo(() => {
-    if (!session) return '';
-    const j = decodeJwt(session.access);
-    return j.email || '';
-  }, [session]);
+  const userEmail = useMemo(() => emailFromSession(session), [session]);
 
   const userName = useMemo(() => (userEmail ? who(userEmail) : 'User'), [userEmail]);
   const userInitialsVal = useMemo(() => userInitials(userEmail), [userEmail]);
@@ -212,6 +207,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [role, hasTs]);
 
+  const stopPoll = useCallback(() => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+  }, []);
+
+  // Legacy behaviour: the 10 s poll runs in every "app is visible" state,
+  // including the offline/cached boot path (app.js started it in both branches).
+  const startPoll = useCallback(() => {
+    stopPoll();
+    pollIntervalRef.current = setInterval(() => {
+      void reload();
+    }, 10000);
+  }, [reload, stopPoll]);
+
+  const discardQueue = useCallback(() => {
+    OfflineStorage.saveQueue([]);
+    setQueue([]);
+  }, []);
+
   const signOut = useCallback(
     async (msg?: string) => {
       await supabase.signOut();
@@ -221,19 +237,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setServerRows([]);
       setLimits({});
       setEditingItem(null);
+      setLoginRequired(false);
       OfflineStorage.clearCache();
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
+      stopPoll();
       setLoginError(msg || '');
     },
-    []
+    [stopPoll]
   );
 
   const enterApp = useCallback(
     async (sess: AuthSession) => {
       setSessionState(sess);
+      setLoginRequired(false);
       const roleInfo = await loadRole();
       if (roleInfo.r !== 'viewer' && roleInfo.r !== 'editor') {
         await signOut(
@@ -246,11 +261,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRole(roleInfo.r);
       setHasTs(roleInfo.ts);
       await reload();
-
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-      pollIntervalRef.current = setInterval(reload, 10000);
+      startPoll();
     },
-    [loadRole, reload, signOut]
+    [loadRole, reload, signOut, startPoll]
   );
 
   const signIn = useCallback(
@@ -394,64 +407,100 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setEditingItem(null);
   }, []);
 
-  // Initialization: check session and cache
+  // Initialization: check session and cache (runs exactly once — legacy init()).
+  // The latest callbacks are read through refs: the boot effect itself must not
+  // re-run when they change (re-running it used to strand the skeleton and kill
+  // the 10 s poll as soon as the role was set).
+  const bootRanRef = useRef(false);
+  const aliveRef = useRef(true);
+  const enterAppRef = useRef(enterApp);
+  const startPollRef = useRef(startPoll);
+  const reloadRef = useRef(reload);
+
   useEffect(() => {
-    let mounted = true;
+    enterAppRef.current = enterApp;
+    startPollRef.current = startPoll;
+    reloadRef.current = reload;
+  });
 
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     async function init() {
-      const sess = supabase.loadSession();
-      if (!sess) {
-        if (mounted) setIsBooting(false);
-        return;
-      }
+      try {
+        const sess = supabase.loadSession();
+        if (!sess) return;
 
-      const refreshed = await supabase.refresh();
-      if (refreshed && mounted) {
-        await enterApp(supabase.getSession()!);
-        if (mounted) setIsBooting(false);
-        return;
-      }
+        const refreshed = await supabase.refresh();
+        if (!aliveRef.current) return;
 
-      // Offline fallback: try reading cached state
-      const cached = OfflineStorage.loadCache();
-      if (cached && cached.role && mounted) {
-        setRole(cached.role as 'viewer' | 'editor');
-        setHasTs(!!cached.ts);
-        setServerRows(cached.rows || []);
-        setLimits(cached.limits || {});
-        setIsOnline(false);
-        setIsBooting(false);
-        return;
-      }
+        if (refreshed === true) {
+          await enterAppRef.current(supabase.getSession()!);
+          return;
+        }
 
-      if (mounted) {
-        supabase.clearSession();
+        if (refreshed === null) {
+          // Network failure: never drop the stored session. Warm start from cache
+          // and resume polling so the app recovers as soon as the network returns;
+          // a cold start without cache shows the login screen with a message.
+          const cached = OfflineStorage.loadCache();
+          if (cached && cached.role) {
+            setRole(cached.role as 'viewer' | 'editor');
+            setHasTs(!!cached.ts);
+            setServerRows(cached.rows || []);
+            setLimits(cached.limits || {});
+            setIsOnline(false);
+            startPollRef.current();
+            return;
+          }
+          setLoginRequired(true);
+          setLoginError('No connection. Try again when you are online.');
+          return;
+        }
+
+        // refreshed === false → the refresh token was rejected; the client has
+        // already cleared plantlog_sess, so fall back to the login screen.
         setSessionState(null);
-        setIsBooting(false);
+        setLoginRequired(false);
+      } catch (e) {
+        // A boot failure must never leave the skeleton on screen forever.
+        console.error('Boot failed', e);
+        setIsOnline(false);
+      } finally {
+        if (aliveRef.current) setIsBooting(false);
       }
     }
 
-    init();
+    if (!bootRanRef.current) {
+      bootRanRef.current = true;
+      void init();
+    }
+  }, []);
 
+  // Online/offline transitions (legacy window "online" handler → load()).
+  useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      if (supabase.getSession()) reload();
+      if (supabase.getSession()) void reloadRef.current();
     };
-
     const handleOffline = () => {
       setIsOnline(false);
     };
-
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
-
     return () => {
-      mounted = false;
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
-  }, [enterApp, reload]);
+  }, []);
+
+  // Stop the poll only when the provider unmounts.
+  useEffect(() => stopPoll, [stopPoll]);
 
   // Keep viewToday in sync with date changes
   useEffect(() => {
@@ -462,6 +511,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 30000);
     return () => clearInterval(timer);
   }, [viewToday]);
+
+  const pendingCount = queue.length;
 
   const value = useMemo(
     () => ({
@@ -482,6 +533,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       editingItem,
       isBooting,
       loginError,
+      loginRequired,
+      pendingCount,
       activeModal,
       activeTankKey,
       confirmState,
@@ -495,6 +548,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSelectedDay,
       signIn,
       signOut,
+      discardQueue,
       addEntry,
       updateEntry,
       deleteEntry,
@@ -523,6 +577,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       editingItem,
       isBooting,
       loginError,
+      loginRequired,
+      pendingCount,
       activeModal,
       activeTankKey,
       confirmState,
@@ -536,6 +592,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSelectedDay,
       signIn,
       signOut,
+      discardQueue,
       addEntry,
       updateEntry,
       deleteEntry,
