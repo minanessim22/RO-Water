@@ -1,0 +1,94 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target'
+        required: true
+        default: new
+        type: choice
+        options:
+          - new
+          - legacy
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Resolve deployment target
+        id: target
+        run: echo "value=${{ inputs.target || 'new' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        if: steps.target.outputs.value == 'new'
+        run: npm ci
+
+      - name: Build Vite site
+        if: steps.target.outputs.value == 'new'
+        run: npm run build
+
+      - name: Verify dist
+        if: steps.target.outputs.value == 'new'
+        run: node scripts/verify-dist.mjs
+
+      - name: Prepare legacy rollback site
+        if: steps.target.outputs.value == 'legacy'
+        run: |
+          mkdir -p _site
+          cp -a legacy/. _site/
+          cp public/manifest.webmanifest public/icon-192.png public/icon-512.png public/CNAME _site/
+          test -f _site/index.html
+          test -f _site/app.js
+          test -f _site/style.css
+          test -f _site/sw.js
+          test -f _site/manifest.webmanifest
+          test -f _site/icon-192.png
+          test -f _site/icon-512.png
+          test -f _site/CNAME
+
+      - name: Select Pages artifact
+        id: artifact
+        run: |
+          if [ "${{ steps.target.outputs.value }}" = "legacy" ]; then
+            echo "path=_site" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=dist" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ steps.artifact.outputs.path }}
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

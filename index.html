@@ -2,199 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://vzammutcdmznmbmpguxt.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://vzammutcdmznmbmpguxt.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>محطة مصنع بانوراما — Shift Log</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#090D16">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💧</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
-<header class="top" role="banner" id="appHeader"><div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="rgba(255,255,255,.2)"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#3B82F6" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><div><h1 dir="rtl">محطة مصنع بانوراما</h1><div class="sub2">Panorama Factory Station · Shift Log</div></div></div><div class="who-wrap" id="who" hidden><button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar-initials" id="avatarInitials">--</span></button><div class="account-menu" id="accountMenu" role="menu" aria-labelledby="avatarBtn" hidden><div class="menu-identity" role="presentation"><div class="menu-avatar-small" id="menuAvatarInitials">--</div><div class="menu-user-details"><b class="menu-user-name" id="menuName">User</b><span class="menu-user-email" id="menuEmail">user@example.com</span></div></div><div class="menu-badge-row" role="presentation"><span class="badge" id="roleBadge">Viewer</span></div><div class="menu-separator" role="separator"></div><button type="button" role="menuitem" class="menu-item" id="menuHomeBtn"><span class="m-icon" aria-hidden="true">🏠</span><span>Home</span></button><button type="button" role="menuitem" class="menu-item" id="menuHistBtn"><span class="m-icon" aria-hidden="true">🕒</span><span>History</span></button><button type="button" role="menuitem" class="menu-item" id="menuTsBtn" hidden><span class="m-icon" aria-hidden="true">⏱</span><span>My timesheet</span></button><button type="button" role="menuitem" class="menu-item" id="menuSampBtn"><span class="m-icon" aria-hidden="true">💧</span><span>Line Sample</span></button><button type="button" role="menuitem" class="menu-item" id="menuLimBtn" hidden><span class="m-icon" aria-hidden="true">⚙️</span><span>TDS limits</span></button><button type="button" role="menuitem" class="menu-item" id="menuCalcBtn" hidden><span class="m-icon" aria-hidden="true">🧮</span><span>Blend calculator</span></button><button type="button" role="menuitem" class="menu-item" id="menuXlBtn"><span class="m-icon" aria-hidden="true">📊</span><span>Export Excel</span></button><div class="menu-separator" role="separator"></div><button type="button" role="menuitem" class="menu-item menu-item-danger" id="logout"><span class="m-icon" aria-hidden="true">🚪</span><span id="logoutText">Log out</span></button></div></div></header>
-
-<main id="mainContent">
-<div id="boot" class="skeleton-wrap" aria-busy="true" aria-live="polite" aria-label="Loading plant log...">
- <div class="card skeleton-card">
-  <div class="sk-grid">
-   <div class="sk-tile"><div class="sk-bar sk-w40"></div><div class="sk-bar sk-w70 sk-hlg"></div></div>
-   <div class="sk-tile"><div class="sk-bar sk-w40"></div><div class="sk-bar sk-w70 sk-hlg"></div></div>
-   <div class="sk-tile"><div class="sk-bar sk-w40"></div><div class="sk-bar sk-w70 sk-hlg"></div></div>
-   <div class="sk-tile"><div class="sk-bar sk-w40"></div><div class="sk-bar sk-w70 sk-hlg"></div></div>
-  </div>
- </div>
- <div class="card skeleton-card">
-  <div class="sk-bar sk-w30 sk-hmd" style="margin-bottom:1rem"></div>
-  <div class="sk-tanks">
-   <div class="sk-tank-col"><div class="sk-tank-box"></div><div class="sk-bar sk-w60"></div></div>
-   <div class="sk-tank-col"><div class="sk-tank-box"></div><div class="sk-bar sk-w60"></div></div>
-   <div class="sk-tank-col"><div class="sk-tank-box"></div><div class="sk-bar sk-w60"></div></div>
-   <div class="sk-tank-col"><div class="sk-tank-box"></div><div class="sk-bar sk-w60"></div></div>
-  </div>
- </div>
- <div class="card skeleton-card">
-  <div class="sk-bar sk-w50 sk-hmd" style="margin-bottom:1rem"></div>
-  <div class="sk-bar sk-w100" style="height:120px"></div>
- </div>
-</div>
-<div id="loginView" hidden>
- <div class="card login">
-  <div class="lg"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#3B82F6"/><path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff"/><path d="M19 28a5 5 0 0 0 5 5" stroke="#3B82F6" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
-  <h2>Sign in</h2><div class="msg">Use the account given to you by the administrator</div>
-  <label>Email</label><input id="em" type="email" autocomplete="username">
-  <label>Password</label><input id="pw" type="password" autocomplete="current-password">
-  <button class="main" id="loginBtn">Sign in</button>
-  <div class="msg err" id="loginErr"></div>
- </div>
-</div>
-<div id="appView" hidden>
-<div class="sub"><span class="dot" id="dot"></span><span id="conn">Connecting…</span></div>
-<div id="mainView">
-<div class="colA">
-<div class="card reveal-on-scroll"><div class="grid" id="status"></div></div>
-<div class="card reveal-on-scroll" id="tankCard">
- <div class="hrow"><b class="ctitle">Tanks</b><span class="msg tight" id="tankSub"></span></div>
- <div class="flowmap">
-  <button type="button" class="tk" data-t="ft" title="Feed tank"><span class="tk-name">Feed</span><span class="tk-bw"><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><i class="tk-pipe"></i></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small></button>
-  <div class="plant"><div class="nd-wrap"><i class="pl-line"></i><span class="pl-box"><svg viewBox="0 0 24 24"><path d="M12 3l5 5.5a7 7 0 1 1-10 0z"/><path d="M8.5 14.5h7"/></svg><b>RO plant</b><small class="pl-state">—</small></span></div></div>
-  <button type="button" class="tk" data-t="ro" title="RO tank"><span class="tk-name">RO</span><span class="tk-bw"><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><i class="tk-pipe"></i></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small></button>
-  <div class="blend"><span>Blend</span></div>
-  <button type="button" class="tk" data-t="pt" title="Preparation tank"><span class="tk-name">Prep</span><span class="tk-bw"><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><i class="tk-pipe"></i></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small></button>
-  <button type="button" class="tk" data-t="fp" title="Final product tank"><span class="tk-name">Final</span><span class="tk-bw"><span class="tk-body"><i class="tk-water"></i><b class="tk-pct"></b></span><i class="tk-pipe"></i></span><span class="tk-l"></span><small class="tk-tds"></small><small class="tk-sub"></small></button>
-  <div class="factory"><div class="nd-wrap"><span class="fa-box"><svg viewBox="0 0 24 24"><path d="M3 20V9l6 4V9l6 4V5h3v15z"/></svg><b>Factory</b><small>uses Final</small></span></div></div>
- </div>
-</div>
-<div class="card reveal-on-scroll"><div class="hrow"><div class="hl"><small class="msg tight">Showing</small><b id="histLabel"></b></div><span class="btns"><button class="sec" id="histBtn">🕒 History</button><button class="sec" id="xlBtn">⬇ Excel</button></span></div></div>
-
-</div>
-<div class="colB">
-<div class="card reveal-on-scroll" id="formCard" hidden>
-  <div class="chips" id="chips"></div>
-  <div id="fields"></div>
-  <label>Time (Cairo)</label>
-  <input type="datetime-local" id="when">
-  <button class="main" id="add">Add entry</button>
-  <button class="sec wide" id="cancel" hidden>Cancel edit</button>
-  <div class="msg err" id="formErr"></div>
-</div>
-<div id="log"></div>
-<div class="foot">محطة مصنع بانوراما · Panorama Factory Station</div>
-</div>
-
-</div>
-<div id="calcView" hidden>
- <div class="card reveal-on-scroll">
-  <b class="calc-title">Blend calculator</b>
-  <div class="msg tight">Mix RO tank water with Feed tank water to reach a target TDS.</div>
-  <div class="row"><div><label>Feed tank TDS (ppm)</label><input id="cFeed" inputmode="decimal"></div><div><label>RO tank TDS (ppm)</label><input id="cRo" inputmode="decimal"></div></div>
-  <label>Target TDS (ppm)</label><input id="cTar" inputmode="decimal">
-  <div class="msg" id="cHint"></div>
- </div>
- <div class="card reveal-on-scroll"><b>1) Ratio (RO : Feed)</b><div class="big" id="cRatio">—</div><div class="msg" id="cRatioSub"></div></div>
- <div class="card reveal-on-scroll"><b>2) Volumes</b>
-  <label>Prep tank volume (L)</label><input id="cVol" inputmode="decimal" value="4000">
-  <div class="big" id="cLiters">—</div><div class="msg" id="cLitersSub"></div></div>
- <button class="main ghost" id="calcBack">← Back to log</button>
-</div>
-
-<div id="sampView" hidden>
- <div class="card reveal-on-scroll" id="sampForm">
-  <div class="hrow"><b class="calc-title">Line Sample TDS</b><button class="sec" id="sampBack">← Back to log</button></div>
-  <div class="row">
-   <div><label>TDS (ppm)</label><input id="sampV" inputmode="decimal" autocomplete="off"></div>
-   <div><label>Date and time (Cairo)</label><input type="datetime-local" id="sampWhen"></div>
-  </div>
-  <button class="main" id="sampSave">Save sample</button>
-  <div class="msg err" id="sampErr"></div><div class="msg" id="sampOk"></div>
- </div>
- <div class="card reveal-on-scroll">
-  <div class="hrow"><button class="sec" id="sampPrev">◀</button><b id="sampMonth"></b><button class="sec" id="sampNext">▶</button></div>
-  <div class="srow g3 shead" id="sampHead"></div>
-  <div id="sampList"></div>
-  <div class="msg" id="sampSum"></div>
-  <div class="sbtns"><button class="sec" id="sampXl">⬇ Excel</button><button class="sec" id="sampPng">⬇ Image</button></div>
- </div>
-</div>
-<div id="timeView" hidden>
- <div class="card reveal-on-scroll">
-  <div class="hrow"><b class="calc-title">My timesheet</b><button class="sec" id="tsBack">← Back to log</button></div>
-  <label>Date</label><input type="date" id="tsDay">
-  <div class="row">
-   <div><label>Arrived</label><div class="inrow"><input type="time" id="tsIn"><button class="sec" id="tsInNow" type="button">Now</button></div></div>
-   <div><label>Left</label><div class="inrow"><input type="time" id="tsOut"><button class="sec" id="tsOutNow" type="button">Now</button></div></div>
-  </div>
-  <div class="row">
-   <div><label>Shift starts</label><input type="time" id="tsSf"></div>
-   <div><label>Shift ends</label><input type="time" id="tsSt"></div>
-  </div>
-  <div class="row">
-   <div><label>Bonus (amount)</label><input id="tsBonus" inputmode="decimal"></div>
-   <div><label>Bonus note</label><input id="tsBN"></div>
-  </div>
-  <label>Note</label><input id="tsNote">
-  <div class="tsres" id="tsRes"></div>
-  <button class="main" id="tsSave">Save day</button>
-  <button class="sec wide" id="tsDel" hidden>Delete this day</button>
-  <div class="msg err" id="tsErr"></div><div class="msg" id="tsOk"></div>
- </div>
- <div class="card reveal-on-scroll">
-  <div class="hrow"><button class="sec" id="tsPrev">◀</button><b id="tsMonthLbl"></b><button class="sec" id="tsNext">▶</button><button class="sec" id="tsXl">⬇ Excel</button></div>
-  <div class="msg err" id="tsNet"></div>
-  <div class="tsrow tshead"><div class="d">Day</div><div class="t">In → Out</div><div class="w">Worked</div><div class="b">Bonus</div></div>
-  <div id="tsList"></div>
-  <div class="msg" id="tsTotal"></div>
- </div>
-</div>
-</div>
-</main>
-<dialog id="tkModal" class="modal-dialog">
- <div class="sheet">
-  <div class="sheet-h"><b id="tkTitle">Set level</b><button class="x" id="tkClose" type="button" title="Close">✕</button></div>
-  <label class="first">Current level (L) — max <span id="tkMax">5,000</span></label>
-  <input id="tkV" inputmode="decimal" autocomplete="off">
-  <div class="row"><button class="sec" type="button" id="tkEmpty">Empty (0)</button><button class="sec" type="button" id="tkFull">Full (5,000)</button></div>
-  <div class="msg err" id="tkErr"></div>
-  <button class="main" id="tkSave" type="button">Save level</button>
- </div>
-</dialog>
-<dialog id="cfModal" class="modal-dialog">
- <div class="sheet">
-  <div class="sheet-h"><b id="cfTitle">Confirm</b></div>
-  <div class="cf-body" id="cfBody"></div>
-  <div class="row cf-btns"><button class="sec big-btn" id="cfNo" type="button">Cancel</button><button class="main" id="cfGo" type="button">Confirm</button></div>
- </div>
-</dialog>
-<dialog id="histModal" class="modal-dialog">
- <div class="sheet">
-  <div class="sheet-h"><b>History</b><button class="x" id="histClose" title="Close">✕</button></div>
-  <div id="histList" class="xl-list"></div>
- </div>
-</dialog>
-<dialog id="limModal" class="modal-dialog">
- <div class="sheet">
-  <div class="sheet-h"><b>TDS limits</b><button class="x" id="limClose" title="Close">✕</button></div>
-  <div class="msg">Readings outside these limits turn red. Leave a box empty for no limit.</div>
-  <div id="limRows"></div>
-  <div class="msg err" id="limMsg"></div>
-  <button class="main" id="limGo">Save limits</button>
- </div>
-</dialog>
-<dialog id="xlModal" class="modal-dialog">
- <div class="sheet">
-  <div class="sheet-h"><b>Download Excel</b><button class="x" id="xlClose" title="Close">✕</button></div>
-  <label class="chk all"><input type="checkbox" id="xlAll"><span>All days</span></label>
-  <div id="xlList" class="xl-list"></div>
-  <div class="msg err" id="xlMsg"></div>
-  <button class="main" id="xlGo">Download</button>
- </div>
-</dialog>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-<script defer src="app.js?v=33"></script>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
