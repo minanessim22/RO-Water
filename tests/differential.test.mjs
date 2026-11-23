@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 
 // 1. Read legacy/app.js
 const legacyCode = fs.readFileSync(path.resolve('legacy/app.js'), 'utf-8');
@@ -84,22 +86,109 @@ import { calcBlend as modernCalcBlend } from '../src/domain/blendCalc.ts';
 import { tsCalc as modernTsCalc, toM as modernToM, spanM as modernSpanM, sdiff as modernSdiff, hm as modernHm } from '../src/domain/timesheetCalc.ts';
 
 const differences = [];
+const allowedDifferences = [];
+let checksRun = 0;
 
-function check(suite, caseName, legacyRes, modernRes) {
-  const lJson = JSON.stringify(legacyRes);
-  const mJson = JSON.stringify(modernRes);
-  if (lJson !== mJson) {
-    differences.push({
-      suite,
-      caseName,
-      legacy: legacyRes,
-      modern: modernRes
-    });
-    console.error(`❌ [DIFF] ${suite} -> ${caseName}`);
-    console.error(`   Legacy: `, legacyRes);
-    console.error(`   Modern: `, modernRes);
-  } else {
-    console.log(`✅ [MATCH] ${suite} -> ${caseName}`);
+const jsonEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ---------------------------------------------------------------------------
+// EXPLICITLY ALLOWED DIFFERENCES
+//
+// A difference may only be excused here when it is proven harmless: either both
+// sides produce identical user-visible output, or the diverging input is
+// unreachable through the UI. The documentation of each case is the whole
+// allowlist; any difference not covered below fails the run.
+// ---------------------------------------------------------------------------
+
+// 1. calcBlend: the legacy implementation (app.js `calc()`, lines 334-348)
+//    writes four strings straight into the DOM. The test double therefore
+//    returns either {err} (aborted early) or the four visible strings.
+//    src/domain/blendCalc.ts returns a view model for BlendCalcView.tsx: the
+//    same four strings plus derived `isError`/`errorMsg` flags and explicit
+//    "—" placeholders for the error state. This projection reproduces exactly
+//    the DOM state legacy `calc()` leaves behind (cRatio/cLiters = "—",
+//    cRatioSub = message with class "msg err", cLitersSub = ""), so every
+//    user-visible string AND the error state are still compared strictly.
+function projectCalcBlend(r) {
+  if (r == null) {
+    // app.js line 336-338: nodes reset, then calc() returns early on NaN input
+    return { ratio: '—', ratioSub: '', liters: '—', litersSub: '', isError: false };
+  }
+  if (Object.prototype.hasOwnProperty.call(r, 'err')) {
+    // app.js lines 339-340: cRatio/cLiters already "—", cRatioSub = error text
+    return { ratio: '—', ratioSub: r.err, liters: '—', litersSub: '', isError: true };
+  }
+  return {
+    ratio: r.ratio,
+    ratioSub: r.ratioSub,
+    liters: r.liters,
+    litersSub: r.litersSub,
+    isError: !!r.isError,
+  };
+}
+
+// 2. build(): a Note with no text. Legacy `build()` falls through to
+//    `return f.txt` (app.js line 125) => `undefined`; src/domain/buildMsg.ts
+//    returns `f.txt || ''` => ''. The "Note" text field is required by the
+//    add/edit form in BOTH implementations (legacy app.js line 226 and
+//    EntryForm.tsx line 160 both omit "txt" from the `optional` list), so
+//    build('nt', {}) is unreachable through the UI, and a stored empty-string
+//    message renders exactly like the legacy undefined message (roText/rowHtml
+//    stringify it). This is an allowed improvement, pinned to these exact
+//    values: any other pair still fails.
+const NOTE_EMPTY_TEXT = {
+  legacy: undefined,
+  modern: '',
+  reason:
+    'Note text is required in the UI (app.js line 226 / EntryForm.tsx line 160 omit "txt" from optional), so build("nt", {}) is unreachable; "" and undefined both render as nothing.',
+};
+
+function check(suite, caseName, legacyRes, modernRes, opts = {}) {
+  checksRun++;
+
+  // Pinned, exactly-documented hard-coded difference.
+  if (opts.allow && jsonEqual(legacyRes, opts.allow.legacy) && jsonEqual(modernRes, opts.allow.modern)) {
+    allowedDifferences.push({ suite, caseName, legacy: legacyRes, modern: modernRes, reason: opts.allow.reason });
+    console.log(`✅ [ALLOWED] ${suite} -> ${caseName} (documented difference)`);
+    return;
+  }
+
+  // Documented projection: compare only the semantics both sides share.
+  const comparedLegacy = opts.project ? opts.project(legacyRes) : legacyRes;
+  const comparedModern = opts.project ? opts.project(modernRes) : modernRes;
+
+  if (jsonEqual(comparedLegacy, comparedModern)) {
+    if (!jsonEqual(legacyRes, modernRes)) {
+      // Same user-visible output, different internal shape: allowed, but
+      // only when it went through an explicit projection with a reason.
+      allowedDifferences.push({
+        suite, caseName, legacy: legacyRes, modern: modernRes, reason: opts.reason,
+      });
+      console.log(`✅ [ALLOWED] ${suite} -> ${caseName} (equivalent under documented projection)`);
+    } else {
+      console.log(`✅ [MATCH] ${suite} -> ${caseName}`);
+    }
+    return;
+  }
+
+  const d = {
+    suite,
+    caseName,
+    legacy: legacyRes,
+    modern: modernRes,
+    allowReason: opts.allow ? `pinned allowed pair was legacy=${JSON.stringify(opts.allow.legacy)} modern=${JSON.stringify(opts.allow.modern)}` : undefined,
+  };
+  if (opts.project) {
+    d.comparedLegacy = comparedLegacy;
+    d.comparedModern = comparedModern;
+  }
+  differences.push(d);
+  console.error(`❌ [DIFF] ${suite} -> ${caseName}`);
+  console.error(`   Legacy: `, legacyRes);
+  console.error(`   Modern: `, modernRes);
+  if (opts.project) {
+    console.error(`   Legacy (compared): `, comparedLegacy);
+    console.error(`   Modern (compared): `, comparedModern);
   }
 }
 
@@ -166,7 +255,10 @@ const blendCases = [
   { ft: 30, ro: 40, target: 35, tankVol: 5000 },   // invalid ft <= ro
 ];
 blendCases.forEach((bc, idx) => {
-  check('calcBlend', `Case #${idx + 1}`, legacyCalcBlend(bc.ft, bc.ro, bc.target, bc.tankVol), modernCalcBlend(bc.ft, bc.ro, bc.target, bc.tankVol));
+  check('calcBlend', `Case #${idx + 1}`, legacyCalcBlend(bc.ft, bc.ro, bc.target, bc.tankVol), modernCalcBlend(bc.ft, bc.ro, bc.target, bc.tankVol), {
+    project: projectCalcBlend,
+    reason: 'legacy calc() mutates the DOM; src/domain/blendCalc.ts returns the equivalent view model (same visible strings + isError/errorMsg flags)',
+  });
 });
 
 // 5. timesheetCalc (toMin, spanMin, sdiff, hm, tsCalc)
@@ -223,7 +315,8 @@ eventCases.forEach((ec) => {
   vm.runInContext('items = testItems;', legacySandbox);
   const leg = legacy.build(ec.type, ec.f, ec.ts || 1700000000000);
   const mod = modernBuild(ec.type, ec.f, ec.ts || 1700000000000, ec.items || []);
-  check('build', ec.desc, leg, mod);
+  const isEmptyNote = ec.type === 'nt' && Object.keys(ec.f).length === 0;
+  check('build', ec.desc, leg, mod, isEmptyNote ? { allow: NOTE_EMPTY_TEXT } : {});
 });
 
 // 7. blendText & roText & roNote
@@ -431,11 +524,59 @@ tankScenarios.forEach((sc) => {
 });
 
 console.log('\n=================================================');
-console.log(`TOTAL DIFFERENTIAL DIFFERENCES FOUND: ${differences.length}`);
+console.log(`TOTAL COMPARISONS RUN: ${checksRun}`);
+console.log(`ALLOWED (documented) DIFFERENCES: ${allowedDifferences.length}`);
+allowedDifferences.forEach((d) => {
+  console.log(`  ~ [${d.suite}] ${d.caseName}`);
+  console.log(`    legacy: ${JSON.stringify(d.legacy)}  |  modern: ${JSON.stringify(d.modern)}`);
+  if (d.reason) console.log(`    why allowed: ${d.reason}`);
+});
+console.log(`TOTAL UNEXPECTED DIFFERENTIAL DIFFERENCES FOUND: ${differences.length}`);
 if (differences.length > 0) {
-  console.log('LIST OF DIFFERENCES (calcBlend return shape difference expected):');
+  console.log('LIST OF UNEXPECTED DIFFERENCES:');
   console.log(JSON.stringify(differences, null, 2));
 } else {
-  console.log('🎉 100% PERFECT MATCH! ZERO DIFFERENCES.');
+  console.log('🎉 NO UNEXPECTED DIFFERENCES.');
 }
 console.log('=================================================');
+
+// This is the guard that makes the suite meaningful: an unexpected difference
+// in any scenario above fails the run (non-zero exit) with the scenario name
+// and both values, instead of merely being printed.
+test('differential parity: every scenario matches legacy/app.js or is explicitly allowed', () => {
+  assert.ok(
+    checksRun >= 80,
+    `Sanity check failed: only ${checksRun} comparisons ran. Scenarios must never be deleted; expected the full differential matrix.`
+  );
+
+  const report = differences
+    .map((d, i) => {
+      const lines = [
+        `  ${i + 1}. [${d.suite}] ${d.caseName}`,
+        `     legacy: ${JSON.stringify(d.legacy)}`,
+        `     modern: ${JSON.stringify(d.modern)}`,
+      ];
+      if ('comparedLegacy' in d) {
+        lines.push(`     legacy (compared): ${JSON.stringify(d.comparedLegacy)}`);
+        lines.push(`     modern (compared): ${JSON.stringify(d.comparedModern)}`);
+      }
+      if (d.allowReason) lines.push(`     note: ${d.allowReason}`);
+      return lines.join('\n');
+    })
+    .join('\n');
+
+  assert.strictEqual(
+    differences.length,
+    0,
+    [
+      '',
+      `${differences.length} unexpected differential difference(s) between legacy/app.js and src/domain:`,
+      '',
+      report,
+      '',
+      'Every divergence must either be fixed in src/domain/** (if users can observe it)',
+      'or be documented as an explicitly allowed difference at the top of this file.',
+      '',
+    ].join('\n')
+  );
+});
