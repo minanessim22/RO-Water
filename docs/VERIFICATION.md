@@ -4,6 +4,10 @@ Everything below was executed in this repo (`migration/vite-react-ts` worktree) 
 Nothing is reported as passed unless it was actually run; the section *Not verified* lists the
 gaps.
 
+> **Round 2 (post-audit fixes) is at the bottom of this file** — it supersedes the numbers in
+> *Round 1* where they differ (the `xlsx` npm chunk is gone, `dist/sw.js` precaches 7 assets, and
+> the behavioural fixes were exercised in a real browser).
+
 Tooling: Node **v24.21.0**, pnpm **11.28.5**, TypeScript **5.9.3**, Vite **5.4.21**, React
 **18.3.1**, Playwright **1.49.1** driving system Chrome (headless).
 
@@ -116,3 +120,83 @@ Proof (same mock data: Feed TDS 1,800 ppm with `max: 1500`):
 - **Excel/XLSX and PNG exports**, **offline → online replay**, **service-worker upgrade from
   `plantlog-v33`** — covered by unit tests only (`storageCompat`, `sw.test`), not by a browser run.
 - **Deploy** — nothing was published; `main` and GitHub Pages settings were not touched.
+
+---
+
+# Round 2 — post-audit fixes (2026-11-23, same branch)
+
+Every item below was changed **and re-verified** after the parity audit, in this order: edit →
+`tsc --noEmit` → `vite build` + `generate-sw` + `verify-dist` → unit/differential/storage tests →
+Playwright behavioural run against the built `dist/`.
+
+## R2.1 Timesheet (T8, T9, T10)
+
+| Fix | Where | Evidence |
+| --- | --- | --- |
+| Form is filled only after the month request settles, so an existing day is prefilled (and "Save day" can no longer blank it) | `src/components/views/TimesheetView.tsx` (`pendingFillRef`, `fillFrom`, `combineRows`, `loadMonth`) | e2e `T8` — `#tsIn` reads `08:00` after mount |
+| Choosing a date in another month defers the fill until that month loads | same file, `onChange` of `#tsDay` | e2e `T9` — switching to `2026-10-20` yields `07:30` and note `oct` |
+| `user_id` comes from a padded JWT decode shared with the store | new `src/domain/jwt.ts` (`decodeJwt`, `userIdFromSession`), used by `TimesheetView` and `AppContext` (`emailFromSession`) | unit `tests/storageCompat.test.mjs` uses a real-shaped token; `tsc` clean |
+
+## R2.2 Session, logout, PWA bootstrap (A8, A9, A10, html.phone)
+
+| Fix | Where | Evidence |
+| --- | --- | --- |
+| Refresh returns tri-state: `true` / `false` (token rejected) / `null` (network) — network failures no longer drop the stored session | `src/api/supabase.ts` | e2e `A9` asserts `plantlog_sess` is still present and byte-identical |
+| A rejected refresh token returns to the login screen and clears the session | `src/api/supabase.ts` + boot in `src/store/AppContext.tsx` | e2e `A8` — login visible, `plantlog_sess === null` |
+| Offline cold start **without** cache shows login with a message but keeps the session | boot path (`loginRequired` state, `App.tsx` renders `LoginView`) | e2e `A9` |
+| Offline cached boot resumes the 10 s poll (and gets `Live` back when the network returns) | boot path calls `startPoll()` after restoring the cache | e2e `A10` — counts `/rest/v1/log` attempts: 0 before, ≥1 after 11 s |
+| The boot effect runs exactly once and no longer tears down the poll when the role arrives (this was the root cause of the dead poll) | `src/store/AppContext.tsx` (`bootRanRef`, `aliveRef`, `enterAppRef/startPollRef/reloadRef`) | e2e `A10` + `A8/A9` all pass |
+| Logout keeps the legacy "tap again" warning and clears `plantlog_queue` only on the second tap | `src/components/Header.tsx` + `discardQueue()` in the store | e2e logout — first tap keeps 2 queued items and shows "2 unsynced will be lost — tap again", second tap clears both the queue and the session |
+| `html.phone` bootstrap runs before React (CSP forbids inline scripts) | new `src/boot/phone.ts`, first import in `src/main.tsx` | e2e `phone` — 980 px viewport on a 390 px screen gets `html.phone` + a scaled root font size |
+
+## R2.3 `xlsx` back on the CDN (contract item)
+
+- `xlsx` removed from `package.json` **and** from `package-lock.json`; pruned from `node_modules`.
+- `src/export/xlsxExport.ts` injects `https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`
+  once, lazily, with `integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"`
+  and `crossOrigin="anonymous"`; concurrent exports share one promise; failure rejects into the existing CSV fallback.
+- CSP `script-src` now allows `https://cdnjs.cloudflare.com` (mirrors `legacy/index.html`; every other
+  directive unchanged).
+- **SRI verified independently**: the real CDN file was downloaded (881 727 bytes) and hashed —
+  `sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw`, identical to the constant in the code.
+- Build now emits **only** `index-*.js` + `index-*.css`; the 429 kB `xlsx-*.js` chunk is gone and
+  `dist/sw.js` precaches **7** assets with no `xlsx` entry.
+- e2e: with the SRI-matching bytes served, the export produces a real `.xlsx` (>5 kB); with the CDN
+  blocked, the same click produces a `.csv`. (One run also hit the **real** cdnjs endpoint and
+  produced a valid `.xlsx`, which exercises the actual SRI check.)
+
+## R2.4 Tests that can fail
+
+- `tests/differential.test.mjs`: 87 comparisons; the 5 known differences are explicitly allowed and
+  each one is **pinned to its exact value pair**, so any drift fails. Injected-difference runs exit
+  non-zero (verified in a scratch copy, then reverted). A `checksRun >= 80` guard prevents the suite
+  from silently becoming vacuous.
+- `tests/storageCompat.test.mjs`: rewritten to the **real v33 formats** — `plantlog_cache`
+  `{role, rows, limits:{pt:{min,max},…}, ts:boolean}`, `plantlog_tsq` as a **day-keyed object**,
+  `plantlog_sched {from,to}`, `plantlog_queue` items carrying only `id/ts/type/f/msg`, `tl` rows as
+  `f.t`/`f.l`. It now asserts the real shapes through `lim()` and `tankLevels()`, that
+  `created_by`/`edited_by` are stripped on sync, that 409 counts as synced, and that network failures
+  keep items queued.
+
+## R2.5 Round-2 results
+
+```
+tsc --noEmit                         exit 0
+node --test (domain+sw+diff+storage) 26/26 pass, 7 suites, exit 0
+vite build                           ✓ built; app JS 213.51 kB (gzip 68.56), CSS 30.07 kB (gzip 7.06)
+generate-sw.mjs                      plantlog-v34 (hash per build), 7 precached assets
+verify-dist.mjs                      PASSED
+Playwright behavioural run           9/9 pass
+```
+
+The `xlsx` chunk (428.98 kB / 143.08 kB gzip) is no longer built or precached, so the installed-app
+payload drops by that amount even though the main bundle grew ~1 kB (the CDN loader).
+
+## R2.6 Still not verified
+
+- Lighthouse / PWA installability, real Supabase accounts and RLS, real devices (iOS Safari,
+  Android WebView), and the `plantlog-v33 → v34` upgrade in a real browser.
+- The GitHub Actions workflow has never been executed (no push was made) and the YAML was reviewed
+  by hand — no YAML library was available in this environment to machine-parse it.
+- `--frozen-lockfile` is expected to work with the committed `pnpm-lock.yaml` (lockfileVersion 9) but
+  has not been run in CI.

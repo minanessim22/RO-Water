@@ -1,5 +1,13 @@
 # Parity Audit — `RO-Water-migration` (React + TS) vs `legacy/` (vanilla app.js v33)
 
+> **Status note (read first).** This audit is a **snapshot of the branch as it was before the
+> post-audit fix round**. Several rows below have since been addressed in source and re-verified:
+> `T8`, `T9`, `T10` (timesheet prefill + padded JWT decode), `A8`, `A9`, `A10` (session/refresh/offline
+> boot + polling), the logout tap-again behaviour (L-item), the `xlsx` CDN/SRI contract item, the
+> `html.phone` bootstrap, `storageCompat`'s fictional formats, and `differential.test.mjs` never
+> failing. Evidence for each is in `docs/VERIFICATION.md` → **Round 2**. Everything else in this file
+> (C7, L6, L11, M1, M8, M11, T7, O7, T12, …) is still open as described.
+
 Auditor: verification-only pass. Source of truth = `legacy/app.js` (1038 lines), `legacy/index.html`,
 `legacy/style.css`, `legacy/sw.js`; requirements = `Desktop/panorama-migration-prompts.md`.
 No source file was modified. The only file created is this one.
