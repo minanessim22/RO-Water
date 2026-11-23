@@ -24,6 +24,7 @@ import { dlabel } from './domain/tz.ts';
 export const AppContent: React.FC = () => {
   const {
     session,
+    loginRequired,
     isBooting,
     currentView,
     selectedDay,
@@ -129,7 +130,7 @@ export const AppContent: React.FC = () => {
               <div className="sk-bar sk-w100" style={{ height: '120px' }} />
             </div>
           </div>
-        ) : !session ? (
+        ) : !session || loginRequired ? (
           <LoginView />
         ) : (
           <div id="appView">

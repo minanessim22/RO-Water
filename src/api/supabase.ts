@@ -16,7 +16,7 @@ export const SUPABASE_KEY =
 
 export class SupabaseClient {
   private session: AuthSession | null = null;
-  private refreshPromise: Promise<boolean> | null = null;
+  private refreshPromise: Promise<boolean | null> | null = null;
 
   constructor() {
     this.session = this.loadSession();
@@ -61,11 +61,17 @@ export class SupabaseClient {
     });
   }
 
-  public async refresh(): Promise<boolean> {
+  /**
+   * Refresh the access token.
+   * - `true`  → refreshed
+   * - `false` → the refresh token was rejected (session cleared, must log in)
+   * - `null`  → the network/storage failed; the session is kept for a later retry
+   */
+  public async refresh(): Promise<boolean | null> {
     if (!this.session) return false;
     if (this.refreshPromise) return this.refreshPromise;
 
-    this.refreshPromise = (async () => {
+    this.refreshPromise = (async (): Promise<boolean | null> => {
       try {
         const r = await this.authCall('refresh_token', { refresh_token: this.session!.refresh });
         if (!r.ok) {
@@ -73,10 +79,15 @@ export class SupabaseClient {
           return false;
         }
         const j = await r.json();
+        if (!j || !j.access_token) {
+          this.clearSession();
+          return false;
+        }
         this.setSession({ access: j.access_token, refresh: j.refresh_token });
         return true;
       } catch {
-        return false;
+        // Network (or DNS) failure — never drop the stored session here.
+        return null;
       } finally {
         this.refreshPromise = null;
       }
@@ -122,7 +133,7 @@ export class SupabaseClient {
 
     if (r.status === 401 && this.session && retry) {
       const refreshed = await this.refresh();
-      if (refreshed) {
+      if (refreshed === true) {
         return this.api<T>(method, path, body, false, prefer);
       }
     }
