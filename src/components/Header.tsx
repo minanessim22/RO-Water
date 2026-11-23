@@ -12,6 +12,8 @@ export const Header: React.FC = () => {
     userInitials,
     setView,
     signOut,
+    discardQueue,
+    pendingCount,
     openHistoryModal,
     openExcelModal,
     openLimitsModal,
@@ -20,8 +22,18 @@ export const Header: React.FC = () => {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
+  // Legacy "tap again" guard: logging out with unsynced entries warns first and
+  // resets after 4 s (app.js: queue.length && !outConfirm → warn, else drop queue).
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
+  const logoutTimerRef = useRef<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const avatarBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoutTimerRef.current) window.clearTimeout(logoutTimerRef.current);
+    };
+  }, []);
 
   // Hide header on scroll (same as app.js)
   useEffect(() => {
@@ -91,7 +103,24 @@ export const Header: React.FC = () => {
 
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    signOut();
+    if (pendingCount && !logoutConfirm) {
+      setLogoutConfirm(true);
+      if (logoutTimerRef.current) window.clearTimeout(logoutTimerRef.current);
+      logoutTimerRef.current = window.setTimeout(() => {
+        setLogoutConfirm(false);
+        logoutTimerRef.current = null;
+      }, 4000);
+      return;
+    }
+    setLogoutConfirm(false);
+    if (logoutTimerRef.current) {
+      window.clearTimeout(logoutTimerRef.current);
+      logoutTimerRef.current = null;
+    }
+    // Confirmed (or nothing queued): legacy clears the unsynced queue on logout.
+    discardQueue();
+    closeMenu();
+    void signOut('');
   };
 
   const closeMenu = () => setIsMenuOpen(false);
@@ -285,7 +314,11 @@ export const Header: React.FC = () => {
               onClick={handleLogout}
             >
               <span className="m-icon" aria-hidden="true">🚪</span>
-              <span id="logoutText">Log out</span>
+              <span id="logoutText">
+                {logoutConfirm
+                  ? `${pendingCount} unsynced will be lost — tap again`
+                  : 'Log out'}
+              </span>
             </button>
           </div>
         </div>
