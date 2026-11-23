@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import type { TimesheetRow } from '../../domain/types.ts';
 import { supabase } from '../../api/supabase.ts';
 import { OfflineStorage } from '../../offline/storage.ts';
+import { userIdFromSession } from '../../domain/jwt.ts';
 import { dateISO, dlabel, mlabel, prevMonth, nextMonth, nowHM } from '../../domain/tz.ts';
 import { tsCalc, hm } from '../../domain/timesheetCalc.ts';
 import { parseArabicNum } from '../../domain/arabicNum.ts';
@@ -30,6 +31,10 @@ export const TimesheetView: React.FC = () => {
   const [ok, setOk] = useState('');
   const [delConfirm, setDelConfirm] = useState(false);
 
+  // A day whose form must be refilled once its month has actually loaded
+  // (legacy tsDay.onchange awaited tsLoad() before tsFill()).
+  const pendingFillRef = useRef<string | null>(dateISO(Date.now()));
+
   // Sync offline timesheet queue to server
   const syncTsQueue = useCallback(async () => {
     const queue = OfflineStorage.loadTimesheetQueue();
@@ -54,50 +59,28 @@ export const TimesheetView: React.FC = () => {
     }
   }, []);
 
-  // Fetch month rows
-  const loadMonth = useCallback(
-    async (m: string) => {
-      await syncTsQueue();
-      try {
-        const nextM = nextMonth(m);
-        const res = await supabase.api(
-          'GET',
-          `timesheet?select=*&day=gte.${m}-01&day=lt.${nextM}-01&order=day.asc`
-        );
-        setServerRows(res || []);
-        setNetMsg('');
-      } catch (e: any) {
-        setNetMsg(
-          e.net
-            ? 'Offline — showing saved days only'
-            : 'Could not load the timesheet'
-        );
-      }
+  // Combined rows (server + offline queue) for an arbitrary month — used both by
+  // the render path and by the deferred fill, so a fill never depends on React
+  // state having flushed yet.
+  const combineRows = useCallback(
+    (rows: TimesheetRow[], month: string): TimesheetRow[] => {
+      const map = new Map<string, TimesheetRow>();
+      rows.forEach((r) => map.set(r.day, r));
+      Object.keys(tsQ).forEach((d) => {
+        if (d.slice(0, 7) === month) {
+          map.set(d, { ...tsQ[d], pending: true });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => a.day.localeCompare(b.day));
     },
-    [syncTsQueue]
+    [tsQ]
   );
 
-  useEffect(() => {
-    loadMonth(tsMonth);
-  }, [tsMonth, loadMonth]);
-
-  // Combined rows (server + offline queue)
-  const allRows = useMemo(() => {
-    const map = new Map<string, TimesheetRow>();
-    serverRows.forEach((r) => map.set(r.day, r));
-    Object.keys(tsQ).forEach((d) => {
-      if (d.slice(0, 7) === tsMonth) {
-        map.set(d, { ...tsQ[d], pending: true });
-      }
-    });
-    return Array.from(map.values()).sort((a, b) => a.day.localeCompare(b.day));
-  }, [serverRows, tsQ, tsMonth]);
-
-  // Fill form with day
-  const fillDay = useCallback(
-    (targetDay: string) => {
+  // Fill the form from an explicit row set
+  const fillFrom = useCallback(
+    (targetDay: string, rows: TimesheetRow[]) => {
       const r =
-        allRows.find((x) => x.day === targetDay) ||
+        rows.find((x) => x.day === targetDay) ||
         (tsQ[targetDay] ? { ...tsQ[targetDay], pending: true } : null);
 
       const savedSched = OfflineStorage.loadSchedule();
@@ -114,13 +97,54 @@ export const TimesheetView: React.FC = () => {
       setOk('');
       setDelConfirm(false);
     },
-    [allRows, tsQ]
+    [tsQ]
   );
 
-  // Initial load fill today
+  const allRows = useMemo(
+    () => combineRows(serverRows, tsMonth),
+    [combineRows, serverRows, tsMonth]
+  );
+
+  const fillDay = useCallback(
+    (targetDay: string) => fillFrom(targetDay, allRows),
+    [allRows, fillFrom]
+  );
+
+  // Fetch month rows, then apply the day the user asked for (T8/T9): the form is
+  // only filled after the month request settles, so an existing day is prefilled
+  // and "Save day" can never blank it.
+  const loadMonth = useCallback(
+    async (m: string) => {
+      await syncTsQueue();
+      let rows: TimesheetRow[] = [];
+      try {
+        const nextM = nextMonth(m);
+        const res = await supabase.api<TimesheetRow[]>(
+          'GET',
+          `timesheet?select=*&day=gte.${m}-01&day=lt.${nextM}-01&order=day.asc`
+        );
+        rows = res || [];
+        setServerRows(rows);
+        setNetMsg('');
+      } catch (e: any) {
+        setNetMsg(
+          e.net
+            ? 'Offline — showing saved days only'
+            : 'Could not load the timesheet'
+        );
+      }
+      const target = pendingFillRef.current;
+      if (target && target.slice(0, 7) === m) {
+        pendingFillRef.current = null;
+        fillFrom(target, combineRows(rows, m));
+      }
+    },
+    [syncTsQueue, combineRows, fillFrom]
+  );
+
   useEffect(() => {
-    fillDay(dateISO(Date.now()));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    void loadMonth(tsMonth);
+  }, [tsMonth, loadMonth]);
 
   // Live calculation breakdown
   const calcBreakdown = useMemo(() => {
@@ -213,11 +237,7 @@ export const TimesheetView: React.FC = () => {
     }
 
     const b = bonus.trim() ? parseArabicNum(bonus) : NaN;
-    const jwtParts = session?.access ? session.access.split('.') : [];
-    const jwtPayload = jwtParts.length === 3
-      ? JSON.parse(atob(jwtParts[1].replace(/-/g, '+').replace(/_/g, '/')))
-      : {};
-    const userId: string = jwtPayload.sub || 'me';
+    const userId = userIdFromSession(session) || 'me';
 
     const rec: TimesheetRow = {
       user_id: userId,
@@ -287,8 +307,10 @@ export const TimesheetView: React.FC = () => {
         'DELETE',
         `timesheet?day=eq.${encodeURIComponent(day)}`
       );
+      // Refill only after the reloaded month rows are in hand (legacy awaited
+      // tsLoad() before tsFill()).
+      pendingFillRef.current = day;
       await loadMonth(tsMonth);
-      fillDay(day);
     } catch (e: any) {
       setErr(
         e.net ? 'No connection. Deleting needs internet.' : 'Could not delete'
@@ -320,12 +342,15 @@ export const TimesheetView: React.FC = () => {
           value={day}
           onChange={(e) => {
             const d = e.target.value;
-            if (d) {
-              if (d.slice(0, 7) !== tsMonth) {
-                setTsMonth(d.slice(0, 7));
-              }
-              fillDay(d);
+            if (!d) return;
+            // Another month: remember the day and refill once that month loads.
+            if (d.slice(0, 7) !== tsMonth) {
+              pendingFillRef.current = d;
+              setDay(d);
+              setTsMonth(d.slice(0, 7));
+              return;
             }
+            fillDay(d);
           }}
         />
 
