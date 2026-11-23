@@ -238,9 +238,10 @@ export const TimesheetView: React.FC = () => {
       note: note.trim() || null,
     };
 
+    // Legacy writes {from: null, to: null}; explicit nulls keep both keys in JSON.
     OfflineStorage.saveSchedule({
-      from: rec.sched_from || undefined,
-      to: rec.sched_to || undefined,
+      from: rec.sched_from ?? null,
+      to: rec.sched_to ?? null,
     });
 
     try {

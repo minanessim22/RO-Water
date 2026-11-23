@@ -336,6 +336,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         msg: build(type, f, ts, items),
       };
 
+      // Legacy parity (app.js:250): goDay(dateISO(ts)) before writing, so the
+      // list switches to the day the entry belongs to.
+      setSelectedDay(dateISO(ts));
+
       try {
         await supabase.api('POST', 'log', entry);
         await reload();
@@ -352,12 +356,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     },
-    [items, queue, reload]
+    [items, queue, reload, setSelectedDay]
   );
 
   const updateEntry = useCallback(
     async (id: string, type: LogType, f: Record<string, any>, ts: number) => {
       const msg = build(type, f, ts, items);
+      // Legacy app.js:250 runs goDay() for edits too.
+      setSelectedDay(dateISO(ts));
       const isPending = queue.some(x => x.id === id);
 
       if (isPending) {
@@ -373,7 +379,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!isPending) await reload();
       setEditingItem(null);
     },
-    [items, queue, recalc, reload]
+    [items, queue, recalc, reload, setSelectedDay]
   );
 
   const deleteEntry = useCallback(
