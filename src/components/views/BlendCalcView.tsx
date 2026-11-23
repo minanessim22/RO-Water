@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { calcBlend } from '../../domain/blendCalc.ts';
 import { parseArabicNum } from '../../domain/arabicNum.ts';
@@ -11,9 +11,12 @@ export const BlendCalcView: React.FC = () => {
   const [targetTds, setTargetTds] = useState('');
   const [prepVol, setPrepVol] = useState('4000');
   const [hint, setHint] = useState('');
+  // Prefill happens once per visit; a 10 s poll must never overwrite user input.
+  const prefilledRef = useRef(false);
 
   // Prefill Feed & RO TDS from latest entries if available
   useEffect(() => {
+    if (prefilledRef.current) return;
     const lastVal = (type: string) => {
       const e = items
         .filter((x) => x.type === type && x.f && x.f.v != null)
@@ -23,6 +26,8 @@ export const BlendCalcView: React.FC = () => {
 
     const fv = lastVal('ft');
     const rv = lastVal('rt');
+    if (fv == null && rv == null) return; // wait for the first data, then freeze
+    prefilledRef.current = true;
     let used = false;
     if (fv != null) {
       setFeedTds(String(fv));

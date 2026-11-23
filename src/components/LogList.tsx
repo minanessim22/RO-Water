@@ -70,6 +70,7 @@ export const LogList: React.FC = () => {
 
   const [copiedDay, setCopiedDay] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [delErr, setDelErr] = useState('');
 
   const vis = useMemo(() => {
     return items.filter(
@@ -127,13 +128,27 @@ export const LogList: React.FC = () => {
       return;
     }
     setPendingDeleteId(null);
-    await deleteEntry(id);
+    try {
+      await deleteEntry(id);
+      setDelErr('');
+    } catch (e: any) {
+      // Legacy showed "No connection. Deleting needs internet." in the form error slot.
+      setDelErr(
+        e && e.net ? 'No connection. Deleting needs internet.' : 'Could not delete.'
+      );
+      setTimeout(() => setDelErr(''), 4000);
+    }
   };
 
   if (!vis.length) {
     const isToday = selectedDay === dateISO(Date.now());
     return (
       <div id="log">
+        {delErr && (
+          <div className="msg err" id="logErr" role="alert">
+            {delErr}
+          </div>
+        )}
         <div className="empty">
           {isToday ? 'No entries today yet' : 'No entries on this day'}
         </div>
@@ -149,6 +164,11 @@ export const LogList: React.FC = () => {
 
   return (
     <div id="log">
+      {delErr && (
+        <div className="msg err" id="logErr" role="alert">
+          {delErr}
+        </div>
+      )}
       {groupedDays.map(({ day, rows }) => (
         <React.Fragment key={day}>
           <div className="day">

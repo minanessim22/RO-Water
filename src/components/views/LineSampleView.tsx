@@ -73,13 +73,17 @@ export const LineSampleView: React.FC = () => {
     const f = { v };
 
     try {
-      await addEntry('ls', f, ts);
+      const result = await addEntry('ls', f, ts);
       setSampMonth(dateISO(ts).slice(0, 7));
       setSampV('');
       setSampTouched(false);
       setSampWhen(inputVal(Date.now()));
-      setOk('Saved ✓');
-      setTimeout(() => setOk(''), 3000);
+      setOk(
+        result === 'queued'
+          ? 'Saved on this device — will sync when you are online'
+          : 'Saved ✓'
+      );
+      setTimeout(() => setOk(''), 4000);
     } catch {
       setErr('Could not save the sample.');
     }

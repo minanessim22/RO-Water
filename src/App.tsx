@@ -136,8 +136,10 @@ export const AppContent: React.FC = () => {
           <div id="appView">
             <div className="sub">
               <span
-                className={`dot${!isOnline ? ' err' : ''}`}
+                className={`dot${isOnline ? ' live' : ' err'}`}
                 id="dot"
+                role="img"
+                aria-label={isOnline ? 'Online' : 'Offline'}
               />
               <span id="conn">{connStatus}</span>
             </div>

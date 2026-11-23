@@ -709,6 +709,38 @@ dialog.modal-dialog::backdrop {
 .chk.all { font-weight: 700; border-bottom: 2px solid var(--border-strong); }
 .chk .n, .histrow .n { margin-inline-start: auto; color: var(--text-secondary); font-size: 0.8125rem; }
 .xl-list { overflow-y: auto; max-height: 50vh; }
+/* History modal day rows (HistoryModal uses .xl-item + .sel) */
+.xl-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.5rem;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.xl-item b { font-weight: 600; }
+.xl-item span {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.xl-item:hover, .xl-item:focus-visible {
+  background: var(--surface-1);
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+.xl-item.sel { background: var(--surface-1); font-weight: 700; }
 .histrow {
   display: flex;
   justify-content: space-between;
