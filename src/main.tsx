@@ -7,9 +7,15 @@ import { AppProvider } from './store/AppContext.tsx';
 import { App } from './App.tsx';
 import '../style.css';
 
-// Clickjacking guard
+// Clickjacking guard (legacy app.js:3): hide the frame first, then try to break
+// out; a cross-origin parent throws, which must not crash the bootstrap.
 if (typeof window !== 'undefined' && window.top !== window.self) {
-  window.top!.location.href = window.self.location.href;
+  document.documentElement.style.display = 'none';
+  try {
+    window.top!.location.href = window.self.location.href;
+  } catch {
+    // Cross-origin parent: stay hidden rather than render inside a frame.
+  }
 }
 
 const rootEl = document.getElementById('root');
