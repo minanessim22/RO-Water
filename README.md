@@ -39,16 +39,16 @@ RO-Water-migration/
 │   ├── App.tsx          # المكون الجذري وتوجيه الشاشات
 │   └── main.tsx         # نقطة الدخول وحماية الإطارات (Clickjacking)
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 23 اختبار Domain في 7 ملفات + 3 سكربتات تحقق = 26 اختباراً
+├── tests/               # 36 اختباراً: 28 Domain في 8 ملفات + 6 SW + differential + storageCompat
 ├── docs/                # PARITY_AUDIT · VERIFICATION · DESIGN_ALIGNMENT
-├── legacy/              # نسخة احتياطية من الملفات القديمة الأصلية (v33) — مصدر التحقق المرجعي
+├── legacy/              # نسخة v33 الأصلية الوحيدة (app.js · index.html · style.css · sw.js)
+├── public/              # الأصول المخدومة: CNAME · manifest.webmanifest · icon-192/512.png
 ├── dist/                # ⚠️ ناتج بناء مولّد وغير مُتتبَّع في git (gitignored)
 ├── style.css            # نظام التصميم Obsidian Telemetry (أعيدت كتابته — انظر docs/DESIGN_ALIGNMENT.md)
-├── sw.js                # ⚠️ لـ legacy فقط: plantlog-v33. لا يخدمه بناء Vite
 └── index.html           # نقطة دخول Vite (ليست صفحة قابلة للنشر مباشرة)
 ```
 
-`dist/sw.js` هو الـ Service Worker الجديد `plantlog-v34-<hash>` ويُولَّد وقت البناء عبر `scripts/generate-sw.mjs`؛ ملف `sw.js` في الجذر هو ملف v33 القديم من نسخة legacy.
+`dist/sw.js` هو الـ Service Worker `plantlog-v34-<hash>`، يُولَّد وقت البناء عبر `scripts/generate-sw.mjs`. **لا يوجد `sw.js` ولا `app.js` في جذر المستودع:** نسخة v33 في `legacy/` فقط، والأصول المخدومة (CNAME والأيقونات وmanifest) في `public/` وينسخها Vite إلى `dist/`.
 
 ---
 
@@ -123,8 +123,9 @@ pnpm preview   # http://127.0.0.1:4173
 - الاختبارات → **36 pass / 0 fail** (28 Domain في 8 ملفات منها `jwt.test.ts` + 6 اختبارات لـ `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
 - البناء → **PASSED**، `dist verification PASSED`، والـ SW يُولَّد لكل بناء (اسم الكاش يتغيّر مع الـ hash، مثلًا `plantlog-v34-<hash>`) ويحتوي **7 أصول precached** بعد إزالة chunk `xlsx`.
 - أحجام الحزمة (آخر بناء موثّق، الجولة الثالثة): app JS **214.24 kB** (gzip 68.81)، CSS **30.72 kB** (gzip 7.11)، **بلا أي chunk لـ `xlsx`** (كان 428.98 kB) — المكتبة تُحمَّل من cdnjs عند التصدير فقط.
-- 42 لقطة شاشة (بعد/قبل) على 3 مقاسات و0 أخطاء console/page في Chrome headless، على خلفية Supabase وهمية.
-- **21/21 فحص سلوكي** على البناء الفعلي (Playwright): 9 في الجولة الثانية (A8/A9/A10، تحذير الخروج، T8/T9، `html.phone`، xlsx عبر CDN مع SRI ثم CSV عند الحجب) + 7 في الجولة الثالثة (L11, M11, M8, T7, M1, O7, C7) + 5 لترقية الـ Service Worker (v33 → v34 بنفس الأصل: الجلسة باقية، الطابور اتزامن، الكاش بيخدم أوفلاين، وكاش v33 اتمسح).
+- 42 لقطة شاشة (بعد/قبل) على 3 مقاسات و0 أخطاء console/page في Chrome headless، على خلفية Supabase وهمية (اللقطات **قبل** تعديلات التباين الأخيرة).
+- **فحص تباين WCAG آلي** على `style.css`: 32 زوجاً، **0 إخفاق مطلوب** — نص ≥ 4.5:1 وعناصر واجهة ≥ 3:1 (بعد تغيير ألوان الزر الرئيسي و`text-tertiary`).
+- **23/23 فحصاً سلوكياً** على البناء الفعلي (Playwright): 9 في الجولة الثانية (A8/A9/A10، تحذير الخروج، T8/T9، `html.phone`، xlsx عبر CDN مع SRI ثم CSV عند الحجب) + 7 في الجولة الثالثة (L11, M11, M8, T7, M1, O7, C7) + 5 لترقية الـ Service Worker (v33 → v34 بنفس الأصل: الجلسة باقية، الطابور اتزامن، الكاش بيخدم أوفلاين، وكاش v33 اتمسح).
 
 > ℹ️ `docs/PARITY_AUDIT.md` **لقطة تاريخية** لحالة الفرع قبل جولات الإصلاح؛ في أولها ملاحظة بالبنود التي عُولجت. سجل الجولات (قبل/بعد) في `docs/VERIFICATION.md` (أقسام **Round 2** و**Round 3**).
 
@@ -184,8 +185,8 @@ pnpm preview   # http://127.0.0.1:4173
 
 - **Supabase**: نفس الجداول (`log`, `user_roles`, `app_settings`, `timesheet`) ونفس الأعمدة والاستعلامات؛ لا تغيير مقصود في المخطط أو RLS. أذونات RLS الموصوفة في `MIGRATION_REPORT.md` هي **افتراضات مطلوبة** لم تُتحقَّق من مشروع Supabase الحقيقي.
 - **Local Storage**: نفس المفاتيح: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`. وقت التدقيق كان اختبار `storageCompat` يستخدم مخططاً غير مطابق (حدود `{prepMin,…}` بدل `{pt:{min,max}}`، و`tsq` كمصفوفة بدل كائن بمفتاح اليوم)؛ **أُعيدت كتابته بعد ذلك** ليستخدم صيغ v33 الحقيقية. يبقى: لا يوجد اختبار ببيانات v33 فعلية من قاعدة الإنتاج، و`plantlog_sched` يكتب `undefined` بدل `null` (T12، غير مؤثر وظيفياً).
-- **PWA Cache**: الـ SW الجديد `plantlog-v34-<hash>` يحذف الكاشات الأخرى عند التنشيط؛ لكن ترقية جهاز مثبّت من v33 إلى v34 **لم تُختبر على متصفح حقيقي**.
-- **حماية الإطارات**: فحص بسيط `window.top !== window.self` بلا `try/catch` (أضعف من legacy — انظر `PARITY_AUDIT.md` C7).
+- **PWA Cache**: الـ SW `plantlog-v34-<hash>` يحذف الكاشات الأخرى عند التنشيط؛ manifest/icons تُخدم **stale-while-revalidate** (`/assets/*` cache-first، التنقّل network-first). ترقية v33→v34 مُختبرة end-to-end في Chromium (5/5) ولم تُختبر على جهاز/Safari/Firefox حقيقي.
+- **حماية الإطارات**: مطابقة لـ legacy `app.js:3` — إخفاء `documentElement` ثم محاولة كسر الإطار داخل `try/catch` (لا انهيار عند parent من أصل مختلف). مغطاة بفحص Playwright (C7).
 - **تصدير Excel**: `xlsx@0.18.5` **ليس تبعية npm**؛ يُحمَّل عند التصدير فقط من cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`) بوسم `<script integrity=… crossorigin="anonymous">` مع SRI مطابق لـ legacy. هذا يُصلح انحراف العقد، لكنه يترك **trust boundary لطرف ثالث**: الـ CSP يسمح بـ `cdnjs`، وإذا حُجب الـ CDN أو فشل فحص SRI فالنتيجة fallback إلى CSV (لا تُحمَّل المكتبة إطلاقاً بدون SRI). مسار التحميل هذا **لم يُختبر في متصفح** في بيئة التحقق.
 
 ---
@@ -208,7 +209,8 @@ pnpm preview   # http://127.0.0.1:4173
 ليست قائمة كاملة — المرجع هو [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) و[`MIGRATION_REPORT.md`](MIGRATION_REPORT.md) → Open risks. أبرزها:
 
 - مسارات استرجاع الجلسة (A8/A9/A10) عُولجت في المصدر **بعد** تاريخ التدقيق لكنها لم تُختبر بحسابات حقيقية.
-- بقايا من التدقيق ما زالت ظاهرة في المصدر (تحقق من آخر diff): صفوف History تستخدم `.xl-item` غير الموجود في CSS (M1)، حاسبة الخلط تُمسح مدخلاتها عند تحديث السجل (M8)، رسالة "Saved ✓" للعيّنة offline (M11)، مزامنة قائمة الدوام فقط عند فتح الشاشة (T7)، نقطة الاتصال لا تتغير (O7)، عدم الانتقال إلى يوم الإدخال (L6)، وغياب رسالة فشل الحذف (L11).
+- **عولجت ومغطاة بفحوص Playwright**: L6 (الانتقال ليوم الإدخال)، L11 (رسالة فشل الحذف)، M1 (ستايل صفوف History)، M8 (تثبيت تعبئة الحاسبة)، M11 (رسالة الحفظ الأوفلاين)، T7 (مزامنة طابور الدوام من الـ poll)، O7 (نقطة الاتصال `live/err`)، T12 (`plantlog_sched` = `null`)، C7 (حماية الإطارات)، C11 (SWR لـ manifest/icons).
+- **متبقٍ**: لا تحقق بحسابات/أجهزة/CI حقيقي (انظر آخر README: Verified / Not run)، وLighthouse، وقرار ملكية قائمة الانتظار على الأجهزة المشتركة، وقيود التباين الزخرفية (`border-subtle`/`border-strong` < 3:1 — حدود فقط).
 - ملكية offline queue على الأجهزة المشتركة عند تسجيل الخروج لم تُحسم بعد.
 - `xlsx@0.18.5` يُحمَّل من CDN طرف ثالث (cdnjs) عند التصدير فقط؛ القدرة على تصدير Excel تتوقف على وصول الجهاز إلى ذلك الـ CDN.
 - ترقية SW وتجربة الهاتف الحقيقية لم تُختبرا.

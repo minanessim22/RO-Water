@@ -320,3 +320,90 @@ pnpm 9 CI rehearsal              all steps exit 0
 - The Excel/PNG exports are still only exercised against mocked routes (xlsx from the CDN and the CSV
   fallback); the `xlsx` CDN itself was additionally hashed offline and one accidental run hit the
   real cdnjs endpoint successfully.
+---
+
+# Round 4 — L6/T12, contrast audit (2026-11-23, same branch, still not pushed)
+
+## R4.1 L6 — the log jumps to the entry's day (legacy app.js:250)
+
+`addEntry()` and `updateEntry()` now call `setSelectedDay(dateISO(ts))` at the same point the legacy
+`goDay(dateISO(ts))` runs (before the write, for both insert and edit). `setSelectedDay` already
+derives `viewToday`, so "Showing" follows the entry date and the day-grouping header matches it.
+
+Playwright (`.tools/visual/e2e2.mjs`, case **L6**): switch the list to "All days" via the History
+modal, add a *Feed tank TDS* entry, then assert `#histLabel` becomes a day label
+(`Mon, Nov 23` style) instead of "All days". **PASS**.
+
+## R4.2 T12 — `plantlog_sched` persists `null`, not a key-less object
+
+`TimesheetView` used `from: rec.sched_from || undefined`, and `JSON.stringify` drops `undefined`
+keys, so the stored object lost `from`/`to` entirely. It now writes
+`{ from: rec.sched_from ?? null, to: rec.sched_to ?? null }`, matching legacy `app.js:605`
+(`{from: rec.sched_from, to: rec.sched_to}`, both `null` when empty).
+
+Playwright (**T12**): save a day with empty shift times, read `localStorage.plantlog_sched`, assert
+both keys exist and are `null`. **PASS**.
+
+## R4.3 Contrast audit (`style.css`)
+
+Method: `.tools/visual/contrast.mjs` parses the `:root` token layer, resolves `var()` chains,
+composites translucent fills (status chips) over the card surface, and computes WCAG 2.x contrast.
+Thresholds: **4.5:1** for text, **3:1** for UI components/indicators. Run against the committed
+`style.css`, not a screenshot guess.
+
+### Required pairs — all pass after the changes below
+
+| Pair | Ratios | Min |
+| --- | --- | --- |
+| text-primary on canvas-base / surface-1 / surface-2 / surface-3 | 17.99 / 17.10 / 15.17 / 13.03 | 4.5 |
+| text-secondary on canvas-base / surface-1 / surface-2 / surface-3 | 7.69 / 7.31 / 6.48 / 5.57 | 4.5 |
+| text-tertiary on canvas-base / surface-1 / surface-2 / surface-3 | 6.66 / 6.33 / 5.62 / 4.82 | 4.5 |
+| text-on-primary on primary-btn / hover / active | 5.17 / 6.70 / 8.72 | 4.5 |
+| ok / warn / bad chip text on its translucent fill over a card | 6.77 / 7.69 / 5.23 | 4.5 |
+| accent text #60A5FA on surface-1 / surface-2 | 7.37 / 6.54 | 4.5 |
+| focus ring on surface-1 / surface-2 | 5.09 / 4.52 | 3 |
+| ok / warn / bad dots on surface-2 | 6.55 / 7.74 / 4.42 | 3 |
+| tank-feed / tank-ro / tank-prep / tank-final on surface-1 | 8.72 / 5.09 / 7.37 / 7.39 | 3 |
+
+### What failed and what changed
+
+1. **Primary button: white on `#3B82F6` = 3.68:1**, below 4.5:1. Applied the requested change with
+   dedicated text-bearing tokens: `--primary-btn: #2563EB` (5.17:1), `--primary-btn-hover: #1D4ED8`
+   (6.70:1), `--primary-btn-active: #1E40AF` (8.72:1). `button.main` uses them, and the other
+   white-on-fill controls were moved to the same tokens for consistency: `.chip.sel` (selected type
+   chip) and `.seg button.on`. `--primary-accent` (`#3B82F6`) is now structural only — borders,
+   focus ring, icons.
+2. **`text-tertiary` (`#64748B`) failed on every surface** (4.14 / 3.94 / 3.49 / 3.00 vs 4.5). It is
+   used for placeholders and footer text, i.e. real text, so it was raised to **`#8A97AB`**
+   (6.66 / 6.33 / 5.62 / 4.82) — still visibly lighter than `text-secondary` `#94A3B8`.
+
+### Informational (not fixed, deliberately)
+
+- `border-subtle` 1.26:1 and `border-strong` 1.65:1 against `surface-2`. These are decorative
+  hairlines separating same-family surfaces, not the only means of identifying a control; WCAG
+  1.4.11 covers "visual information required to identify UI components", which here is carried by
+  fill, radius, label and icon. Documented rather than "fixed".
+- White on the retired `#3B82F6` fill (3.68:1) stays in the report as informational.
+
+Final audit: **32 pairs checked, 0 required failures** (3 informational notes).
+
+## R4.4 Round-4 results (everything below was run)
+
+```
+tsc --noEmit                      exit 0
+unit + differential + storage + sw 36/36 pass (7 suites)
+vite build                        app JS 214.27 kB (gzip 68.82) · CSS 30.80 kB (gzip 7.14)
+generate-sw.mjs / verify-dist     7 precached assets / PASSED
+Playwright parity (round 3 + L6/T12) 9/9
+Playwright regression (round 2)      9/9
+Playwright SW upgrade                5/5
+contrast audit                       0 required failures (4.5:1 text / 3:1 UI)
+```
+
+`deploy.yml` was **not touched** in this round.
+
+## R4.5 Still not verified
+
+Unchanged from Round 3: no real GitHub Actions run, no real Supabase accounts/RLS, no Lighthouse, no
+iOS/Android device, no Safari/Firefox SW upgrade, and the PWA install/upgrade path has only been
+exercised in Chromium.

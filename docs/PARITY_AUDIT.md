@@ -233,6 +233,13 @@ clickjacking guard **present but weaker** (C7) · `html.phone` bootstrap **missi
 xlsx **npm 0.18.5 instead of CDN+SRI** (M6) · new SW cache name + old deletion OK · scope `/` OK.
 
 ### 3.8 Repository / deployment state observed (regressions not requested by the doc)
+
+> **Resolved (round 3/4, after this audit).** The stale root files (`app.js`, `sw.js`, root icons, root
+> `manifest.webmanifest`, root `CNAME`) were deleted; only `legacy/` keeps the v33 sources and only
+> `public/` keeps the served assets. `deploy.yml` is manual-only (no push/PR/schedule, preview branch
+> without CNAME). README and MIGRATION_REPORT now carry verified/risks/rollback sections instead of
+> "100 %" claims. The bullets below describe the state **at audit time** and are kept for traceability.
+
 - Repo root still contains the **legacy** `app.js`, `sw.js` (cache `plantlog-v33`), `style.css`, `manifest.webmanifest`,
   `CNAME`, icons next to a **Vite entry** `index.html` (22 lines, `/src/main.tsx`). `legacy/` is a verbatim copy of the
   same `app.js`/`sw.js` (byte-identical, verified). If Pages is ever served from the branch root (the incident described

@@ -35,11 +35,12 @@ variable names as **aliases**, so every existing rule and every component kept w
 | `border-subtle` | `rgba(255,255,255,.08)` | `--bd` |
 | `border-strong` | `rgba(255,255,255,.16)` | `--bd2` |
 | `border-focus` | `#3B82F6` | (new) |
-| `primary-accent` | `#3B82F6` | `--ac` |
+| `primary-accent` | `#3B82F6` (structural only: borders, focus, icons) | `--ac` |
+| `primary-btn` / `-hover` / `-active` | `#2563EB` / `#1D4ED8` / `#1E40AF` (white text passes 4.5:1) | (new) |
 | `primary-hover` / `primary-active` | `#2563EB` / `#1D4ED8` | (new) |
 | `text-primary` | `#F1F5F9` | `--tx` |
 | `text-secondary` | `#94A3B8` | `--mut` |
-| `text-tertiary` | `#64748B` | (new) |
+| `text-tertiary` | `#8A97AB` (was `#64748B`; failed 4.5:1) | (new) |
 | `status-ok-*` | fill `rgba(16,185,129,.15)`, text `#34D399`, dot `#10B981` | `--ok` (dot) |
 | `status-warn-*` | fill `rgba(245,158,11,.15)`, text `#FBBF24`, dot `#F59E0B` | `--warn` (dot) |
 | `status-bad-*` | fill `rgba(239,68,68,.15)`, text `#F87171`, dot `#EF4444` | `--bad` (dot) |
@@ -82,8 +83,10 @@ blur. No in-flow card blurs.
 **Shapes.** 8 px standard radius on buttons/inputs/chips, 12 px on nested status tiles, 16 px on
 cards/vessels/sheets, 4 px on badges/flags, full radius on dots/pills.
 
-**Components.** Primary button is a **solid** `primary-accent` fill (the previous gradients were
-removed) with `hover → #2563EB`, `active → #1D4ED8` + `scale(.98)`, height 44 px (48 px on mobile).
+**Components.** Primary button is a **solid** `primary-btn` fill — `#2563EB` with `hover → #1D4ED8`,
+`active → #1E40AF` + `scale(.98)`, height 44 px (48 px on mobile) — because white on the structural accent
+`#3B82F6` is only 3.68:1. Selected type chips and the segmented control use the same text-safe fill.
+The WCAG audit (32 pairs, 0 required failures) is recorded in `VERIFICATION.md` §R4.3.
 Start actions use `status-ok` solid; stop/emergency uses the spec's `#BE123C` crimson. Secondary
 buttons are `surface-1` + subtle border, hover `surface-2`. Inputs are `surface-1`, 44 px high,
 `rgba(255,255,255,.12)` border, 8 px radius, focus ring `2px #3B82F6` with 1 px offset. Status
