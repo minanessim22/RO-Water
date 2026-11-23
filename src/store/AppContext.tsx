@@ -3,6 +3,7 @@ import type { LogRow, LogType, AppLimits, TankKey } from '../domain/types.ts';
 import { supabase, type AuthSession } from '../api/supabase.ts';
 import { OfflineStorage } from '../offline/storage.ts';
 import { SyncEngine } from '../offline/syncEngine.ts';
+import { syncTimesheetQueue } from '../offline/timesheetSync.ts';
 import { dateISO } from '../domain/tz.ts';
 import { emailFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
@@ -57,7 +58,7 @@ export interface AppContextType {
   signIn: (email: string, pass: string) => Promise<boolean>;
   signOut: (msg?: string) => Promise<void>;
   discardQueue: () => void;
-  addEntry: (type: LogType, f: Record<string, any>, ts: number) => Promise<void>;
+  addEntry: (type: LogType, f: Record<string, any>, ts: number) => Promise<'synced' | 'queued'>;
   updateEntry: (id: string, type: LogType, f: Record<string, any>, ts: number) => Promise<void>;
   deleteEntry: (id: string) => Promise<void>;
   startEditing: (item: LogRow) => void;
@@ -189,6 +190,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         supabase.api<{ value: AppLimits }[]>('GET', 'app_settings?select=value&key=eq.limits').catch(() => null),
       ]);
 
+      // T7: legacy flush of the private timesheet queue on every 10 s cycle.
+      if (hasTs) {
+        try {
+          await syncTimesheetQueue();
+        } catch {
+          // never let the timesheet queue break the log refresh
+        }
+      }
+
       const newRows = logRows || [];
       const newLimits = (settingsRes && settingsRes[0] && settingsRes[0].value) || {};
 
@@ -214,14 +224,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  // The poll must always call the latest reload() (it closes over role/hasTs,
+  // and the timesheet flush only runs when hasTs is true).
+  const reloadRef = useRef(reload);
+
   // Legacy behaviour: the 10 s poll runs in every "app is visible" state,
   // including the offline/cached boot path (app.js started it in both branches).
   const startPoll = useCallback(() => {
     stopPoll();
     pollIntervalRef.current = setInterval(() => {
-      void reload();
+      void reloadRef.current();
     }, 10000);
-  }, [reload, stopPoll]);
+  }, [stopPoll]);
 
   const discardQueue = useCallback(() => {
     OfflineStorage.saveQueue([]);
@@ -313,7 +327,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [serverRows, queue]);
 
   const addEntry = useCallback(
-    async (type: LogType, f: Record<string, any>, ts: number) => {
+    async (type: LogType, f: Record<string, any>, ts: number): Promise<'synced' | 'queued'> => {
       const entry: LogRow = {
         id: uuid(),
         ts,
@@ -325,12 +339,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         await supabase.api('POST', 'log', entry);
         await reload();
+        return 'synced';
       } catch (e: any) {
         if (e.net) {
           const newQueue = [...queue, entry];
           OfflineStorage.saveQueue(newQueue);
           setQueue(newQueue);
           setIsOnline(false);
+          return 'queued';
         } else {
           throw e;
         }
@@ -415,7 +431,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const aliveRef = useRef(true);
   const enterAppRef = useRef(enterApp);
   const startPollRef = useRef(startPoll);
-  const reloadRef = useRef(reload);
 
   useEffect(() => {
     enterAppRef.current = enterApp;

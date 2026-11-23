@@ -3,6 +3,7 @@ import { useApp } from '../../store/AppContext.tsx';
 import type { TimesheetRow } from '../../domain/types.ts';
 import { supabase } from '../../api/supabase.ts';
 import { OfflineStorage } from '../../offline/storage.ts';
+import { syncTimesheetQueue } from '../../offline/timesheetSync.ts';
 import { userIdFromSession } from '../../domain/jwt.ts';
 import { dateISO, dlabel, mlabel, prevMonth, nextMonth, nowHM } from '../../domain/tz.ts';
 import { tsCalc, hm } from '../../domain/timesheetCalc.ts';
@@ -35,28 +36,14 @@ export const TimesheetView: React.FC = () => {
   // (legacy tsDay.onchange awaited tsLoad() before tsFill()).
   const pendingFillRef = useRef<string | null>(dateISO(Date.now()));
 
-  // Sync offline timesheet queue to server
+  // Sync offline timesheet queue to server (shared with the global 10 s poll)
   const syncTsQueue = useCallback(async () => {
-    const queue = OfflineStorage.loadTimesheetQueue();
-    const days = Object.keys(queue);
-    if (!days.length) return;
-
-    for (const d of days) {
-      try {
-        await supabase.api(
-          'POST',
-          'timesheet?on_conflict=user_id,day',
-          queue[d],
-          true,
-          'resolution=merge-duplicates,return=minimal'
-        );
-        delete queue[d];
-        OfflineStorage.saveTimesheetQueue(queue);
-        setTsQ({ ...queue });
-      } catch (e: any) {
-        if (e.net) break;
-      }
-    }
+    const remaining = (await syncTimesheetQueue()) as Record<string, TimesheetRow>;
+    // Only write state when something actually synced: setTsQ feeds loadMonth's
+    // identity, and an unconditional write would re-trigger the fetch forever.
+    setTsQ((prev) =>
+      JSON.stringify(prev) === JSON.stringify(remaining) ? prev : { ...remaining }
+    );
   }, []);
 
   // Combined rows (server + offline queue) for an arbitrary month — used both by
