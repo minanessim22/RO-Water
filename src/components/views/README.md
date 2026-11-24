@@ -24,9 +24,12 @@ Upstream: [../README.md](../README.md).
 - `LoginView` (`React.FC`, no props) — email/password form over the context
   `signIn` action with loading and error states
   `[src/components/views/LoginView.tsx:signIn]`.
-- `BlendCalcView` (`React.FC`, no props) — RO:Feed ratio and volume calculator
-  computed per render by `calcBlend(fd, ro, tar, vol)`
-  `[src/components/views/BlendCalcView.tsx:calcBlend]`.
+- `BlendCalcView` (`React.FC`, no props) — three cards: the RO:Feed ratio and volume
+  split from `calcBlend(fd, ro, tar, vol)`, and a top-up card that answers "how much
+  Feed or RO water do I add to this tank to reach the target TDS" via
+  `planAdd(v0, t0, target, feed, ro, TCAPS.pt, source)`
+  `[src/components/views/BlendCalcView.tsx:calcBlend]`
+  `[src/components/views/BlendCalcView.tsx:planAdd]`.
 - `LineSampleView` (`React.FC`, no props) — month-scoped line-sample log with
   save, delete, Excel, and PNG export
   `[src/components/views/LineSampleView.tsx:rows]`.

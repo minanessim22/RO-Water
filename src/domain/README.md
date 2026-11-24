@@ -60,6 +60,10 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `f2(n)` — string rounded to the nearest hundredth, then formatted with `maximumFractionDigits: 2` [src/domain/blendCalc.ts:f2]
 - `BlendCalcResult` — `{ ratio, ratioSub, liters, litersSub, isError, errorMsg? }`, every text field a string [src/domain/blendCalc.ts:BlendCalcResult]
 - `calcBlend(fd, ro, t, V?)` — feed TDS, RO TDS, target TDS and optional target volume; returns the ratio, the per-source percentages and, when `V` is supplied, the litre split [src/domain/blendCalc.ts:calcBlend]
+- `BlendSplit` / `blendSplit(fd, ro, t, V)` — exact numeric split `{ feedL, roL }` of `V` litres onto the target TDS; `null` for an impossible request, so callers can test the mass balance directly [src/domain/blendCalc.ts:blendSplit]
+- `AddSource` — `'feed' | 'ro'`; `suggestSource(t0, target)` — the source that can move the tank from `t0` towards `target` (feed raises, RO dilutes), `null` when equal or unknown [src/domain/blendCalc.ts:suggestSource]
+- `AddPlan` — `{ ok, source, suggested, liters, litersText, volumeAfter, litersOverCapacity, message, isError }` [src/domain/blendCalc.ts:AddPlan]
+- `planAdd(v0, t0, target, feedTds, roTds, cap?, source?)` — the top-up calculator: litres of feed or RO water to add to `v0` litres at `t0` ppm so the tank ends at `target` ppm, with a capacity warning against the prep-tank cap [src/domain/blendCalc.ts:planAdd]
 
 ### Tanks and ledger (`tanks.ts`)
 
@@ -119,11 +123,14 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `num` returns `NaN` for missing or unparseable input (empty string, letters, trailing units); it does not throw and does not strip thousands separators, so `"1,234"` becomes `1.234` [src/domain/arabicNum.ts:num]
 - `num` converts only the U+0660–U+0669 digit block and only U+066B or `,` as the decimal mark; U+066C (Arabic thousands separator) is not handled [src/domain/arabicNum.ts:num]
 - `f2` rounds before formatting, so `maximumFractionDigits` never truncates and integers print without decimals (`2` → `"2"`, not `"2.00"`) [src/domain/blendCalc.ts:f2]
-- `calcBlend` treats **NaN** `fd`, `ro` or `t` as "incomplete": both text pairs are `'—'`/`''` and `isError` stays `false`, because this is not a user mistake. `Infinity` is not caught by the guard and flows through (`calcBlend(Infinity, 10, 20)` returns `ratio: 'RO only'`) [src/domain/blendCalc.ts:calcBlend]
+- `calcBlend` treats any **non-finite** `fd`, `ro` or `t` (`NaN`, `Infinity`, `-Infinity`) as "incomplete": both text pairs are `'—'`/`''` and `isError` stays `false`, because this is not a user mistake [src/domain/blendCalc.ts:calcBlend]
 - `calcBlend` reports `isError: true` when `fd <= ro` (message `Feed TDS must be higher than RO TDS`) and when `t < ro || t > fd` (message `Target must be between <ro> and <fd> ppm`) [src/domain/blendCalc.ts:calcBlend]
 - With valid inputs the ratio is `'RO only'` at `x === 0`, `'Feed only'` at `x === 1`, else `"<a> : 1"` computed from `x = (t - ro) / (fd - ro)`; `ratioSub` always states the RO and Feed percentages [src/domain/blendCalc.ts:calcBlend]
-- Litres are computed only when `V` is non-null and `> 0`; a non-finite `V` is not rejected and produces `NaN`/`∞` literals (`calcBlend(100, 10, 50, Infinity)` → `"NaN L RO + ∞ L Feed"`), while a missing or non-positive `V` yields `'—'`/`''` with the ratio still reported [src/domain/blendCalc.ts:calcBlend]
-- The volume split preserves total volume: `fl = Math.round(V * x)` and `rl = V - fl`, so `rl + fl === V` exactly and any rounding lands on the feed portion [src/domain/blendCalc.ts:calcBlend]
+- Litres are computed only when `V` is finite and `> 0`; a non-finite `V` and a missing or non-positive `V` both yield `'—'`/`''` with the ratio still reported [src/domain/blendCalc.ts:calcBlend]
+- The volume split preserves both totals: `feedL = Math.round(V * x)` and `roL = V - feedL`, so `feedL + roL === V` exactly, any rounding lands on the feed portion, and the printed mix is recomputed from the rounded litres (it can read 119.95 ppm for a 120 ppm target) [src/domain/blendCalc.ts:blendSplit]
+- `planAdd` solves `x = v0 · (t0 − target) / (target − tSource)`: the answer exists only when the chosen source sits on the far side of the target, so a feed source at or below the target (or an RO source at or above it) is reported as `isError` with the reason instead of a number [src/domain/blendCalc.ts:planAdd]
+- `planAdd` never returns a negative or infinite dose: `x <= 0` and non-finite results become `isError`, an equal start/target returns `0 L` with `ok: true`, and a dose that would overflow the tank still returns the number plus `litersOverCapacity` and a "drain or split the batch" note [src/domain/blendCalc.ts:planAdd]
+- `planAdd` reports its own suggestion (`suggested`) separately from the source actually used (`source`), so forcing feed on a dilution request shows the error while the UI can still offer RO [src/domain/blendCalc.ts:suggestSource]
 - `build` derives durations from the log itself: `'te'` uses the last `'ts'` before `ts` and `'rp'` the last `'rs'`, with minutes rounded via `Math.round`; when no earlier anchor row exists the duration clause is omitted rather than reported as `0` [src/domain/buildMsg.ts:build]
 - `lastBefore` compares strictly (`e.ts < ts`) and keeps the latest match, so an event sharing the timestamp of its anchor is ignored [src/domain/buildMsg.ts:lastBefore]
 - Message text is fixed per type (`Transfer Started: Prep Tank ➔ FPT …`, `RO System Started: HTDS at … ppm`, `… measured at … ppm TDS`, `… level set to … L`), and optional fields only appear when present (`f.tds != null`, `f.ht`, `f.lt`, `f.why`, `f.sn`) [src/domain/buildMsg.ts:build]

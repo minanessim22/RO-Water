@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
-import { calcBlend } from '../../domain/blendCalc.ts';
+import { calcBlend, planAdd, type AddSource } from '../../domain/blendCalc.ts';
 import { parseArabicNum } from '../../domain/arabicNum.ts';
+import { prepTdsAt, tankLevels, TCAPS } from '../../domain/tanks.ts';
 
 export const BlendCalcView: React.FC = () => {
   const { items, setView } = useApp();
@@ -11,10 +12,17 @@ export const BlendCalcView: React.FC = () => {
   const [targetTds, setTargetTds] = useState('');
   const [prepVol, setPrepVol] = useState('4000');
   const [hint, setHint] = useState('');
+
+  // Top-up calculator: what is already in the tank, and where we want to end up.
+  const [curVol, setCurVol] = useState('');
+  const [curTds, setCurTds] = useState('');
+  const [reachTarget, setReachTarget] = useState('');
+  const [source, setSource] = useState<AddSource | 'auto'>('auto');
+
   // Prefill happens once per visit; a 10 s poll must never overwrite user input.
   const prefilledRef = useRef(false);
 
-  // Prefill Feed & RO TDS from latest entries if available
+  // Prefill Feed & RO TDS (and the tank's current state) from the latest entries.
   useEffect(() => {
     if (prefilledRef.current) return;
     const lastVal = (type: string) => {
@@ -26,8 +34,11 @@ export const BlendCalcView: React.FC = () => {
 
     const fv = lastVal('ft');
     const rv = lastVal('rt');
-    if (fv == null && rv == null) return; // wait for the first data, then freeze
+    const prep = prepTdsAt(items, Date.now());
+    const level = tankLevels(items).pt;
+    if (fv == null && rv == null && prep == null && !level) return; // wait for data, then freeze
     prefilledRef.current = true;
+
     let used = false;
     if (fv != null) {
       setFeedTds(String(fv));
@@ -37,6 +48,8 @@ export const BlendCalcView: React.FC = () => {
       setRoTds(String(rv));
       used = true;
     }
+    if (prep != null) setCurTds(String(prep));
+    if (level) setCurVol(String(Math.round(level.l)));
     setHint(
       used
         ? 'Feed and RO TDS were filled from the latest log entries. You can change them.'
@@ -50,6 +63,16 @@ export const BlendCalcView: React.FC = () => {
   const vol = Math.round(parseArabicNum(prepVol));
 
   const result = calcBlend(fd, ro, tar, isNaN(vol) ? undefined : vol);
+
+  const plan = planAdd(
+    parseArabicNum(curVol),
+    parseArabicNum(curTds),
+    parseArabicNum(reachTarget),
+    fd,
+    ro,
+    TCAPS.pt,
+    source
+  );
 
   return (
     <div id="calcView">
@@ -78,12 +101,13 @@ export const BlendCalcView: React.FC = () => {
             />
           </div>
         </div>
-        <label htmlFor="cTar">Target TDS (ppm)</label>
+        <label htmlFor="cTar">Target TDS of the mix (ppm)</label>
         <input
           id="cTar"
           inputMode="decimal"
           value={targetTds}
           onChange={(e) => setTargetTds(e.target.value)}
+          placeholder="e.g. 120"
         />
         <div className="msg" id="cHint">
           {hint}
@@ -118,6 +142,70 @@ export const BlendCalcView: React.FC = () => {
         <div className="msg" id="cLitersSub">
           {result.litersSub}
         </div>
+      </div>
+
+      <div className="card reveal-on-scroll" id="cReach">
+        <b>3) Add water to reach a target TDS</b>
+        <div className="msg tight">
+          Enter what is already in the prep tank and the TDS you want; the
+          calculator says how much Feed or RO water to add. The Feed and RO tank
+          TDS above are used as the source strengths.
+        </div>
+        <div className="row">
+          <div>
+            <label htmlFor="cCurVol">Current volume (L)</label>
+            <input
+              id="cCurVol"
+              inputMode="decimal"
+              value={curVol}
+              onChange={(e) => setCurVol(e.target.value)}
+              placeholder="e.g. 3000"
+            />
+          </div>
+          <div>
+            <label htmlFor="cCurTds">Current TDS (ppm)</label>
+            <input
+              id="cCurTds"
+              inputMode="decimal"
+              value={curTds}
+              onChange={(e) => setCurTds(e.target.value)}
+              placeholder="e.g. 150"
+            />
+          </div>
+        </div>
+        <label htmlFor="cReachTar">Target TDS to reach (ppm)</label>
+        <input
+          id="cReachTar"
+          inputMode="decimal"
+          value={reachTarget}
+          onChange={(e) => setReachTarget(e.target.value)}
+          placeholder="e.g. 120"
+        />
+        <label htmlFor="cReachSrc">Water to add</label>
+        <select
+          id="cReachSrc"
+          value={source}
+          onChange={(e) => setSource(e.target.value as AddSource | 'auto')}
+        >
+          <option value="auto">
+            Auto{plan.suggested ? ` — ${plan.suggested === 'feed' ? 'Feed' : 'RO'}` : ''}
+          </option>
+          <option value="feed">Feed tank (raises TDS)</option>
+          <option value="ro">RO tank (dilutes)</option>
+        </select>
+        <div className="big" id="cReachAdd">
+          {plan.litersText}
+        </div>
+        <div className={`msg${plan.isError ? ' err' : ''}`} id="cReachMsg">
+          {plan.message}
+        </div>
+        {plan.ok && plan.volumeAfter != null && (
+          <div className="msg tight" id="cReachAfter">
+            {plan.source === 'feed' ? 'Feed' : 'RO'} water added · tank{' '}
+            {Math.round(plan.volumeAfter).toLocaleString('en-US')} L · prep tank
+            capacity {TCAPS.pt.toLocaleString('en-US')} L
+          </div>
+        )}
       </div>
 
       <button

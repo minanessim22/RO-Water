@@ -40,7 +40,7 @@ RO-Water/
 │   ├── App.tsx          # المكون الجذري وتوجيه الشاشات
 │   └── main.tsx         # نقطة الدخول وحماية الإطارات (Clickjacking)
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 49 اختباراً: 41 Domain في 9 ملفات + 6 SW + differential + storageCompat
+├── tests/               # 62 اختباراً: 54 Domain في 9 ملفات + 6 SW + differential + storageCompat
 ├── docs/                # PARITY_AUDIT · VERIFICATION · DESIGN_ALIGNMENT
 ├── legacy/              # نسخة v33 الأصلية الوحيدة (app.js · index.html · style.css · sw.js)
 ├── public/              # الأصول المخدومة: CNAME · manifest.webmanifest · icon-192/512.png

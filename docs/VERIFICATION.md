@@ -454,3 +454,31 @@ Playwright navigation harness (mocked Supabase)
 ```
 
 Not verified: iOS/Android device behaviour, Safari drawer focus handling, and a real signed-in account.
+
+## Round 7 — Blend calculator audit + top-up calculator (2026-11-24)
+
+Scope: audited the existing mix formula and added the "add water to reach a target TDS"
+card to the same page (`src/domain/blendCalc.ts`, `BlendCalcView.tsx`, tests). No schema,
+network, service-worker or deployment change.
+
+Audit findings on the old code:
+- The mix formula itself was correct: `x = (t − ro) / (fd − ro)` conserves volume and salt
+  mass (now pinned by `blendSplit` mass-balance tests over five mixes).
+- Guards used `isNaN`, so `Infinity` slipped through and produced `'RO only'` or `∞` litres.
+  Guard is now `Number.isFinite` for inputs and for `V`.
+
+```text
+typecheck                            0 errors
+unit tests                           62/62  (blendCalc: 16, analytics: 13, rest 25 + 8 node suites)
+build                                PASSED (JS 235.2 kB, CSS 41.8 kB)
+generate-sw + verify-dist             PASSED
+Playwright blend harness (mocked Supabase, real export data prefills feed=450 / RO=40 / current=124 ppm)
+  raise 3000 L @150 → 200 ppm feed   "600 L"  → tank 3,600 L (mass balance exact)
+  dilute 3000 L @150 → 100 ppm RO    "2,500 L" → tank 5,500 L + capacity warning (500 L over)
+  forced feed on a dilution request  "—" + error text, no number shown
+  mobile 390 px                      3000 L @150 → 120 ppm RO = "1,125 L"
+  console errors  desktop 0 · mobile 0
+```
+
+Not verified: a real signed-in account, a physical device, and field values outside the
+exported range.
