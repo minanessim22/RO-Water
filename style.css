@@ -1357,3 +1357,200 @@ button:active:not(:disabled) { transform: scale(0.98); }
   .heat-head, .heat-row { grid-template-columns: 2.6rem repeat(12, minmax(0.7rem, 1fr)); }
   .heat-cell { font-size: 0.52rem; border-radius: 3px; }
 }
+
+/* ============================================================================
+   App shell + side navigation
+   Desktop: a persistent rail (brand → groups → profile at the bottom).
+   Phone: the rail becomes an off-canvas drawer opened by the header hamburger.
+   ========================================================================== */
+.shell { display: flex; align-items: stretch; min-height: 100dvh; }
+.shell-main { flex: 1 1 auto; min-width: 0; }
+
+.nav-scrim { display: none; }
+
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: none;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border-subtle);
+  padding: 0.9rem 0.7rem;
+}
+
+.side-brand { display: flex; align-items: center; gap: 0.55rem; padding: 0.1rem 0.35rem 0.55rem; }
+.side-brand svg { width: 2rem; height: 2rem; flex: none; }
+.side-brand-text { display: flex; flex-direction: column; min-width: 0; }
+.side-brand-text b { font-size: 1.02rem; letter-spacing: -0.01em; color: var(--text-primary); }
+.side-brand-text small {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-close {
+  display: none;
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  padding: 0.3rem;
+  border-radius: var(--r-xs);
+}
+.side-close:hover { color: var(--text-primary); background: var(--surface-2); }
+
+.side-scroll { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 0.9rem; }
+.side-group { display: flex; flex-direction: column; gap: 0.12rem; }
+.side-label {
+  color: var(--text-tertiary);
+  font-size: 0.63rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 0 0.45rem 0.22rem;
+}
+.side-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  border-radius: var(--r);
+  padding: 0.5rem 0.5rem;
+  font-size: 0.86rem;
+  line-height: 1.2;
+}
+.side-item:hover { background: var(--surface-2); color: var(--text-primary); }
+.side-item:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.side-item.is-on {
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--primary-accent);
+}
+.side-icon { width: 1.15rem; display: inline-flex; justify-content: center; flex: none; }
+
+.side-foot {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.side-profile { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.side-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex: none;
+}
+.side-profile-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.side-profile-text b { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-profile-text small { color: var(--text-tertiary); font-size: 0.67rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  background: var(--bad-fill);
+  color: var(--bad-text);
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  padding: 0.45rem 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+}
+.side-logout:hover { border-color: rgba(248, 113, 113, 0.45); }
+
+/* hamburger (mobile only) */
+.hamburger {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.22rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  padding: 0 0.55rem;
+  border-radius: var(--r);
+  border: 1px solid var(--border-input);
+  background: var(--surface-2);
+}
+.hamburger span { display: block; height: 2px; border-radius: 2px; background: var(--text-primary); }
+.hamburger:hover { border-color: var(--primary-accent); }
+.hamburger:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+
+@media (min-width: 900px) {
+  .top { display: none; }
+  .hamburger { display: none; }
+  .shell-main { padding: 1.25rem 0 0; }
+  .side-nav {
+    position: sticky;
+    top: 1rem;
+    height: calc(100dvh - 2rem);
+    width: 15.5rem;
+    flex: 0 0 15.5rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    box-shadow: var(--elev-card);
+  }
+}
+
+@media (max-width: 899px) {
+  .side-nav {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(84vw, 19rem);
+    z-index: 60;
+    transform: translateX(-104%);
+    transition: transform var(--dur) var(--ease);
+    border-right: 1px solid var(--border-strong);
+    box-shadow: var(--elev-float);
+    overflow-y: auto;
+  }
+  .side-nav.is-open { transform: none; }
+  .side-close { display: inline-flex; }
+  .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: var(--scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .nav-scrim.is-open { opacity: 1; pointer-events: auto; }
+  .top { justify-content: flex-start; gap: 0.6rem; }
+  .top .brand { flex: 1 1 auto; min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-nav, .nav-scrim { transition: none; }
+}
+
+/* shell polish: keep breathing room next to the rail and four KPIs in one row */
+@media (min-width: 900px) {
+  .shell { gap: 1rem; }
+  .shell-main { padding: 1.25rem 0 0; }
+}
+@media (min-width: 1180px) {
+  .an-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

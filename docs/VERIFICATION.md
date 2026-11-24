@@ -432,3 +432,25 @@ serves the built `dist/`, answers the Supabase auth/REST calls with the exported
 
 Not verified: a real Supabase account against the new view, a physical iOS/Android device, and a
 GitHub Actions deploy of this branch.
+
+## Round 6 — Navigation shell (2026-11-24)
+
+Scope: replaced the profile-dropdown menu with a persistent left rail on desktop and a
+hamburger drawer on phones (`src/components/Sidebar.tsx`, rewritten `Header.tsx`,
+`App.tsx` shell wrapper, ~250 lines of CSS). No data, schema, service-worker or
+deployment change.
+
+```text
+typecheck                            0 errors
+unit tests                           49/49
+build                                PASSED
+generate-sw + verify-dist             PASSED
+Playwright navigation harness (mocked Supabase)
+  desktop 1440 px                    rail 248 px, header hidden, profile + log out at the bottom,
+                                     active item follows currentView, 0 console errors
+  mobile 390 px                      rail off-canvas until the hamburger is pressed; drawer locks the
+                                     body, scrim opacity 1, aria-expanded=true; picking Analytics closes
+                                     it, unlocks the body, returns focus to the hamburger, 0 errors
+```
+
+Not verified: iOS/Android device behaviour, Safari drawer focus handling, and a real signed-in account.

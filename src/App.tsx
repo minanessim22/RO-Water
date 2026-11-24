@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from './store/AppContext.tsx';
 import { Header } from './components/Header.tsx';
+import { Sidebar } from './components/Sidebar.tsx';
 import { StatusGrid } from './components/StatusGrid.tsx';
 import { TankMap } from './components/TankMap.tsx';
 import { EntryForm } from './components/EntryForm.tsx';
@@ -36,6 +37,18 @@ export const AppContent: React.FC = () => {
     items,
   } = useApp();
 
+  const [navOpen, setNavOpen] = useState(false);
+  const showNav = !!session && !loginRequired;
+
+  const closeNav = () => {
+    setNavOpen(false);
+    document.getElementById('navToggle')?.focus();
+  };
+
+  useEffect(() => {
+    if (!showNav) setNavOpen(false);
+  }, [showNav]);
+
   // Scroll reveal observer matching app.js
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -67,10 +80,13 @@ export const AppContent: React.FC = () => {
   }, [currentView, selectedDay, items, session, isBooting]);
 
   return (
-    <>
-      <Header />
+    <div className="shell">
+      {showNav && <Sidebar open={navOpen} onClose={closeNav} />}
 
-      <main id="mainContent">
+      <div className="shell-main">
+        <Header navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
+
+        <main id="mainContent">
         {isBooting ? (
           <div
             id="boot"
@@ -198,7 +214,8 @@ export const AppContent: React.FC = () => {
             {currentView === 'stats' && <AnalyticsView />}
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Modals */}
       <ConfirmModal />
@@ -206,7 +223,7 @@ export const AppContent: React.FC = () => {
       <HistoryModal />
       <LimitsModal />
       <ExcelModal />
-    </>
+    </div>
   );
 };
 

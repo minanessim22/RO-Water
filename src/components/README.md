@@ -2,10 +2,12 @@
 
 ## Overview
 
-React 18 presentation layer for the Panorama Factory Station shift log. Five
-top-level function components compose the main screen (`Header`, `StatusGrid`,
-`TankMap`, `EntryForm`, `LogList`), and two subpackages hold the dialog set
-(`./modals/`) and the alternate screens (`./views/`).
+React 18 presentation layer for the Panorama Factory Station shift log. The shell
+is a persistent left rail (`Sidebar`) next to a content column that composes the
+main screen (`StatusGrid`, `TankMap`, `EntryForm`, `LogList`); on phones the rail
+becomes a drawer opened by the `Header` hamburger. Three subpackages hold the
+dialog set (`./modals/`), the alternate screens (`./views/`) and the SVG charts
+(`./charts/`).
 
 No component in this directory owns log, session, or role state. Components read
 the store through `useApp()` from `src/store/AppContext.tsx`; most read both a
@@ -24,8 +26,13 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 
 ## Interface
 
-- `Header` (`React.FC`, no props) — brand banner plus the account menu with role
-  badge, view shortcuts, and logout `[src/components/Header.tsx:Header]`.
+- `Header` (`{ navOpen, onToggleNav }`) — phone-only top bar: hamburger, brand
+  lockup and the scroll-away behaviour; it renders no navigation of its own
+  `[src/components/Header.tsx:Header]`.
+- `Sidebar` (`{ open, onClose }`) — navigation rail: brand, grouped destinations
+  (Operations, Measurements, Reports, Work) and the account block pinned to the
+  bottom with the role badge and log out
+  `[src/components/Sidebar.tsx:Sidebar]`.
 - `StatusGrid` (`React.FC`, no props) — six live status tiles derived from the
   newest log entries `[src/components/StatusGrid.tsx:statusData]`.
 - `TankMap` (`React.FC`, no props) — four vessel tiles in plant flow order
@@ -52,11 +59,15 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 
 ## Invariants
 
-- Components here are prop-less `React.FC` values (`export const X: React.FC =
+- Content components are prop-less `React.FC` values (`export const X: React.FC =
   () => {}`), so all input arrives through the one `useApp()` context rather
   than through a props contract
   `[src/components/StatusGrid.tsx:StatusGrid]`,
-  `[src/components/EntryForm.tsx:EntryForm]`.
+  `[src/components/EntryForm.tsx:EntryForm]`. The two shell-chrome components are
+  the exception and take only layout props: `Header` gets `{ navOpen, onToggleNav }`
+  and `Sidebar` gets `{ open, onClose }`, while their data still comes from
+  `useApp()` [`src/components/Header.tsx:HeaderProps`]
+  [`src/components/Sidebar.tsx:SidebarProps`].
 - Write paths are gated by `canWrite`: `EntryForm` returns `null` before
   rendering, `LogList` hides edit/delete, and `TankMap` disables tile clicks
   `[src/components/EntryForm.tsx:canWrite]`,
@@ -93,27 +104,37 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   `[src/components/EntryForm.tsx:id="formCard"]`,
   `[src/components/LogList.tsx:id="log"]`,
   `[legacy/index.html:id="appHeader"]`.
-- `Header` also gates menu entries by permission: "My timesheet" requires
-  `hasTs`, while "TDS limits" and "Blend calculator" require `canWrite`
-  `[src/components/Header.tsx:hasTs]` `[src/components/Header.tsx:canWrite]`.
+- `Sidebar` is the only navigation surface: destinations are grouped by task and
+  gated by permission — "My timesheet" requires `hasTs`, while "Blend calculator"
+  and "TDS limits" require `canWrite` `[src/components/Sidebar.tsx:hasTs]`
+  `[src/components/Sidebar.tsx:canWrite]`.
+- The active destination is derived from `currentView` and marked with
+  `aria-current="page"`, so the rail and the screen cannot disagree
+  `[src/components/Sidebar.tsx:NavItem]`.
+- The rail is always visible from 900 px up; below that it is an off-canvas
+  drawer whose `is-open` class, the scrim and the hamburger's `aria-expanded`
+  are driven by one `navOpen` state in `AppContent`
+  `[src/App.tsx:navOpen]` `[src/components/Sidebar.tsx:nav-scrim]`.
+- On phones the drawer locks body scrolling, focuses its first destination,
+  closes on Escape or a scrim click, and returns focus to the hamburger
+  `[src/components/Sidebar.tsx:document.body.style.overflow]`
+  `[src/App.tsx:closeNav]`.
+- Opening a modal from the drawer closes the drawer first, so a `<dialog>` is
+  never stacked under it `[src/components/Sidebar.tsx:activeModal]`.
 
 ## Side Effects
 
 - `Header` registers a passive `window` scroll listener that adds or removes
-  `top--hidden`, suppressed while the menu is open or a modal is active and
-  reset below 50 px of scroll
-  `[src/components/Header.tsx:handleScroll]`.
-- `Header` registers `document` click and `keydown` listeners that close the
-  account menu on an outside click and on Escape, where focus returns to the
-  avatar button `[src/components/Header.tsx:handleDocumentClick]`.
-- The account menu's own `keydown` handler moves focus between its visible
-  `.menu-item` buttons with ArrowDown/ArrowUp and wraps at both ends
-  `[src/components/Header.tsx:handleMenuKeyDown]`.
-- `Header` holds a 4 s `window.setTimeout` in `logoutTimerRef`, cleared on
-  unmount and before every re-arm `[src/components/Header.tsx:logoutTimerRef]`.
-- `Header` logout always calls `discardQueue()` and then `signOut('')`, i.e.
+  `top--hidden`, suppressed while the drawer or a modal is open and reset below
+  50 px of scroll `[src/components/Header.tsx:handleScroll]`.
+- `Sidebar` registers a `document` `keydown` listener for Escape while the drawer
+  is open and restores `document.body.style.overflow` on close
+  `[src/components/Sidebar.tsx:onKey]`.
+- `Sidebar` holds a 4 s `window.setTimeout` for the two-tap log-out guard, cleared
+  on unmount and before every re-arm `[src/components/Sidebar.tsx:timerRef]`.
+- `Sidebar` logout always calls `discardQueue()` and then `signOut('')`, i.e.
   pending unsynced entries are dropped after the guard is confirmed
-  `[src/components/Header.tsx:signOut]`.
+  `[src/components/Sidebar.tsx:signOut]`.
 - `EntryForm` runs a 15 s interval that rewrites the timestamp field from the
   current clock while the input is untouched and no edit is active
   `[src/components/EntryForm.tsx:setInterval]`.
