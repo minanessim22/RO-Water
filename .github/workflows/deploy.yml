@@ -1,0 +1,183 @@
+name: Deploy to GitHub Pages (manual only)
+
+# Manual deployment only. There is deliberately NO push / pull_request / schedule /
+# workflow_run trigger: publishing to the live site is always a human decision.
+#
+# This workflow deploys through the official Pages actions (upload-pages-artifact +
+# deploy-pages), so it only takes effect when Settings → Pages → Source is set to
+# "GitHub Actions". If the source is still "Deploy from a branch", the deploy is
+# rejected by GitHub — it does NOT silently overwrite a branch.
+#
+#   target=new     → build the Vite/React app and publish dist/
+#   target=legacy  → publish the v33 app from legacy/ + public/ (rollback path, no build)
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'new = build and deploy the React app · legacy = deploy the v33 app from legacy/ (rollback)'
+        required: true
+        type: choice
+        options:
+          - new
+          - legacy
+      ref:
+        description: 'Branch, tag or commit to deploy (defaults to the commit the run was started from)'
+        required: false
+        type: string
+        default: ''
+
+# One deployment at a time; a running deployment is never cancelled mid-flight.
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    name: Deploy (${{ inputs.target }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      # ---------------- target=new: build the React app ----------------
+      - name: Setup pnpm
+        if: inputs.target == 'new'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node
+        if: inputs.target == 'new'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies
+        if: inputs.target == 'new'
+        run: pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist
+
+      - name: Type check
+        if: inputs.target == 'new'
+        run: pnpm run typecheck
+
+      - name: Build
+        if: inputs.target == 'new'
+        run: pnpm run build
+
+      - name: Test
+        if: inputs.target == 'new'
+        run: pnpm test
+
+      - name: Verify build output (CNAME must ship)
+        if: inputs.target == 'new'
+        run: |
+          set -euo pipefail
+          test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
+          test -f dist/CNAME || { echo "::error::dist/CNAME is missing (public/CNAME is copied into dist by the build)"; exit 1; }
+          expected="panorama.qd.je"
+          actual="$(cat dist/CNAME)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::dist/CNAME is '$actual' but must be '$expected'"
+            exit 1
+          fi
+          if [ "$(wc -c < dist/CNAME | tr -d ' ')" != "14" ]; then
+            echo "::error::dist/CNAME must be exactly 14 bytes (no trailing newline)"
+            exit 1
+          fi
+          echo "dist/ contains index.html and the expected CNAME."
+
+      # ---------------- target=legacy: publish the v33 app, no build ----------------
+      - name: Assemble legacy site
+        if: inputs.target == 'legacy'
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp legacy/index.html _site/index.html
+          cp legacy/app.js _site/app.js
+          cp legacy/style.css _site/style.css
+          cp legacy/sw.js _site/sw.js
+          cp public/manifest.webmanifest _site/manifest.webmanifest
+          cp public/icon-192.png _site/icon-192.png
+          cp public/icon-512.png _site/icon-512.png
+          cp public/CNAME _site/CNAME
+          echo "Assembled _site/ from legacy/ and public/."
+          ls -la _site
+
+      - name: Verify legacy site (every precached file present + CNAME)
+        if: inputs.target == 'legacy'
+        run: |
+          set -euo pipefail
+          expected="panorama.qd.je"
+          if [ ! -f _site/CNAME ]; then
+            echo "::error::_site/CNAME is missing"
+            exit 1
+          fi
+          actual="$(cat _site/CNAME)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::_site/CNAME is '$actual' but must be '$expected'"
+            exit 1
+          fi
+          if [ "$(wc -c < _site/CNAME | tr -d ' ')" != "14" ]; then
+            echo "::error::_site/CNAME must be exactly 14 bytes (no trailing newline)"
+            exit 1
+          fi
+
+          # Every URL listed in legacy/sw.js's precache array must exist in _site.
+          grep -oE '"/[^"]*"' legacy/sw.js | tr -d '"' > /tmp/sw-files.txt
+          if [ ! -s /tmp/sw-files.txt ]; then
+            echo "::error::could not read the FILES list from legacy/sw.js"
+            exit 1
+          fi
+          missing=0
+          while IFS= read -r entry; do
+            path="${entry%%\?*}"
+            if [ "$path" = "/" ]; then path="/index.html"; fi
+            if [ ! -f "_site${path}" ]; then
+              echo "::error::_site${path} is missing (referenced by legacy/sw.js as '${entry}')"
+              missing=1
+            fi
+          done < /tmp/sw-files.txt
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::the legacy site is incomplete"
+            exit 1
+          fi
+          echo "Every file referenced by legacy/sw.js exists in _site/."
+
+      # ---------------- both targets: never publish the Vite dev entry ----------------
+      - name: Verify published index.html has no /src/main.tsx
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.target }}" = "new" ]; then
+            html="dist/index.html"
+          else
+            html="_site/index.html"
+          fi
+          test -f "$html" || { echo "::error::$html is missing"; exit 1; }
+          if grep -q '/src/main.tsx' "$html"; then
+            echo "::error::$html references /src/main.tsx — that is the Vite dev entry, not a deployable build"
+            exit 1
+          fi
+          echo "$html does not reference /src/main.tsx."
+
+      # ---------------- publish ----------------
+      - name: Upload Pages artifact (new)
+        if: inputs.target == 'new'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Upload Pages artifact (legacy)
+        if: inputs.target == 'legacy'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
