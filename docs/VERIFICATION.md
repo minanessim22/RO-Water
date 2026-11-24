@@ -482,3 +482,33 @@ Playwright blend harness (mocked Supabase, real export data prefills feed=450 / 
 
 Not verified: a real signed-in account, a physical device, and field values outside the
 exported range.
+
+## Round 8 — Touch behaviour on phones (2026-11-24)
+
+Report from the field: on a phone every tap on a button or field painted a blue/teal rectangle
+behind the control, and a dialog could show a teal band across its body.
+
+Cause: the stylesheet never touched `-webkit-tap-highlight-color`, and controls (buttons, labels,
+dialog text) were selectable, so a press/long-press let the browser draw its own highlight or start a
+text selection that paints the OS accent colour.
+
+Fix (styles only): `-webkit-tap-highlight-color: transparent` on `html`, `user-select: none` +
+`-webkit-touch-callout: none` on controls, navigation and dialog chrome, `user-select: text` kept for
+inputs, `.msg`, `.big` and table cells so readings can still be copied, `touch-action: manipulation`
+on controls, and an explicit `:focus-visible` ring on buttons so keyboard focus stays visible.
+
+```text
+typecheck                            0 errors
+unit tests                           62/62
+build + generate-sw + verify-dist    PASSED
+Playwright (Pixel 7 profile, mocked Supabase, real export rows)
+  tap highlight                      rgba(0, 0, 0, 0)
+  button user-select                 none
+  input user-select                  text (still copyable)
+  dialog title user-select           none
+  long-press + drag over a button    window.getSelection() === ""
+  console errors                     0
+```
+
+Not verified: a physical Android/Samsung device (the emulated engine is Chromium), iOS Safari, and the
+phone's own accessibility "highlight" settings.
