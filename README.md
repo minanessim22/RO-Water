@@ -5,19 +5,19 @@
 
 هذا المستودع يحوي **ترحيلاً قيد التنفيذ** للتطبيق من Vanilla JS/HTML إلى **Vite 5 + React 18 + TypeScript (Strict Mode)**.
 
-> **⚠️ حالة النشر (Deployment status) — 23 نوفمبر 2026**
+> **حالة النشر (Deployment status) — 24 نوفمبر 2026**
 >
-> - الترحيل موجود **على فرع `migration/vite-react-ts`** فقط، و**لم يُنشر**. الموقع المباشر **`https://panorama.qd.je`** ما زال مخدوماً من جذر الفرع **`main`** (انظر `CNAME`)، و**لم تُلمس إعدادات GitHub Pages**.
-> - لا يوجد أي "صفر تراجع" أو "تطابق 100%": الفجوات المعروفة موثّقة في [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) والمخاطر المفتوحة في [`MIGRATION_REPORT.md`](MIGRATION_REPORT.md).
-> - النشر أصبح **يدوياً فقط** عبر `.github/workflows/deploy.yml` (trigger وحيد `workflow_dispatch`): `target=new` ينشر نسخة React من `dist/`، و`target=legacy` يعيد نسخة v33 من `legacy/`+`public/` (مسار التراجع). لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run` — لا نشر تلقائي إطلاقاً.
-> - جذر فرع الترحيل يحتوي `index.html` يشير إلى `/src/main.tsx`؛ أي محاولة لخدمة **جذر الفرع** عبر Pages تنتج صفحة فارغة. تُخدَم **`dist/`** فقط.
+> - فرع **`main` هو المشروع الرسمي** الآن (Vite 5 + React 18 + TypeScript). الموقع المباشر **`https://panorama.qd.je`** يُنشر من **`dist/`** عبر GitHub Actions (Pages source = GitHub Actions)، والبناء الحي مطابق لشجرة `main`.
+> - نسخة **v33** محفوظة كاملة في `legacy/` + `public/`، وكذلك في الوسم `v33-live-backup` والفرع `legacy/v33-backup` للرجوع السريع.
+> - النشر **يدوي فقط** عبر `.github/workflows/deploy.yml` (trigger وحيد `workflow_dispatch`): `target=new` ينشر نسخة React من `dist/`، و`target=legacy` يعيد v33 من `legacy/`+`public/` (مسار التراجع). لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run`.
+> - جذر الفرع يحتوي `index.html` يشير إلى `/src/main.tsx`؛ خدمة **جذر الفرع** عبر Pages تنتج صفحة فارغة. تُخدَم **`dist/`** فقط.
 
 ---
 
 ## 🛠️ بنيان المشروع (Architecture)
 
 ```
-RO-Water-migration/
+RO-Water/
 ├── src/
 │   ├── api/             # عميل Supabase REST الآمن ومزامنة الجلسات
 │   ├── boot/            # تهيئة أولية قبل أول paint (phone.ts)
@@ -49,6 +49,44 @@ RO-Water-migration/
 ```
 
 `dist/sw.js` هو الـ Service Worker `plantlog-v34-<hash>`، يُولَّد وقت البناء عبر `scripts/generate-sw.mjs`. **لا يوجد `sw.js` ولا `app.js` في جذر المستودع:** نسخة v33 في `legacy/` فقط، والأصول المخدومة (CNAME والأيقونات وmanifest) في `public/` وينسخها Vite إلى `dist/`.
+
+---
+
+## 🧭 System Blueprint (EGM)
+
+### System Overview
+Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns remote state; `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/export/*` produces XLSX/CSV/PNG artifacts. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on manual dispatch only.
+
+### Local Interface & Invariants
+- `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` plus Google Fonts and `'unsafe-inline'`; images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:CSP]). No inline script and no `eval` is permitted.
+- `vite.config.ts` — `base: '/'` keeps assets root-relative; `build.manifest: true` is required by the service-worker generator; the `rollup/parseAst` alias applies on Android only ([vite.config.ts:base], [vite.config.ts:build]).
+- `tsconfig.json` — `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noEmit`, `jsx: react-jsx`, and `include: ["src"]` ([tsconfig.json:compilerOptions]).
+- `package.json` — the scripts are the build contract: `build` runs `tsc` → `vite build` → `generate-sw.mjs` → `verify-dist.mjs`; `test` runs the Node test runner over `tests/`; `postinstall` runs `scripts/patch-android.mjs` ([package.json:scripts]).
+
+### Subdirectories & System Boundaries
+- `src`: [./src/README.md](./src/README.md) — application source: UI components, store, API client, offline queue, domain logic, exports.
+- `scripts`: [./scripts/README.md](./scripts/README.md) — build-time generators and verifiers (service worker, dist checks, Android patch, local static server).
+- `tests` — test-only (`tests/domain/*`, `differential`, `storageCompat`, `sw`); no runtime contract.
+- `docs` — parity audit, verification log, design alignment records; no code.
+- `legacy` — archived v33 app (`app.js`, `index.html`, `style.css`, `sw.js`) used only by the `target=legacy` rollback; excluded from the build.
+- `public` — served assets (`CNAME`, `manifest.webmanifest`, icons) copied verbatim into `dist/`.
+- `.github/workflows/deploy.yml` — manual Pages deployment: `workflow_dispatch` with `target=new|legacy`; each target's build/assembly step verifies its own CNAME (`dist/CNAME` for `new`, `_site/CNAME` for `legacy`), then a shared step rejects any published `index.html` that references `/src/main.tsx`, before `upload-pages-artifact` + `deploy-pages` ([.github/workflows/deploy.yml:Verify published index.html]).
+
+### Global Invariants
+- Storage keys are a compatibility contract: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched` ([src/offline/storage.ts:OfflineStorage], [src/api/supabase.ts:setSession]).
+- Supabase contract: same REST endpoints and tables (`log`, `user_roles`, `app_settings`, `timesheet`); no schema change lives in this repository ([src/api/supabase.ts:api]).
+- The published `dist/` must contain `CNAME` (`panorama.qd.je`, exactly 14 bytes) and must not reference `/src/main.tsx` ([.github/workflows/deploy.yml:Verify build output]).
+- The service-worker cache name derives from the sorted precache list hash, and activation deletes every other cache ([scripts/generate-sw.mjs:generateServiceWorker]).
+
+### Global Side Effects
+- Network: Supabase REST/auth calls ([src/api/supabase.ts:api]); lazy `xlsx@0.18.5` fetch from cdnjs with SRI on the first export only ([src/export/xlsxExport.ts:loadXlsx]).
+- Browser storage: `localStorage` session/queue/cache/schedule keys, and service-worker `Cache` entries.
+- Build output: writes the gitignored `dist/` (including generated `dist/sw.js`) and copies `public/`.
+- Deployment: GitHub Pages artifacts through Actions; no automatic trigger.
+
+### System Verification
+- Run: `pnpm test`
+- Build gate: `pnpm run build` (tsc → Vite build → service worker → `verify-dist`)
 
 ---
 

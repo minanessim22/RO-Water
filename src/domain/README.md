@@ -1,0 +1,177 @@
+# RO-Water Domain Core
+
+## Overview
+
+`src/domain` is the framework-free calculation layer of RO-Water: TypeScript modules that turn
+log rows and form fields into display strings, tank levels, limit verdicts, Cairo-local
+timestamps and timesheet totals. The modules import only from each other and from `types.ts`;
+no React, store, network or DOM module is imported here.
+
+| File | Responsibility |
+| --- | --- |
+| [types.ts](./types.ts) | Shared row, tank-level and timesheet shapes plus the `LogType` / `TankKey` unions |
+| [tz.ts](./tz.ts) | Cairo-pinned date/time formatting and parsing, plus bounded display caches |
+| [arabicNum.ts](./arabicNum.ts) | Arabic-Indic digit normalisation to `number` |
+| [blendCalc.ts](./blendCalc.ts) | Feed/RO blend ratio and litre calculator |
+| [tanks.ts](./tanks.ts) | Tank constants, event-ledger level projection and capacity warnings |
+| [buildMsg.ts](./buildMsg.ts) | Human-readable log-message builder keyed by `LogType` |
+| [limits.ts](./limits.ts) | Min/max limit checks and status labels |
+| [timesheetCalc.ts](./timesheetCalc.ts) | Worked/scheduled minutes, lateness, duration formatting |
+| [jwt.ts](./jwt.ts) | Base64url JWT payload decoding (no signature verification) |
+
+Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:fmt]`.
+
+## Interface
+
+### Shared types (`types.ts`)
+
+- `LogType` — the ten log codes `'ts' | 'te' | 'rs' | 'rp' | 'pt' | 'ft' | 'rt' | 'ls' | 'tl' | 'nt'` [src/domain/types.ts:LogType]
+- `TankKey` — `'ft' | 'ro' | 'pt' | 'fp'` (feed, RO, prep, final product) [src/domain/types.ts:TankKey]
+- `LogRow` — `{ id, ts, type, f, msg, created_by?, edited_by?, pending? }` where `f` is an untyped field bag [src/domain/types.ts:LogRow]
+- `TankLevelInfo` — `{ l: number; since: number }` [src/domain/types.ts:TankLevelInfo]
+- `TankLevelsResult` — `Record<TankKey, TankLevelInfo | null>` [src/domain/types.ts:TankLevelsResult]
+- `LimitRange` — `{ min: number | null; max: number | null }`; `AppLimits` — `Record<string, LimitRange>` [src/domain/types.ts:LimitRange] [src/domain/types.ts:AppLimits]
+- `TimesheetRow` — `user_id`, `day` (`YYYY-MM-DD`), `check_in`, `check_out`, `sched_from`, `sched_to`, `bonus`, `bonus_note`, `note`, `pending?` [src/domain/types.ts:TimesheetRow]
+- `TimesheetCalcResult` — `{ w, s, diff, late, early }`, each `number | null` [src/domain/types.ts:TimesheetCalcResult]
+
+### Time and formatting (`tz.ts`)
+
+- `TZ` — the fixed IANA zone `'Africa/Cairo'` [src/domain/tz.ts:TZ]
+- `parts(ts, opt?)` — `formatToParts` map for a timestamp; `opt` is merged over the base options [src/domain/tz.ts:parts]
+- `tOf(ts)` — cached Cairo time on the en-US 12-hour clock, e.g. `08:19 PM`, because `dtfTime` sets no `hourCycle` [src/domain/tz.ts:tOf] [src/domain/tz.ts:dtfTime]
+- `dayOf(ts)` — cached long weekday/date label, e.g. `Monday, Nov 24, 2026` [src/domain/tz.ts:dayOf]
+- `inputVal(ts)` — `YYYY-MM-DDTHH:mm` suitable for `<input type="datetime-local">` [src/domain/tz.ts:inputVal]
+- `dateISO(ts)` — `YYYY-MM-DD` Cairo calendar date, cached [src/domain/tz.ts:dateISO]
+- `fromInput(s)` — milliseconds for a `YYYY-MM-DDTHH:mm` Cairo wall-clock string [src/domain/tz.ts:fromInput]
+- `fmt(n)` — `Number(n).toLocaleString('en-US')` for volumes and counts [src/domain/tz.ts:fmt]
+- `nowHM()` — current Cairo `HH:mm` [src/domain/tz.ts:nowHM]
+- `curMonth()` — current Cairo `YYYY-MM` [src/domain/tz.ts:curMonth]
+- `nextMonth(m)`, `prevMonth(m)` — adjacent `YYYY-MM` with year rollover [src/domain/tz.ts:nextMonth] [src/domain/tz.ts:prevMonth]
+- `mlabel(m)` — `'November 2026'` style month label [src/domain/tz.ts:mlabel]
+- `dlabel(d)` — `'Mon, Nov 24'` style day label [src/domain/tz.ts:dlabel]
+
+### Arabic-Indic numbers (`arabicNum.ts`)
+
+- `num(v)` — converts a value to `number`, mapping U+0660–U+0669 digits and both U+066B and `,` to `.` before `parseFloat` [src/domain/arabicNum.ts:num]
+- `parseArabicNum` — alias export of `num` [src/domain/arabicNum.ts:parseArabicNum]
+
+### Blend calculator (`blendCalc.ts`)
+
+- `f2(n)` — string rounded to the nearest hundredth, then formatted with `maximumFractionDigits: 2` [src/domain/blendCalc.ts:f2]
+- `BlendCalcResult` — `{ ratio, ratioSub, liters, litersSub, isError, errorMsg? }`, every text field a string [src/domain/blendCalc.ts:BlendCalcResult]
+- `calcBlend(fd, ro, t, V?)` — feed TDS, RO TDS, target TDS and optional target volume; returns the ratio, the per-source percentages and, when `V` is supplied, the litre split [src/domain/blendCalc.ts:calcBlend]
+
+### Tanks and ledger (`tanks.ts`)
+
+- Constants: `RO_RECOVERY = 0.25`, `TCAP = 5000`, `TCAPS` (`ft`/`ro`/`pt` = 5000, `fp` = 6500), `TANKS` (ordered `ft`, `ro`, `pt`, `fp` with short labels), `TNAME` (full tank names) [src/domain/tanks.ts:RO_RECOVERY] [src/domain/tanks.ts:TCAP] [src/domain/tanks.ts:TCAPS] [src/domain/tanks.ts:TANKS] [src/domain/tanks.ts:TNAME]
+- `roProd(f)` — RO litres produced: explicit `f.rp` when finite, else `round(RO_RECOVERY * f.fu)` [src/domain/tanks.ts:roProd]
+- `roText(f)` — ` — Feed used X L, RO +Y L` summary fragment, `''` when both are zero [src/domain/tanks.ts:roText]
+- `blendText(f)` — ` (added: Feed X L, RO Y L)` fragment, `''` when neither is positive [src/domain/tanks.ts:blendText]
+- `prepTdsAt(items, ts)` — last `pt` reading with `ts <= ts` and a numeric `f.v`, else `null` [src/domain/tanks.ts:prepTdsAt]
+- `tankLevels(items, now = Date.now())` — projects all four tank levels from `'tl'` baselines plus `'ts'`, `'pt'` and `'rp'` events [src/domain/tanks.ts:tankLevels]
+- `roNote(items, f)` — preview of an RO-stop save: production estimate, feed/RO tank deltas and capacity warnings [src/domain/tanks.ts:roNote]
+- `blendWarn(items, f)` — preview of a prep-tank measurement: feed/RO/prep deltas, `''` when no warning applies [src/domain/tanks.ts:blendWarn]
+- `transferNote(items, vol)` — preview of a prep→final transfer with capacity warnings [src/domain/tanks.ts:transferNote]
+
+### Log messages (`buildMsg.ts`)
+
+- `lastBefore(items, type, ts)` — latest row of `type` strictly earlier than `ts`, else `null` [src/domain/buildMsg.ts:lastBefore]
+- `build(type, f, ts, items = [])` — renders the stored message for a `LogType`; falls back to `f.txt || ''` for `'nt'` and any unrecognised code [src/domain/buildMsg.ts:build]
+
+### Limits (`limits.ts`)
+
+- `LimitCheckResult` — `{ k: 'low' | 'high'; b: number }` [src/domain/limits.ts:LimitCheckResult]
+- `lim(limits, type, v)` — band check against `limits[type]`, returning the breached kind and bound [src/domain/limits.ts:lim]
+- `limFlag(limits, e)` — `'above max N'` / `'below min N'` for `pt`, `ft`, `rt`, `ls` rows only [src/domain/limits.ts:limFlag]
+- `sampStatus(limits, v)` — `['OK', 'ok']` or `['High' | 'Low', 'bad']` for line samples [src/domain/limits.ts:sampStatus]
+
+### Timesheet arithmetic (`timesheetCalc.ts`)
+
+- `toMin(t)` / `toM(t)` — minutes since midnight from `HH:mm`, `null` when the value is missing or has fewer than two colon parts [src/domain/timesheetCalc.ts:toMin] [src/domain/timesheetCalc.ts:toM]
+- `spanMin(a, b)` / `spanM(a, b)` — forward duration between two clock times, wrapping past midnight [src/domain/timesheetCalc.ts:spanMin] [src/domain/timesheetCalc.ts:spanM]
+- `sdiff(a, b)` — signed minute difference from `a` to `b` normalised into `[-720, 720)` [src/domain/timesheetCalc.ts:sdiff]
+- `hm(m)` — `'Xh YYm'` duration label with sign, `'—'` for `null` [src/domain/timesheetCalc.ts:hm]
+- `tsCalc(r)` — combines the four clock fields into `{ w, s, diff, late, early }` [src/domain/timesheetCalc.ts:tsCalc]
+
+### JWT helpers (`jwt.ts`)
+
+- `JwtPayload` — `{ sub?, email?, exp?, [key: string]: unknown }` [src/domain/jwt.ts:JwtPayload]
+- `decodeJwt(token)` — decodes the payload segment of a base64url JWT; returns `{}` on any failure [src/domain/jwt.ts:decodeJwt]
+- `emailFromSession(session)` / `userIdFromSession(session)` — extract `email` / `sub` from `session.access`, `''` when absent or not a string [src/domain/jwt.ts:emailFromSession] [src/domain/jwt.ts:userIdFromSession]
+
+## Invariants
+
+### Numbers and messages
+
+- `num` returns `NaN` for missing or unparseable input (empty string, letters, trailing units); it does not throw and does not strip thousands separators, so `"1,234"` becomes `1.234` [src/domain/arabicNum.ts:num]
+- `num` converts only the U+0660–U+0669 digit block and only U+066B or `,` as the decimal mark; U+066C (Arabic thousands separator) is not handled [src/domain/arabicNum.ts:num]
+- `f2` rounds before formatting, so `maximumFractionDigits` never truncates and integers print without decimals (`2` → `"2"`, not `"2.00"`) [src/domain/blendCalc.ts:f2]
+- `calcBlend` treats **NaN** `fd`, `ro` or `t` as "incomplete": both text pairs are `'—'`/`''` and `isError` stays `false`, because this is not a user mistake. `Infinity` is not caught by the guard and flows through (`calcBlend(Infinity, 10, 20)` returns `ratio: 'RO only'`) [src/domain/blendCalc.ts:calcBlend]
+- `calcBlend` reports `isError: true` when `fd <= ro` (message `Feed TDS must be higher than RO TDS`) and when `t < ro || t > fd` (message `Target must be between <ro> and <fd> ppm`) [src/domain/blendCalc.ts:calcBlend]
+- With valid inputs the ratio is `'RO only'` at `x === 0`, `'Feed only'` at `x === 1`, else `"<a> : 1"` computed from `x = (t - ro) / (fd - ro)`; `ratioSub` always states the RO and Feed percentages [src/domain/blendCalc.ts:calcBlend]
+- Litres are computed only when `V` is non-null and `> 0`; a non-finite `V` is not rejected and produces `NaN`/`∞` literals (`calcBlend(100, 10, 50, Infinity)` → `"NaN L RO + ∞ L Feed"`), while a missing or non-positive `V` yields `'—'`/`''` with the ratio still reported [src/domain/blendCalc.ts:calcBlend]
+- The volume split preserves total volume: `fl = Math.round(V * x)` and `rl = V - fl`, so `rl + fl === V` exactly and any rounding lands on the feed portion [src/domain/blendCalc.ts:calcBlend]
+- `build` derives durations from the log itself: `'te'` uses the last `'ts'` before `ts` and `'rp'` the last `'rs'`, with minutes rounded via `Math.round`; when no earlier anchor row exists the duration clause is omitted rather than reported as `0` [src/domain/buildMsg.ts:build]
+- `lastBefore` compares strictly (`e.ts < ts`) and keeps the latest match, so an event sharing the timestamp of its anchor is ignored [src/domain/buildMsg.ts:lastBefore]
+- Message text is fixed per type (`Transfer Started: Prep Tank ➔ FPT …`, `RO System Started: HTDS at … ppm`, `… measured at … ppm TDS`, `… level set to … L`), and optional fields only appear when present (`f.tds != null`, `f.ht`, `f.lt`, `f.why`, `f.sn`) [src/domain/buildMsg.ts:build]
+- Tank labels in `'tl'` messages come from `TNAME` with the literal fallback `'Tank'` for an unknown `f.t`; unknown types fall through to `f.txt || ''` [src/domain/buildMsg.ts:build]
+
+### Limits
+
+- `lim` returns `null` when `limits[type]` is absent or `v` is not a finite number; no default band is assumed [src/domain/limits.ts:lim]
+- `lim` evaluates `min` before `max`, so a range with `min > max` always reports `'low'` first [src/domain/limits.ts:lim]
+- `limFlag` only inspects `pt`, `ft`, `rt` and `ls` rows and reads the value from `e.f.v`; all other types, and rows without `f`, yield `null` [src/domain/limits.ts:limFlag]
+- `sampStatus` always validates against the `'ls'` limit key, independent of the caller's context [src/domain/limits.ts:sampStatus]
+
+### Tanks and ledger
+
+- `tankLevels` requires one baseline `'tl'` row per tank: scanning `items` from the end, the first row whose `f.t` names that tank and whose `f.l` is numeric and `e.ts <= now` becomes its baseline. A tank with no baseline is reported as `null`, never as `0` [src/domain/tanks.ts:tankLevels]
+- Deltas accumulate in the array order of `items`; the function neither sorts nor de-duplicates, so callers must pass rows in chronological order for levels to be correct. Rows with `e.ts > now` or `e.ts < floor(base.ts / 60000) * 60000` are skipped, and a row exactly inside the baseline minute counts only when its `f.at` exceeds the baseline `ts` [src/domain/tanks.ts:tankLevels]
+- Tank deltas are fixed by event type: `'ts'` subtracts `f.vol` from `pt` and adds it to `fp`; `'pt'` adds `fd + ro` to `pt`, subtracts `fd` from `ft` and `ro` from `ro`; `'rp'` subtracts `fu` from `ft` and adds `roProd(f)` to `ro` [src/domain/tanks.ts:tankLevels]
+- `since` in every non-null `TankLevelInfo` is the baseline row's `ts`, so consumers can show how stale a level is [src/domain/tanks.ts:tankLevels]
+- `roProd` prefers an explicit finite `f.rp` and only falls back to `RO_RECOVERY * f.fu`; a missing `fu` counts as `0` [src/domain/tanks.ts:roProd]
+- Capacity warnings compare against `TCAPS` per tank (`ft`/`ro`/`pt` 5000 L, `fp` 6500 L), and source-tank warnings fire when the planned draw exceeds the projected level (`fu > L.ft.l`, `fd > L.ft.l`, `ro > L.ro.l`, `vol > a.l`) [src/domain/tanks.ts:TCAPS] [src/domain/tanks.ts:roNote] [src/domain/tanks.ts:transferNote]
+- `roNote` prints the 25 % production estimate line only when `f.rp == null`; an explicit measured production suppresses it [src/domain/tanks.ts:roNote]
+- Preview helpers return `''` rather than `null`: `roNote` when `fu` and `pr` are both `≤ 0`, `blendWarn` when no warning was produced (effect lines are withheld too), `transferNote` when there is nothing to report [src/domain/tanks.ts:roNote] [src/domain/tanks.ts:blendWarn] [src/domain/tanks.ts:transferNote]
+- `roNote` and `blendWarn` join effect lines first and warning lines last with `\n`; `transferNote` instead interleaves each `⚠` warning immediately after the prep-tank line. Every warning starts with `⚠` [src/domain/tanks.ts:roNote] [src/domain/tanks.ts:blendWarn] [src/domain/tanks.ts:transferNote]
+- `prepTdsAt` is inclusive of `ts` (`e.ts <= ts`), unlike `lastBefore`, and ignores non-numeric `f.v` readings [src/domain/tanks.ts:prepTdsAt]
+
+### Timesheet arithmetic
+
+- `toMin` only checks that the string splits into at least two `:`-separated parts; a non-numeric part such as `"aa:bb"` yields `NaN`, which then propagates through `spanMin`, `sdiff` and `tsCalc` instead of becoming `null` [src/domain/timesheetCalc.ts:toMin] [src/domain/timesheetCalc.ts:spanMin]
+- `spanMin` treats an earlier end as a midnight wrap and adds `1440`, so overnight shifts produce a positive duration [src/domain/timesheetCalc.ts:spanMin]
+- `sdiff` normalises any difference into `[-720, 720)`: values below −720 gain 1440, values at or above 720 lose 1440, so lateness never exceeds half a day in magnitude [src/domain/timesheetCalc.ts:sdiff]
+- `tsCalc` maps fields positionally: `w = spanMin(check_in, check_out)`, `s = spanMin(sched_from, sched_to)`, `diff = w - s` only when both exist, `late = sdiff(sched_from, check_in)` (positive means arrived late, negative means early), `early = sdiff(check_out, sched_to)` (positive means left early, negative means stayed late) [src/domain/timesheetCalc.ts:tsCalc]
+- `hm` renders `'0h 00m'` for zero and keeps the sign outside the hours (`-90` → `'-1h 30m'`), returning `'—'` for `null` and `undefined` but `'NaNh NaNm'` for `NaN` [src/domain/timesheetCalc.ts:hm]
+
+### Session decoding
+
+- `decodeJwt` never throws: missing token, missing payload segment, bad base64 or invalid JSON all return `{}` [src/domain/jwt.ts:decodeJwt]
+- Padding is always applied before decoding (`'='.repeat((4 - (b64.length % 4)) % 4)`), which is the specific fix for payload lengths that are not a multiple of 4 [src/domain/jwt.ts:decodeJwt]
+- `decodeJwt` performs no signature, `exp` or issuer validation; its result must not be treated as an authentication decision [src/domain/jwt.ts:decodeJwt]
+- `emailFromSession` and `userIdFromSession` coerce non-string claims to `''` and return `''` for a null/undefined session, so callers can pass an absent session safely [src/domain/jwt.ts:emailFromSession] [src/domain/jwt.ts:userIdFromSession]
+
+### Time and formatting
+
+- All formatters pin `timeZone: TZ` and `en-US`, so output does not depend on the host locale or system zone, but only `dtfParts`, `dtfInput` and the per-call formatter in `parts()` force `hourCycle: 'h23'`; `dtfTime` and `dtfDay` omit it, so `tOf` renders a 12-hour clock such as `08:19 PM` [src/domain/tz.ts:TZ] [src/domain/tz.ts:dtfParts] [src/domain/tz.ts:dtfInput] [src/domain/tz.ts:dtfTime] [src/domain/tz.ts:parts]
+- `dateISO` and therefore `curMonth` use the Cairo calendar day (derived from `inputVal`), not the UTC day; near midnight the two disagree [src/domain/tz.ts:dateISO] [src/domain/tz.ts:curMonth]
+- `fromInput` resolves a wall-clock string to an instant by formatting a provisional UTC parse back into Cairo parts and subtracting the derived offset, so it is correct for the offset in force on that date [src/domain/tz.ts:fromInput]
+- The `tOf`, `dayOf` and `dateISO` caches stop accepting entries once they hold 800 items each and never evict, so a long session caches the first 800 distinct timestamps and recomputes later ones [src/domain/tz.ts:_tOfC] [src/domain/tz.ts:_dayOfC] [src/domain/tz.ts:_isoC]
+- `tOf` and `dateISO` use `if (!v)` cache probes, so a stored falsy value would be recomputed; in practice both formatters always return non-empty strings [src/domain/tz.ts:tOf] [src/domain/tz.ts:dateISO]
+- Month helpers operate on plain `YYYY-MM` strings and roll the year: `nextMonth('2026-12')` → `'2027-01'`, `prevMonth('2026-01')` → `'2025-12'` [src/domain/tz.ts:nextMonth] [src/domain/tz.ts:prevMonth]
+- `mlabel` and `dlabel` anchor their parse at `12:00:00Z` and format with `timeZone: 'UTC'`, which keeps the label on the intended calendar day [src/domain/tz.ts:mlabel] [src/domain/tz.ts:dlabel]
+- `nowHM` is `inputVal(Date.now())` sliced at index 11, i.e. the `HH:mm` tail; `fmt` is `Number(n).toLocaleString('en-US')`, which inserts thousands separators (`5000` → `"5,000"`) and renders invalid input as `"NaN"` [src/domain/tz.ts:nowHM] [src/domain/tz.ts:fmt]
+
+## Side Effects
+
+- Module-level mutable caches: `_tOfC`, `_dayOfC`, `_isoC`, each a `Map<number, string>` capped at 800 entries and shared by every caller in the module instance [src/domain/tz.ts:_tOfC] [src/domain/tz.ts:_dayOfC] [src/domain/tz.ts:_isoC]
+- Four `Intl.DateTimeFormat` instances (`dtfParts`, `dtfTime`, `dtfDay`, `dtfInput`) are constructed at module import time [src/domain/tz.ts:dtfParts] [src/domain/tz.ts:dtfTime] [src/domain/tz.ts:dtfDay] [src/domain/tz.ts:dtfInput]
+- `parts(ts, opt)` allocates a fresh `Intl.DateTimeFormat` on every call that passes `opt`; no cache is applied to that path [src/domain/tz.ts:parts]
+- Wall-clock reads: `tankLevels(items)` defaults `now` to `Date.now()`, `nowHM()` and `curMonth()` call `Date.now()` directly, and `roNote` / `blendWarn` / `transferNote` each call `tankLevels(items)` without `now`, so they read the clock while rendering previews [src/domain/tanks.ts:tankLevels] [src/domain/tz.ts:nowHM] [src/domain/tz.ts:curMonth] [src/domain/tanks.ts:roNote] [src/domain/tanks.ts:blendWarn] [src/domain/tanks.ts:transferNote]
+- Environment-dependent global in `decodeJwt`: `atob` when it is a function, otherwise Node's `Buffer.from(..., 'base64')` [src/domain/jwt.ts:decodeJwt]
+- Dependency direction points inward only: `./tz.ts` is imported by `blendCalc.ts`, `buildMsg.ts` and `tanks.ts`; `./types.ts` by `buildMsg.ts`, `limits.ts`, `timesheetCalc.ts` and `tanks.ts`; `./tanks.ts` by `buildMsg.ts`. `types.ts`, `tz.ts`, `arabicNum.ts` and `jwt.ts` have no imports at all, so none of these modules reaches the store, API, offline or component layers [src/domain/blendCalc.ts:import] [src/domain/buildMsg.ts:import] [src/domain/tanks.ts:import]
+
+## Verification
+
+- Run: `pnpm test`
+- The root script executes `tests/domain/*.test.ts` alongside the service-worker, differential and storage-compat suites [package.json:scripts.test]

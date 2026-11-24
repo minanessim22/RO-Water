@@ -1,0 +1,136 @@
+# Views
+
+## Overview
+
+Alternate full-screen screens of the shift log. `LoginView` replaces the entire
+main content area while unauthenticated; `BlendCalcView`, `LineSampleView`, and
+`TimesheetView` replace the main screen while `currentView` is `'calc'`,
+`'samp'`, or `'time'` respectively, all switched by the app shell at
+`[src/App.tsx:currentView]`.
+
+Only `TimesheetView` talks to persistence layers directly: it owns its month
+fetch, its offline queue, and its Supabase writes
+`[src/components/views/TimesheetView.tsx:loadMonth]`. `LineSampleView` delegates
+saving to the context `addEntry` action
+`[src/components/views/LineSampleView.tsx:addEntry]`, and `BlendCalcView` and
+`LoginView` likewise go through context actions only
+`[src/components/views/BlendCalcView.tsx:setView]`
+`[src/components/views/LoginView.tsx:signIn]`.
+
+Upstream: [../README.md](../README.md).
+
+## Interface
+
+- `LoginView` (`React.FC`, no props) — email/password form over the context
+  `signIn` action with loading and error states
+  `[src/components/views/LoginView.tsx:signIn]`.
+- `BlendCalcView` (`React.FC`, no props) — RO:Feed ratio and volume calculator
+  computed per render by `calcBlend(fd, ro, tar, vol)`
+  `[src/components/views/BlendCalcView.tsx:calcBlend]`.
+- `LineSampleView` (`React.FC`, no props) — month-scoped line-sample log with
+  save, delete, Excel, and PNG export
+  `[src/components/views/LineSampleView.tsx:rows]`.
+- `TimesheetView` (`React.FC`, no props) — per-day check-in/check-out and shift
+  editing with a month table, live `tsCalc` breakdown, and Excel export
+  `[src/components/views/TimesheetView.tsx:tsCalc]`.
+
+## Invariants
+
+- The alternate views are prop-less and `BlendCalcView`, `LineSampleView` and
+  `TimesheetView` return to the log with `setView('main')`; the shell alone
+  decides which screen is mounted. `LoginView` has no such action, and
+  `LineSampleView` renders its back button inside the `canWrite` block, so a
+  viewer has no in-view return
+  `[src/components/views/BlendCalcView.tsx:setView]`,
+  `[src/components/views/LineSampleView.tsx:setView]`,
+  `[src/components/views/TimesheetView.tsx:setView]`,
+  `[src/components/views/LineSampleView.tsx:canWrite]`.
+- `LoginView` replaces the whole main content (not the header) whenever
+  `!session || loginRequired`, and never reads log data
+  `[src/App.tsx:LoginView]`.
+- Numeric input is parsed with `parseArabicNum`, so Arabic-Indic and ASCII digits
+  are both accepted; `LineSampleView` rejects `NaN` before submit, while
+  `TimesheetView` persists a non-numeric bonus as `null` and still saves the day
+  `[src/components/views/LineSampleView.tsx:parseArabicNum]`,
+  `[src/components/views/TimesheetView.tsx:parseArabicNum]`,
+  `[src/components/views/TimesheetView.tsx:bonus]`.
+- `LineSampleView` derives its rows from `items` (type `ls`, numeric `f.v`,
+  month equal to `sampMonth`) and never keeps a second list, so pending
+  (unsynced) entries appear immediately
+  `[src/components/views/LineSampleView.tsx:rows]`.
+- The sample summary averages with one decimal and counts out-of-limit rows only
+  when `limits.ls` actually defines a bound
+  `[src/components/views/LineSampleView.tsx:hasStatus]`.
+- The `sampWhen` clock follows "now" every 15 s only until the user edits the
+  field (`sampTouched`), so typing is never overwritten
+  `[src/components/views/LineSampleView.tsx:sampTouched]`.
+- Save feedback is driven by the `addEntry` result: `'queued'` invites an
+  offline explanation, anything else shows `Saved ✓` for 4 s
+  `[src/components/views/LineSampleView.tsx:handleSave]`.
+- Export buttons are inert without rows (`if (!rows.length) return`)
+  `[src/components/views/LineSampleView.tsx:handleExportXlsx]`,
+  `[src/components/views/LineSampleView.tsx:handleExportPng]`.
+- `BlendCalcView` prefills Feed and RO TDS from the newest `ft` and `rt` entries
+  exactly once per mount (`prefilledRef`); later `items` updates must not
+  overwrite user input `[src/components/views/BlendCalcView.tsx:prefilledRef]`.
+- Timesheet rows are the merge of server rows and the offline queue, with queued
+  days marked `pending: true` and sorted by ISO `day`; the queue wins on conflict
+  `[src/components/views/TimesheetView.tsx:combineRows]`.
+- `setTsQ` writes state only when the queue payload actually changed
+  (JSON-compared), because `loadMonth` depends on it and an unconditional write
+  would re-trigger the fetch forever
+  `[src/components/views/TimesheetView.tsx:syncTsQueue]`.
+- Selecting a day in another month defers the form fill via `pendingFillRef`
+  until that month's rows are loaded, so saving can never blank an existing day
+  `[src/components/views/TimesheetView.tsx:pendingFillRef]`.
+- Saving a day upserts on the `(user_id, day)` conflict target and removes that
+  day from the offline queue on success; a network failure keeps it queued
+  `[src/components/views/TimesheetView.tsx:handleSaveDay]`.
+- Deletes in `LineSampleView` and `TimesheetView` need a second tap within 3 s
+  `[src/components/views/LineSampleView.tsx:handleDelete]`,
+  `[src/components/views/TimesheetView.tsx:handleDeleteDay]`.
+- Month navigation is delegated to `prevMonth`/`nextMonth` with headings from
+  `mlabel` in `src/domain/tz.ts`
+  `[src/components/views/LineSampleView.tsx:prevMonth]`,
+  `[src/components/views/TimesheetView.tsx:nextMonth]`.
+- `LoginView` surfaces `localErr` before the context `loginError`, and disables
+  both inputs and the submit button while a sign-in is in flight
+  `[src/components/views/LoginView.tsx:isLoading]`.
+
+## Side Effects
+
+- `TimesheetView` reads and writes `localStorage` through `OfflineStorage`:
+  `loadTimesheetQueue`/`saveTimesheetQueue` for the queue and
+  `loadSchedule`/`saveSchedule` for the remembered shift times
+  `[src/components/views/TimesheetView.tsx:OfflineStorage]`.
+- `TimesheetView` calls Supabase directly: `GET` month rows, `POST` upsert with
+  `on_conflict=user_id,day` and `resolution=merge-duplicates`, and `DELETE` by
+  encoded `day` `[src/components/views/TimesheetView.tsx:supabase.api]`.
+- Each month load first runs `syncTimesheetQueue()`, so visiting the timesheet
+  also flushes queued offline rows
+  `[src/components/views/TimesheetView.tsx:syncTimesheetQueue]`.
+- `LineSampleView` triggers file downloads via `exportSampXlsx` and
+  `exportSampPng` `[src/components/views/LineSampleView.tsx:exportSampXlsx]`,
+  `[src/components/views/LineSampleView.tsx:exportSampPng]`.
+- `TimesheetView` triggers an Excel download via `exportTsXlsx(allRows, tsMonth)`
+  `[src/components/views/TimesheetView.tsx:exportTsXlsx]`.
+- `LineSampleView` appends and deletes log entries through the context actions
+  `addEntry('ls', ...)` and `deleteEntry(id)`
+  `[src/components/views/LineSampleView.tsx:addEntry]`,
+  `[src/components/views/LineSampleView.tsx:deleteEntry]`.
+- `LoginView` performs the auth request through `signIn(email, password)`; the
+  context catches network failures and returns `false` rather than throwing, so
+  the visible connection message comes from the context `loginError`
+  `[src/components/views/LoginView.tsx:handleSubmit]`
+  `[src/store/AppContext.tsx:setLoginError('No connection. Try again.')]`.
+- Timers: a 15 s clock interval in `LineSampleView`, a 4 s success-message
+  timeout, and 3 s delete-confirmation resets
+  `[src/components/views/LineSampleView.tsx:setInterval]`.
+
+## Verification
+
+- Run: `pnpm test`
+- The configured suite covers `tests/domain/*.test.ts`, `tests/sw.test.mjs`,
+  `tests/differential.test.mjs`, and `tests/storageCompat.test.mjs`; these views
+  are not mounted by it, so their behaviour is verified by inspection and manual
+  use.
