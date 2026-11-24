@@ -9,7 +9,7 @@
 >
 > - الترحيل موجود **على فرع `migration/vite-react-ts`** فقط، و**لم يُنشر**. الموقع المباشر **`https://panorama.qd.je`** ما زال مخدوماً من جذر الفرع **`main`** (انظر `CNAME`)، و**لم تُلمس إعدادات GitHub Pages**.
 > - لا يوجد أي "صفر تراجع" أو "تطابق 100%": الفجوات المعروفة موثّقة في [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) والمخاطر المفتوحة في [`MIGRATION_REPORT.md`](MIGRATION_REPORT.md).
-> - النشر أصبح **يدوياً فقط** عبر `.github/workflows/deploy.yml`، وإلى **فرع معاينة منفصل** `gh-pages-preview`. لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run` — لا يمكن أن يعمل تلقائياً ولا أن ينشر على `main`.
+> - النشر أصبح **يدوياً فقط** عبر `.github/workflows/deploy.yml` (trigger وحيد `workflow_dispatch`): `target=new` ينشر نسخة React من `dist/`، و`target=legacy` يعيد نسخة v33 من `legacy/`+`public/` (مسار التراجع). لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run` — لا نشر تلقائي إطلاقاً.
 > - جذر فرع الترحيل يحتوي `index.html` يشير إلى `/src/main.tsx`؛ أي محاولة لخدمة **جذر الفرع** عبر Pages تنتج صفحة فارغة. تُخدَم **`dist/`** فقط.
 
 ---
@@ -145,39 +145,56 @@ pnpm preview   # http://127.0.0.1:4173
 
 ---
 
-## 🚢 نشر المعاينة يدوياً (Preview deploy — manual only)
+## 🚢 النشر على GitHub Pages (يدوي فقط — manual only)
 
-الـ workflow: **Actions → «Preview build (manual only)» → Run workflow**. لا يعمل تلقائياً بأي حال.
+الـ workflow: **Actions → «Deploy to GitHub Pages (manual only)» → Run workflow**. الـ trigger الوحيد هو `workflow_dispatch` — لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run`.
 
-المدخلات (inputs):
-- `target` = `preview` | `pages-preview` (مطلوب)
-- `ref` = فرع / وسم / commit (اختياري؛ الافتراضي هو الـ commit الذي شُغِّل منه التشغيل)
+المدخلات:
+- `target` (مطلوب): `new` = بناء نسخة React ونشرها · `legacy` = نشر نسخة v33 من `legacy/` و`public/` **بدون build** (مسار التراجع).
+- `ref` (اختياري): فرع / وسم / commit للبناء منه؛ الافتراضي هو الـ commit الذي بدأ منه التشغيل.
 
-المخرجات:
-- `target=preview`: يبني ويتحقق ثم يدفع الناتج إلى الفرع **`gh-pages-preview`** (orphan commit، **بدون `CNAME`**). هذا الفرع ليس مصدر GitHub Pages ولا يخدم الموقع المباشر.
-- `target=pages-preview`: يبني ويرفع `dist/` كـ **artifact** (`preview-site`، احتفاظ 14 يوماً) في صفحة التشغيل، دون كتابة أي شيء على أي فرع.
+### target=new — بناء ونشر نسخة React
 
-الصلاحيات (least privilege): `contents: read` لكل الـ workflow، و`contents: write` **فقط** في job النشر لأنه يحتاج دفع فرع المعاينة. **لا** `pages: write` ولا `id-token: write` ولا استخدام لـ `actions/deploy-pages`.
+بالترتيب:
+1. `actions/checkout` (على `ref` إن مُرِّر) ← `pnpm/action-setup` (pnpm 9) ← `actions/setup-node` (Node 22، cache: pnpm).
+2. `pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist`
+3. `pnpm run typecheck`
+4. `pnpm run build`
+5. `pnpm test`
+6. **تحقق قبل الرفع (يفشل الـ workflow):** `dist/index.html` موجود، `dist/CNAME` موجود وقيمته `panorama.qd.je` بطول **14 بايت بالضبط** (بدون سطر جديد)، و`dist/index.html` **لا يحتوي** `/src/main.tsx`.
+7. `actions/upload-pages-artifact` من `dist/` ← `actions/deploy-pages`.
 
-> ⚠️ لم يُشغَّل هذا الـ workflow ولا مرة في بيئة التحقق، ويعمل في CI بـ `pnpm 9` مقابل `pnpm 11.28.5` في بيئة التحقق. راقب أول تشغيل يدوي وتأكد من نجاح `--frozen-lockfile`.
+### target=legacy — نشر v33 بدون build (تراجع)
 
-كيف تعاين الناتج: نزّل الـ artifact أو استخدم `gh-pages-preview`، ثم شغّله من خادم static على **مسار جذر** (التطبيق مضبوط على `base: '/'`). الأسهل محلياً: `pnpm build && pnpm preview`.
-**ممنوع** تغيير Settings → Pages لتشير إلى `gh-pages-preview` أو إلى أي فرع غير `main`؛ هذا هو الاستثناء الوحيد الذي يستبدل الموقع المباشر.
+1. `actions/checkout` (على `ref` إن مُرِّر) ثم تجميع `_site/` من:
+   `legacy/{index.html,app.js,style.css,sw.js}` + `public/{manifest.webmanifest,icon-192.png,icon-512.png,CNAME}`.
+2. **تحقق قبل الرفع (يفشل الـ workflow):**
+   - كل URL مذكور في مصفوفة `FILES` داخل `legacy/sw.js` موجود فعلاً في `_site/` (بعد إزالة `?v=33` وتحويل `/` إلى `/index.html`).
+   - `_site/CNAME` = `panorama.qd.je` وطوله 14 بايت.
+   - `_site/index.html` لا يحتوي `/src/main.tsx`.
+3. `actions/upload-pages-artifact` من `_site/` ← `actions/deploy-pages`.
+
+### الصلاحيات والتزامن
+
+على مستوى الـ job فقط: `contents: read` + `pages: write` + `id-token: write`. والتزامن `concurrency.group: pages` **بدون** `cancel-in-progress` — نشرة واحدة في المرة، ونشرة جارية لا تُلغى في منتصفها. لا يوجد `permissions` على مستوى الـ workflow.
+
+### شرط لازم ليعمل النشر فعلياً
+
+هذا الـ workflow ينشر عبر Pages Actions، فيعمل فقط إذا كان **Settings → Pages → Source = GitHub Actions**. إذا كان المصدر «Deploy from a branch» فإن خطوة `deploy-pages` **تفشل** ولا يتغيّر الموقع الحي. تغيير المصدر قرار بشري خارج الـ workflow.
+
+> ⚠️ **لم يُشغَّل هذا الـ workflow ولا مرة** — لا محلياً ولا في GitHub Actions. الذي تحقق محلياً هو أوامر الـ shell فقط (تجميع `_site` وكل الفحوص الستة، إيجابية وسلبية) عبر `sh`؛ أما `actions/checkout` و`pnpm/action-setup` و`setup-node` و`upload-pages-artifact` و`deploy-pages` فلم تُنفَّذ. راجع أول تشغيل يدوي بنفسك.
 
 ---
 
 ## ↩️ إجراء التراجع اليدوي (Manual rollback)
 
-التراجع هنا يعني ضمان أن **`main` هو ما يخدم `panorama.qd.je`**، ثم إصلاح الـ PWA المخزّن على الأجهزة.
+التراجع هنا = إعادة الموقع إلى نسخة **v33** التي كانت مخدومة قبل الترحيل.
 
-1. **تحقّق أولاً، لا تغيّر شيئاً:** Settings → Pages → *Build and deployment* → يجب أن يكون المصدر **Branch: `main` / `(root)`**. ما دام كذلك، فلا يوجد ما تتراجع عنه: فرع المعاينة منفصل، والمعاينة لا تُخدَم.
-2. **إذا كانت المعاينة هي المشكلة:** لا حاجة لأي تراجع على الموقع؛ احذف الفرع `gh-pages-preview` إن أردت (اختياري، ولا يؤثر على الموقع). لا يوجد deploy تلقائي يجب إيقافه.
-3. **إذا غُيِّر مصدر Pages بالخطأ:** أعِد Settings → Pages → **Branch: `main` / `(root)`** ثم **Save**، وانتظر انتهاء نشر Pages. افتح `https://panorama.qd.je` وتأكد من ظهور سجل الوردية القديم. صفحة فارغة = المصدر ما زال يشير إلى جذر فرع الترحيل (لأن `index.html` فيه يشير إلى `/src/main.tsx`).
-4. **استعادة النشر السابق نفسه:** إن كان المصدر من نوع "GitHub Actions"، اذهب إلى Actions → آخر تشغيل ناجح لـ «pages build and deployment» → **Re-run jobs**. لو كان المصدر فرعاً، فإن Pages يعيد النشر من آخر commit على `main`؛ استعادة commit سابق تحتاج `git revert` على `main` (لا يُنفَّذ من هنا) والتوثيق في هذا الملف.
-5. **أجهزة الـ PWA المثبّتة:** العميل يحتفظ بـ **App Shell المخزّن** حتى يُثبِّت Service Worker الجديد ويُنشّطه. الـ SW القديم `plantlog-v33` في جذر legacy، والجديد `plantlog-v34-<hash>` يُولَّد في `dist/sw.js`. بعد التراجع/التحديث: أغلق **كل** تبويبات التطبيق وأعد فتحه مرة أو مرتين؛ إن بقي عالقاً على نسخة قديمة: DevTools → Application → Storage → **Clear site data** (أو أعد تثبيت الـ PWA). ترقية SW من v33 إلى v34 **لم تُختبر على عميل حقيقي** (انظر `docs/VERIFICATION.md` → §7).
-6. **وثّق الحادث:** التاريخ، السبب، من نفّذ ماذا، والنتيجة — في `MIGRATION_REPORT.md`.
-
-> ملاحظة أمان: `dist/` يحتوي `CNAME` (لأن `public/CNAME` يُنسخ في البناء)، لكن خطوة النشر تحذفه من نسخة المعاينة تحديداً حتى لا يستطيع فرع المعاينة المطالبة بالنطاق.
+1. **أسرع تراجع:** Actions → «Deploy to GitHub Pages (manual only)» → Run workflow → `target=legacy` → Run. يجمّع `_site/` من `legacy/`+`public/` وينشره عبر `deploy-pages`. تحقق بعدها من `https://panorama.qd.je` أن سجل الوردية القديم يعمل.
+2. **بدون تشغيل الـ workflow:** Actions → آخر تشغيل ناجح لـ «pages build and deployment» (أو آخر نشر `new` سليم) → **Re-run jobs**.
+3. **لو GitHub Pages لسه على وضع الفرع (`main` / root):** تأكد أن المصدر **Branch: `main` / `(root)`** ثم Save وأعد النشر من `main` (استعادة commit قديم تحتاج `git revert` على `main` — لا يُنفَّذ من هنا).
+4. **أجهزة الـ PWA المثبّتة:** العميل يفضل على الـ App Shell المخزّن حتى يتثبّت الـ SW الجديد وينشط. الـ v33 في كاش `plantlog-v33` والنسخة الجديدة في `plantlog-v34-<hash>`. بعد التراجع/التحديث: أغلق **كل** تبويبات التطبيق وأعد فتحه مرة أو مرتين؛ إن بقي عالقاً: DevTools → Application → Storage → **Clear site data**، أو أعد تثبيت الـ PWA.
+5. **وثّق الحادث:** التاريخ والسبب ومن نفّذ ماذا في `MIGRATION_REPORT.md`.
 
 ---
 
