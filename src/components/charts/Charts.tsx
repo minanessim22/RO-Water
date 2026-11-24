@@ -198,11 +198,17 @@ export const BarChart: React.FC<BarChartProps> = ({
     <div className="chart-block">
       <div className="bars" style={{ height }}>
         {values.map((v, i) => {
-          const h = Math.max(2, (clamp(v, 0, max) / max) * (height - 18));
+          // Reserve headroom so the peak tag sits above the bar instead of over it.
+          const maxH = Math.max(4, height - 24);
+          const h = Math.max(2, (clamp(v, 0, max) / max) * maxH);
           return (
             <div key={i} className={`bar${i === peak ? ' is-peak' : ''}`} title={`${labels[i] || ''}: ${fmt(v)} ${unit}`.trim()}>
               <span className="bar-fill" style={{ height: h }} />
-              {i === peak && v > 0 && <span className="bar-tag">{fmt(v)}</span>}
+              {i === peak && v > 0 && (
+                <span className="bar-tag" style={{ bottom: h + 4 }}>
+                  {fmt(v)}
+                </span>
+              )}
             </div>
           );
         })}

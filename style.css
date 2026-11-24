@@ -1293,11 +1293,19 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .bar.is-peak .bar-fill { background: linear-gradient(180deg, #FDBA74, var(--tank-feed)); }
 .bar-tag {
   position: absolute;
-  top: -0.15rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 0.05rem 0.32rem;
+  border-radius: var(--r-full);
+  background: rgba(7, 11, 18, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.5);
   font-size: 0.62rem;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--warn-text);
   white-space: nowrap;
+  pointer-events: none;
 }
 
 .spark { display: block; }
