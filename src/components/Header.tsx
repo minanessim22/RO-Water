@@ -228,6 +228,20 @@ export const Header: React.FC = () => {
               <span>History</span>
             </button>
 
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              id="menuStatsBtn"
+              onClick={() => {
+                closeMenu();
+                setView('stats');
+              }}
+            >
+              <span className="m-icon" aria-hidden="true">📈</span>
+              <span>Analytics</span>
+            </button>
+
             {hasTs && (
               <button
                 type="button"

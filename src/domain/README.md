@@ -99,6 +99,19 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `decodeJwt(token)` — decodes the payload segment of a base64url JWT; returns `{}` on any failure [src/domain/jwt.ts:decodeJwt]
 - `emailFromSession(session)` / `userIdFromSession(session)` — extract `email` / `sub` from `session.access`, `''` when absent or not a string [src/domain/jwt.ts:emailFromSession] [src/domain/jwt.ts:userIdFromSession]
 
+### Analytics (`analytics.ts`)
+
+- `AnalyticsRange` — `'7d' | '14d' | '30d' | 'all'`; `RANGE_DAYS` maps the three fixed ranges to `7`, `14`, `30` [src/domain/analytics.ts:AnalyticsRange] [src/domain/analytics.ts:RANGE_DAYS]
+- `DayPoint` / `Totals` / `QualityMetric` / `DashboardData` — the dashboard view model: per-day series, window totals, previous-window totals, percent deltas, event counts, the hour matrix and the quality series [src/domain/analytics.ts:DashboardData]
+- `EVENT_LABELS` — `LogType` to display label map (`ts` → `Transfer Start`, …) used by the event-flow panel [src/domain/analytics.ts:EVENT_LABELS]
+- `HOUR_BUCKETS` — the twelve two-hour labels `00–02 … 22–24` used as heatmap columns [src/domain/analytics.ts:HOUR_BUCKETS]
+- `sortedRows(items)` — filtered, ascending copy of the log rows [src/domain/analytics.ts:sortedRows]
+- `roRuntimeMin(row, rows)` — minutes between an `rp` row and the latest earlier `rs` row, `null` when there is no anchor [src/domain/analytics.ts:roRuntimeMin]
+- `pctChange(current, previous)` — percentage change rounded to one decimal, `null` for a missing or zero baseline [src/domain/analytics.ts:pctChange]
+- `dayRange(start, end)` / `shiftDay(day, n)` — inclusive `YYYY-MM-DD` day lists and day arithmetic that survive month and year boundaries [src/domain/analytics.ts:dayRange] [src/domain/analytics.ts:shiftDay]
+- `cairoHour(ts)` — hour of day in `Africa/Cairo` with `hourCycle: 'h23'`, independent of the host zone [src/domain/analytics.ts:cairoHour]
+- `computeDashboard(items, range, nowMs?)` — the single entry point: aggregates the window, the previous window, the per-day series, event counts, the hour matrix and the quality series into one `DashboardData` [src/domain/analytics.ts:computeDashboard]
+
 ## Invariants
 
 ### Numbers and messages
@@ -161,6 +174,16 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Month helpers operate on plain `YYYY-MM` strings and roll the year: `nextMonth('2026-12')` → `'2027-01'`, `prevMonth('2026-01')` → `'2025-12'` [src/domain/tz.ts:nextMonth] [src/domain/tz.ts:prevMonth]
 - `mlabel` and `dlabel` anchor their parse at `12:00:00Z` and format with `timeZone: 'UTC'`, which keeps the label on the intended calendar day [src/domain/tz.ts:mlabel] [src/domain/tz.ts:dlabel]
 - `nowHM` is `inputVal(Date.now())` sliced at index 11, i.e. the `HH:mm` tail; `fmt` is `Number(n).toLocaleString('en-US')`, which inserts thousands separators (`5000` → `"5,000"`) and renders invalid input as `"NaN"` [src/domain/tz.ts:nowHM] [src/domain/tz.ts:fmt]
+
+### Analytics
+
+- The window is anchored on the last day that has data (never on "today"), so a log that has been quiet for a week still shows its real range instead of empty trailing days; `endDay` falls back to the Cairo current day only when the log is empty [src/domain/analytics.ts:computeDashboard]
+- The previous window is the equally long range immediately before `startDay`; for `range === 'all'`, or when that previous window contains no rows, `previous` is `null` and every delta is `null` rather than `0` [src/domain/analytics.ts:computeDashboard]
+- Transfer volume sums `f.vol` of `ts` rows only; `te` rows carry no volume, so counting both would double the litres [src/domain/analytics.ts:computeDashboard]
+- RO runtime is derived, never stored: the minutes of an `rp` row come from the latest earlier `rs` row and negative spans (clock shifts) are dropped [src/domain/analytics.ts:roRuntimeMin]
+- Averages are rounded to one decimal and return `null` — not `0` — for an empty reading set, so the KPI card can show `—` and the sparkline can leave a gap [src/domain/analytics.ts:avg]
+- Hour bucketing uses the Cairo wall clock (`hourCycle: 'h23'`), and index `23` falls into the last bucket, so the matrix always has twelve columns per day [src/domain/analytics.ts:cairoHour]
+- `sortedRows` copies before sorting, so the store's `items` array is never reordered by rendering the dashboard [src/domain/analytics.ts:sortedRows]
 
 ## Side Effects
 

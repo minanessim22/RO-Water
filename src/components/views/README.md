@@ -33,6 +33,12 @@ Upstream: [../README.md](../README.md).
 - `TimesheetView` (`React.FC`, no props) — per-day check-in/check-out and shift
   editing with a month table, live `tsCalc` breakdown, and Excel export
   `[src/components/views/TimesheetView.tsx:tsCalc]`.
+- `AnalyticsView` (`React.FC`, no props) — read-only dashboard: KPI cards, daily
+  transfer area chart, RO-runtime bars, event-flow bars, a 2-hour activity
+  matrix and TDS health sparklines, all computed from `items` by
+  `computeDashboard(items, range)` with a local `7D/14D/30D/ALL` switch
+  `[src/components/views/AnalyticsView.tsx:computeDashboard]`
+  `[src/domain/analytics.ts:computeDashboard]`.
 
 ## Invariants
 
@@ -96,6 +102,10 @@ Upstream: [../README.md](../README.md).
 - `LoginView` surfaces `localErr` before the context `loginError`, and disables
   both inputs and the submit button while a sign-in is in flight
   `[src/components/views/LoginView.tsx:isLoading]`.
+- `AnalyticsView` never writes: it takes `items` from the context, keeps the
+  selected range in component state, and recomputes with `useMemo` on
+  `[items, range]`, so a poll that changes `items` refreshes the charts without
+  any extra request `[src/components/views/AnalyticsView.tsx:useMemo]`.
 
 ## Side Effects
 

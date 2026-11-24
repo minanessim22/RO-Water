@@ -43,9 +43,12 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   shared `ModalDialog` wrapper is not mounted by the shell — each open dialog
   renders it `[src/components/modals/ModalDialog.tsx:ModalDialog]`.
 - Views subpackage: [views/README.md](./views/README.md) — `BlendCalcView`,
-  `LineSampleView` and `TimesheetView` are selected by `currentView`
-  `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
+  `LineSampleView`, `TimesheetView` and `AnalyticsView` are selected by
+  `currentView` `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
   `!session || loginRequired` branch instead `[src/App.tsx:LoginView]`.
+- Charts subpackage: [charts/README.md](./charts/README.md) — dependency-free SVG
+  primitives (`Sparkline`, `AreaChart`, `BarChart`, `Heatmap`, `HBars`) used by
+  the analytics view `[src/components/charts/Charts.tsx:AreaChart]`.
 
 ## Invariants
 

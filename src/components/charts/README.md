@@ -1,0 +1,52 @@
+# Charts
+
+## Overview
+
+Dependency-free SVG chart primitives for the analytics dashboard. Every value
+arrives as a prop, so these components hold no data and perform no computation
+beyond scaling a number into a coordinate; the numbers themselves stay in
+`src/domain/analytics.ts`. No chart library is bundled, which keeps the CSP
+(`script-src 'self'`) intact and the offline bundle small.
+
+## Interface
+
+- `Sparkline` — `{ values, width?, height?, stroke?, fill?, ariaLabel? }`; plots
+  a series with gaps and marks the last point [src/components/charts/Charts.tsx:Sparkline]
+- `AreaChart` — `{ values, labels, unit?, format?, baseline?, ariaLabel? }`; area
+  plus line, optional dashed average baseline, peak marker and an HTML axis row
+  [src/components/charts/Charts.tsx:AreaChart]
+- `BarChart` — `{ values, labels, unit?, format?, height? }`; bars with the peak
+  highlighted and labelled [src/components/charts/Charts.tsx:BarChart]
+- `Heatmap` — `{ buckets, rows, max, formatDay? }`; day × 2-hour activity matrix
+  with per-cell `title` tooltips [src/components/charts/Charts.tsx:Heatmap]
+- `HBars` — `{ items, unit? }`; horizontal bars for categorical counts
+  [src/components/charts/Charts.tsx:HBars]
+- Internal helper `l0(label)` — drops the empty axis labels the caller uses for
+  thinning [src/components/charts/Charts.tsx:l0]
+
+## Invariants
+
+- Components are pure and presentational: they never import the store, the
+  domain layer or the network, so a malformed series can only look wrong, never
+  mutate state [src/components/charts/Charts.tsx:Sparkline]
+- Axis labels are pre-thinned by the caller; the components skip empty strings so
+  the remaining labels spread evenly with `justify-content: space-between`
+  [src/components/charts/Charts.tsx:l0]
+- `Sparkline` and `AreaChart` treat `null` and non-finite values as gaps rather
+  than zero, so a missing reading cannot be mistaken for a real zero
+  [src/components/charts/Charts.tsx:scaleY]
+- `AreaChart` and `BarChart` scale against the maximum of the visible series only
+  (`Math.max(1, ...values)`), so a flat series still renders a baseline
+  [src/components/charts/Charts.tsx:AreaChart]
+- Every chart exposes an accessible name (`role="img"` plus `aria-label`) and
+  renders its axis row as `aria-hidden` decoration
+  [src/components/charts/Charts.tsx:AreaChart]
+
+## Side Effects
+
+- None — pure rendering; the only DOM it creates is the SVG it returns
+  [src/components/charts/Charts.tsx:Sparkline]
+
+## Verification
+
+- Run: `pnpm test`

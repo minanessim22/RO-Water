@@ -8,7 +8,7 @@ import { dateISO } from '../domain/tz.ts';
 import { emailFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
 
-export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'login';
+export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'login';
 
 export type ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm';
 
@@ -153,6 +153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (v: ViewType) => {
       if (v === 'calc' && !canWrite) v = 'main';
       if (v === 'time' && !(session && hasTs)) v = 'main';
+      if (v === 'stats' && !session) v = 'main';
       setViewRaw(v);
     },
     [canWrite, session, hasTs]

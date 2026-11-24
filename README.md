@@ -34,12 +34,13 @@ RO-Water/
 │   ├── store/           # حالة التطبيق الموحدة (AppContext) عبر React Context
 │   ├── components/      # مكونات واجهة المستخدم (UI Components)
 │   │   ├── modals/            # النوافذ المنبثقة المبنية على Native <dialog>
-│   │   └── views/             # شاشات الدخول، التحاليل، الحاسبة، ودفتر الحضور
+│   │   ├── views/             # شاشات الدخول، التحاليل، الحاسبة، دفتر الحضور، ولوحة التحليلات
+│   │   └── charts/            # رسوم SVG خالية من المكتبات (مساحة، أعمدة، خريطة حرارية، خط مكثّف)
 │   ├── export/          # تصدير Excel (xlsx من CDN بـ SRI عند التصدير) و CSV وصور PNG
 │   ├── App.tsx          # المكون الجذري وتوجيه الشاشات
 │   └── main.tsx         # نقطة الدخول وحماية الإطارات (Clickjacking)
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 36 اختباراً: 28 Domain في 8 ملفات + 6 SW + differential + storageCompat
+├── tests/               # 49 اختباراً: 41 Domain في 9 ملفات + 6 SW + differential + storageCompat
 ├── docs/                # PARITY_AUDIT · VERIFICATION · DESIGN_ALIGNMENT
 ├── legacy/              # نسخة v33 الأصلية الوحيدة (app.js · index.html · style.css · sw.js)
 ├── public/              # الأصول المخدومة: CNAME · manifest.webmanifest · icon-192/512.png
@@ -55,7 +56,7 @@ RO-Water/
 ## 🧭 System Blueprint (EGM)
 
 ### System Overview
-Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns remote state; `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/export/*` produces XLSX/CSV/PNG artifacts. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on manual dispatch only.
+Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns remote state; `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard purely from `src/domain/analytics.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on manual dispatch only.
 
 ### Local Interface & Invariants
 - `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` plus Google Fonts and `'unsafe-inline'`; images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:CSP]). No inline script and no `eval` is permitted.

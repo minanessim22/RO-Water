@@ -407,3 +407,28 @@ contrast audit                       0 required failures (4.5:1 text / 3:1 UI)
 Unchanged from Round 3: no real GitHub Actions run, no real Supabase accounts/RLS, no Lighthouse, no
 iOS/Android device, no Safari/Firefox SW upgrade, and the PWA install/upgrade path has only been
 exercised in Chromium.
+
+## Round 5 — Analytics dashboard (2026-11-24)
+
+Scope: a new read-only dashboard view (`src/components/views/AnalyticsView.tsx`) plus pure
+analytics in `src/domain/analytics.ts` and dependency-free SVG charts in
+`src/components/charts/Charts.tsx`. No schema, network, service-worker or deployment change.
+
+```text
+typecheck                            0 errors
+unit tests                           49/49  (9 domain suites, analytics adds 13)
+build                                PASSED (JS 231.1 kB gzip 74.1 · CSS 37.2 kB gzip 8.2)
+generate-sw + verify-dist            PASSED (7 precached assets)
+Playwright harness (mocked Supabase, real 2026-11-06→24 export data)
+  desktop 1440 px                    renders, 0 console/page errors
+  mobile  390 px                     renders, 0 console/page errors
+  ALL-range KPIs vs the .xlsx export  113,525 L · 875 min · 120.2 ppm · 268 events (exact)
+  7D / 14D / 30D / ALL switch         works, values change as expected
+```
+
+The harness (`C:\Users\Mr Bombastic\Documents\deepseek-harness\default-workspace\.tools\visual\analytics-shot.mjs`)
+serves the built `dist/`, answers the Supabase auth/REST calls with the exported rows converted into
+`LogRow` shape, logs in through the real login form, and opens the view through the real account menu.
+
+Not verified: a real Supabase account against the new view, a physical iOS/Android device, and a
+GitHub Actions deploy of this branch.
