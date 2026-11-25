@@ -2670,3 +2670,17 @@ dialog.modal-dialog::backdrop {
     margin: 0;
   }
 }
+
+/* ---- peak value tag follows the theme ---------------------------------- */
+.bar-tag {
+  background: color-mix(in srgb, var(--surface-3) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn-dot) 55%, transparent);
+  color: var(--warn-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+:root[data-theme='light'] .bar-tag {
+  background: #ffffff;
+  border-color: color-mix(in srgb, var(--warn-dot) 45%, transparent);
+  color: var(--warn-text);
+  box-shadow: 0 1px 3px rgba(20, 24, 30, 0.14);
+}
