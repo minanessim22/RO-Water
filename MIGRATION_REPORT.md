@@ -1,157 +1,156 @@
 # Migration Report: Panorama Factory Station · Shift Log
-## تقرير ترقية المشروع إلى Vite + React 18 + TypeScript
+## Project Migration Report: Vite + React 18 + TypeScript
 
-**الفرع:** `migration/vite-react-ts` (ذُكر في نسخة سابقة من هذا التقرير باسم `vite-migration`).
-**التاريخ:** 23 نوفمبر 2026
-**الحالة:** الترحيل **غير منشور**. الموقع المباشر `https://panorama.qd.je` ما زال مخدوماً من جذر الفرع `main`، ولم تُلمس إعدادات GitHub Pages. هذه النسخة **للمعاينة والاختبار فقط**، وليست ادعاءً باكتمال الترحيل.
-
----
-
-## 0. سبب الحادثة الأصلية (Blank page incident)
-
-- **سبب الصفحة الفارغة:** دُفعت نسخة الترحيل إلى جذر فرع `main`. GitHub Pages يخدم الجذر كموقع static، بينما جذر نسخة Vite يحتوي `index.html` يشير إلى `/src/main.tsx` — وهو مصدر تطوير غير موجود في الحزمة المنشورة. النتيجة صفحة لا تستطيع تحميل كود التشغيل.
-- **سبب الدفع على `main`:** دُفعت النسخة من الفرع النشط دون التأكد من أنها فرع الترحيل المنفصل، بافتراض أن رفع الفروع عمل معاينة فقط. هذا خالف تعليمات فصل الترحيل، وأُصلحت الحالة بـ revert.
-- **الوضع الحالي:** الترحيل موجود على فرع مستقل. بناء الإنتاج يُخدَم من **`dist/`** فقط، وجذر الفرع **لا يصلح** للخدمة. `.github/workflows/deploy.yml` أصبح **يدوياً فقط** وينشر المعاينة في فرع منفصل (تفاصيل التشغيل والتراجع في `README.md`).
+**Branch:** `migration/vite-react-ts` (referred to in an earlier version of this report as `vite-migration`).
+**Date:** November 23, 2026
+**Status:** The migration is **not published**. The live site `https://panorama.qd.je` is still served from the root of the `main` branch, and the GitHub Pages settings were not touched. This version is **for preview and testing only**, and is not a claim that the migration is complete.
 
 ---
 
-## 1. ملخص تنفيذي (Executive Summary)
+## 0. Cause of the Original Incident (Blank page incident)
 
-أُنجز نقل التطبيق من `legacy/app.js` (Vanilla، ~1038 سطراً) إلى **Vite 5 + React 18 + TypeScript (Strict Mode)** مع الحفاظ على نفس واجهة Supabase REST، ونفس مفاتيح `localStorage`، ونفس نصوص الواجهة العربية. المنطق الحسابي الحرج (الخزانات، الرسائل، حاسبة الخلط، حدود TDS، توقيت القاهرة، دوام) عُزل في دوال نقية مع اختبارات وحدة.
-
-**لكن الترحيل ليس "مطابقة كاملة":** تدقيق مستقل لـ 95 بنداً وجد **61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED** (التفاصيل والأدلة في [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md)). عولجت بعد التدقيق في جولات متتالية: كشف حدود TDS، تحذير الخروج ومسح القائمة، `html.phone` bootstrap، إعادة تعبئة نموذج الدوام، فك JWT بالحشو، مسارات الجلسة A8/A9/A10/A11، مزامنة طابور الدوام من الـ poll (T7)، رسائل الخطأ/النجاح (L11/M11)، ثبات حاسبة الخلط (M8)، صفوف History (M1)، نقطة الاتصال (O7)، حماية الإطارات (C7)، الانتقال ليوم الإدخال (L6)، صيغة `plantlog_sched` (T12)، استراتيجية manifest/icons في الـ SW (C11) — كلها موثقة بالأدلة في `docs/VERIFICATION.md` (Round 2/3/4). ما تبقّى مفتوحاً: مخاطر طرف ثالث/CDN، وعدم التحقق بحسابات وأجهزة حقيقية (انظر §6). لا توجد ادعاءات "Zero Regression" أو "100% Parity" في هذا التقرير، لأن التدقيق أثبت عدم صحتها.
-
----
-
-## 2. ما تغيّر فعلياً (What changed)
-
-1. **فصل منطق الأعمال (Domain Logic)**: `tankLevels`, `buildMsg`, `calcBlend`, `limits`, `tz`, `timesheetCalc`, `arabicNum` دوال نقية في `src/domain/`. وقت التحقق كان إجمالي `pnpm test` هو **26 اختباراً** (23 Domain في 7 ملفات + `sw` + `differential` + `storageCompat`). `tests/differential.test.mjs` كان يطبع الفروقات ويخرج دائماً بالكود 0؛ **بعد ذلك** عُدِّل ليُفشل عند أي فرق غير مسموح (والفروقات الخمس المسجّلة صارت "مسموحة" صراحةً)، كما أُعيدت كتابة `storageCompat` ليستخدم صيغ v33 الحقيقية. **هذه التعديلات لم تُعَد تشغيلها/التحقق منها في هذه الجلسة.**
-2. **إزالة قوالب النصوص و`innerHTML`**: استُبدلت بـ JSX/React. هذا يزيل فئة XSS المرتبطة بـ `innerHTML` في الكود القديم، لكنه ليس "تخلصاً نهائياً من XSS" — بقيت أسطح أخرى (CSP، مكتبات، بيانات الخادم).
-3. **تصدير Excel (xlsx)**: `xlsx` **ليس تبعية npm**؛ يُحمَّل lazy كوسم `<script>` من cdnjs (`xlsx@0.18.5`) مع SRI مطابق لـ legacy عند أول تصدير فقط، والتصدير المتزامن يتشارك وعداً واحداً. عند فشل التحميل أو فشل فحص التكامل يتحول التصدير إلى **CSV** (لا تُحمَّل المكتبة إطلاقاً بدون SRI). الحزمة الحالية لا تحتوي chunk لـ xlsx (app JS + CSS فقط)، وبالتالي لم يبقَ ادعاء "وفّر >420KB" ولا precache لـ chunk المكتبة. الخطر المتبقي: trust boundary إلى طرف ثالث (cdnjs) واعتمادية على الـ CDN، ولم يُختبر مسار التحميل في متصفح.
-4. **محرك مزامنة**: `syncQueue` في `src/offline/syncEngine.ts` single-flight (أُضيف `isSyncing`). هذا يخص **قائمة الانتظار فقط**؛ `reload()` نفسه ليس single-flight ولا يوجد معالج `visibilitychange` (خلافاً لادعاء سابق).
-5. **نوافذ `<dialog>` موحدة**: مكوّن `ModalDialog` مع Escape. **لا** يوجد `aria-labelledby` على المكوّن المشترك (خلافاً لادعاء سابق)؛ الإصلاح تحسين غير مكتمل.
-6. **إعادة تصميم بصرية (Obsidian Telemetry)**: `style.css` أُعيدت كتابته حول طبقة tokens مع الحفاظ على المحددات وأسماء الكلاسات. هذه **ليست** "نفس style.css"؛ تفاصيل الانحرافات في [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md).
-7. **Service Worker الجديد**: `scripts/generate-sw.mjs` يولّد `plantlog-v34-<hash>` في `dist/sw.js` ويحذف الكاشات الأخرى عند التنشيط. **لا يوجد `sw.js` في جذر المستودع**: نسخة v33 في `legacy/sw.js` فقط بعد جولة التنظيف، والبناء يخدم `dist/sw.js` حصراً.
-8. **إصلاح عيب منطقي أثناء التحقق**: كشف حدود TDS كان معطلاً تماماً (استدعاء `lim(type, value, limits)` بترتيب خاطئ في `StatusGrid` و`LogList`)، وأُصلح. هذا كان عيباً ذا دلالة سلامة في سجل محطة مياه (انظر §5).
+- **Cause of the blank page:** The migration build was pushed to the root of the `main` branch. GitHub Pages serves the root as a static site, but the root of the Vite version contains an `index.html` that points to `/src/main.tsx` — a development source that does not exist in the published bundle. The result was a page that could not load its runtime code.
+- **Cause of the push to `main`:** The build was pushed from the active branch without confirming it was the separate migration branch, on the assumption that pushing branches only creates a preview. This violated the instruction to keep the migration separate, and the situation was fixed with a revert.
+- **Current state:** The migration lives on a separate branch. The production build is served from **`dist/`** only, and the branch root is **not suitable** for serving. `.github/workflows/deploy.yml` is now **manual only** and publishes the preview to a separate branch (run and rollback details are in `README.md`).
 
 ---
 
-## 3. عقد التوافقية — الحالة الفعلية (Compatibility contract, corrected)
+## 1. Executive Summary
 
-| البند | الحالة | ملاحظة / دليل |
+The app was moved from `legacy/app.js` (Vanilla, ~1038 lines) to **Vite 5 + React 18 + TypeScript (Strict Mode)** while keeping the same Supabase REST interface, the same `localStorage` keys, and the same Arabic UI text. The critical computation logic (tanks, messages, blend calculator, TDS limits, Cairo time, timesheet) was isolated in pure functions with unit tests.
+
+**However, the migration is not "full parity":** an independent audit of 95 items found **61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED** (details and evidence in [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md)). After the audit, the following were addressed in successive rounds: TDS limit detection, the exit warning and queue clearing, the `html.phone` bootstrap, timesheet form refill, padded JWT decoding, the session paths A8/A9/A10/A11, syncing the timesheet queue from the poll (T7), error/success messages (L11/M11), blend calculator stability (M8), History rows (M1), the connection indicator (O7), frame protection (C7), navigating to the entry day (L6), the `plantlog_sched` format (T12), and the manifest/icons strategy in the SW (C11) — all documented with evidence in `docs/VERIFICATION.md` (Round 2/3/4). What remains open: third-party/CDN risk, and the lack of verification with real accounts and devices (see §6). This report makes no claims of "Zero Regression" or "100% Parity", because the audit showed they are not true.
+
+---
+
+## 2. What Actually Changed
+
+1. **Separating business logic (Domain Logic)**: `tankLevels`, `buildMsg`, `calcBlend`, `limits`, `tz`, `timesheetCalc`, `arabicNum` are pure functions in `src/domain/`. At verification time, `pnpm test` totaled **26 tests** (23 Domain in 7 files + `sw` + `differential` + `storageCompat`). `tests/differential.test.mjs` used to print the differences and always exit with code 0; **afterward** it was changed to fail on any disallowed difference (and the five recorded differences became explicitly "allowed"), and `storageCompat` was rewritten to use the real v33 formats. **These changes were not re-run or re-verified in this session.**
+2. **Removing string templates and `innerHTML`**: replaced with JSX/React. This removes the class of XSS associated with `innerHTML` in the old code, but it is not a "permanent elimination of XSS" — other surfaces remain (CSP, libraries, server data).
+3. **Excel export (xlsx)**: `xlsx` is **not an npm dependency**; it is loaded lazily as a `<script>` tag from cdnjs (`xlsx@0.18.5`) with SRI matching legacy, on the first export only, and concurrent exports share a single promise. If loading fails or the integrity check fails, the export falls back to **CSV** (the library is never loaded without SRI). The current bundle has no xlsx chunk (app JS + CSS only), so the claim of "saves >420KB" no longer holds, and there is no precache for the library chunk. Remaining risk: a trust boundary to a third party (cdnjs) and dependence on the CDN; the loading path was not tested in a browser.
+4. **Sync engine**: `syncQueue` in `src/offline/syncEngine.ts` is single-flight (`isSyncing` was added). This concerns **the queue only**; `reload()` itself is not single-flight and there is no `visibilitychange` handler (contrary to an earlier claim).
+5. **Unified `<dialog>` windows**: a `ModalDialog` component with Escape. There is **no** `aria-labelledby` on the shared component (contrary to an earlier claim); the fix is an incomplete improvement.
+6. **Visual redesign (Obsidian Telemetry)**: `style.css` was rewritten around a tokens layer while keeping selectors and class names. This is **not** "the same style.css"; details of the deviations are in [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md).
+7. **New Service Worker**: `scripts/generate-sw.mjs` generates `plantlog-v34-<hash>` in `dist/sw.js` and deletes other caches on activation. **There is no `sw.js` in the repository root**: the v33 copy is only in `legacy/sw.js` after the cleanup round, and the build serves `dist/sw.js` exclusively.
+8. **Fixing a logic defect found during verification**: TDS limit detection was completely broken (the call `lim(type, value, limits)` had the wrong argument order in `StatusGrid` and `LogList`), and it was fixed. This was a safety-relevant defect in a water plant log (see §5).
+
+---
+
+## 3. Compatibility Contract — Actual State (corrected)
+
+| Item | Status | Note / Evidence |
 |---|---|---|
-| **Supabase Client** | نفس REST/الجلسة | نفس `plantlog_sess` ونفس endpoints/headers. **مسارات استرجاع الجلسة عُولجت بعد التدقيق** (A8/A9/A10/A11): `refresh()` يميّز رفض الـ token (`false`) عن فشل الشبكة (`null`)، فالرفض يعود للدخول وفشل الشبكة يبدأ من الكاش ويستأنف polling؛ والبدء البارد بلا كاش لا يمسح الجلسة. **لم تُختبر بأي حساب حقيقي** (فقط قراءة المصدر). |
-| **مفاتيح التخزين المحلي** | نفس الأسماء | `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`. `storageCompat` أُعيدت كتابته على صيغ v33 الحقيقية (حدود `{pt:{min,max}}`، `tsq` كائن بمفتاح اليوم، `tl` بـ `f.t/f.l`) وهو يمر. `plantlog_sched` يكتب الآن `{from: null, to: null}` بدل حذف المفاتيح (T12 معالج، مغطى بفحص Playwright). يبقى: لا اختبار ببيانات v33 إنتاجية حقيقية. |
-| **قاعدة البيانات & RLS** | لا تغيير مقصود | لا يوجد أي تغيير في المخطط أو الاستعلامات داخل المستودع. لكن أذونات RLS في §4 هي **افتراضات مطلوبة**، **لم تُتحقَّق** من مشروع Supabase الحقيقي. |
-| **نظام التصميم** | أعيدت كتابته | طبقة tokens جديدة، نفس المحددات/الكلاسات. **ليس** تطابقاً بصرياً 100% (انحرافات مقصودة موثقة في `docs/DESIGN_ALIGNMENT.md`). M1 (ستايل `.xl-item`) وO7 (نقطة الاتصال `live/err`) معالجان ومغطيان بفحص Playwright. فحص تباين WCAG على الـ tokens: كل أزواج النص ≥ 4.5:1 والعناصر ≥ 3:1؛ الاستثناءات حدود زخرفية فقط وموثقة. |
-| **Service Worker** | v34 في `dist/` فقط | `plantlog-v34-<hash>` يُولَّد وقت البناء ويحذف الكاشات القديمة. manifest/icons غير المجزأة صارت **stale-while-revalidate** (C11 معالج). ترقية v33→v34 مغطاة باختبار end-to-end في Chromium (5/5: الجلسة باقية، الطابور تزامن، v33 اتمسح، أوفلاين من الكاش) — لكن ليس على جهاز حقيقي أو متصفح آخر. |
-| **تصدير Excel** | CDN + SRI كما legacy | `xlsx@0.18.5` يُحمَّل من cdnjs بوسم script مع `integrity` عند التصدير فقط (لا تبعية npm). يُصلح انحراف M6، لكنه يُبقي اعتمادية طرف ثالث (انظر §6 #5). |
+| **Supabase Client** | Same REST/session | Same `plantlog_sess` and same endpoints/headers. **Session recovery paths were addressed after the audit** (A8/A9/A10/A11): `refresh()` distinguishes token rejection (`false`) from network failure (`null`), so rejection returns to login while network failure starts from the cache and resumes polling; a cold start with no cache does not clear the session. **Not tested with any real account** (source reading only). |
+| **Local storage keys** | Same names | `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`. `storageCompat` was rewritten on real v33 formats (limits `{pt:{min,max}}`, `tsq` as an object keyed by day, `tl` with `f.t/f.l`) and it passes. `plantlog_sched` now writes `{from: null, to: null}` instead of deleting the keys (T12 addressed, covered by a Playwright check). Still outstanding: no test with real production v33 data. |
+| **Database & RLS** | No intentional change | No change to the schema or queries inside the repository. But the RLS permissions in §4 are **required assumptions** that were **not verified** against the real Supabase project. |
+| **Design system** | Rewritten | New tokens layer, same selectors/classes. **Not** 100% visual parity (intentional deviations documented in `docs/DESIGN_ALIGNMENT.md`). M1 (`.xl-item` styling) and O7 (`live/err` connection indicator) are addressed and covered by a Playwright check. WCAG contrast check on the tokens: all text pairs ≥ 4.5:1 and elements ≥ 3:1; the exceptions are decorative borders only and are documented. |
+| **Service Worker** | v34 in `dist/` only | `plantlog-v34-<hash>` is generated at build time and deletes old caches. Unhashed manifest/icons are now **stale-while-revalidate** (C11 addressed). The v33→v34 upgrade is covered by an end-to-end test in Chromium (5/5: session persists, queue synced, v33 deleted, offline from cache) — but not on a real device or another browser. |
+| **Excel export** | CDN + SRI as in legacy | `xlsx@0.18.5` is loaded from cdnjs with a script tag with `integrity` at export time only (no npm dependency). Fixes the M6 drift, but keeps a third-party dependency (see §6 #5). |
 
 ---
 
-## 4. أذونات Supabase RLS المطلوبة (Security & RLS expectations)
+## 4. Required Supabase RLS Permissions (Security & RLS expectations)
 
-العمليات التي يعتمد عليها العميل — **هذه متطلبات/افتراضات، ولم تُتحقَّق من المشروع الحي**:
+The operations the client relies on — **these are requirements/assumptions, and were not verified against the live project**:
 
-1. **`log`**: `SELECT` للقارئ والمحرر · `INSERT/PATCH/DELETE` للمحرر فقط (تعديل الإدخالات وإعادة احتساب الفترات).
-2. **`user_roles`**: `SELECT` لصف المستخدم الحالي (`user_id = auth.uid()`).
-3. **`app_settings`**: `SELECT` للجميع لقراءة `limits` · `UPSERT` (`on_conflict=key`) للمحرر فقط.
-4. **`timesheet`**: `SELECT/UPSERT/DELETE` مقيّدة بالمستخدم نفسه (`user_id = auth.uid()`).
-
----
-
-## 5. Verified — ما تم التحقق منه فعلياً
-
-المصدر: [`docs/VERIFICATION.md`](docs/VERIFICATION.md) (نُفِّذ على `migration/vite-react-ts` يوم 23 نوفمبر 2026).
-
-- **Typecheck**: `node node_modules/typescript/lib/tsc.js --noEmit` → **exit 0**، بلا تشخيصات (`strict: true`).
-- **Tests**: `36 pass / 0 fail` (7 suites؛ منها 5 لـ `decodeJwt` و6 لـ Service Worker) — هذا هو العدد الحالي **بعد** إعادة كتابة `differential` (87 مقارنة، 5 فروق مسموحة مُثبَّتة بالقيمة) و`storageCompat` (صيغ v33 الحقيقية). `sw.test.mjs` يتحقق من `dist/sw.js`، لذا شُغّل **بعد** البناء.
-- **Build**: `vite build` + `generate-sw.mjs` + `verify-dist.mjs` → **PASSED**، `dist verification PASSED`، والـ SW (اسم كاش متغيّر مع كل بناء) يحتوي **7 أصول** بعد إزالة chunk `xlsx`.
-- **الأحجام (آخر بناء موثّق، الجولة الرابعة)**: app JS 214.27 kB (gzip 68.82) · CSS 30.80 kB (gzip 7.14) · **بلا chunk `xlsx`** (كان 428.98 kB / 143.08 gzip) لأن المكتبة تُحمَّل من CDN عند التصدير.
-- **سلوكياً**: **23/23** فحص Playwright على البناء الحقيقي — 9 في Round 2 (الجلسة/الخروج/التايم شيت/`html.phone`/xlsx)، 9 في Round 3/4 (L11, M11, M8, T7, M1, O7, C7, L6, T12)، و5 لترقية Service Worker من v33 إلى v34 على نفس الأصل — التفاصيل في `docs/VERIFICATION.md` §Round 2/3/4.
-- **CI**: أُعيد تمثيل خطوات الـ workflow محلياً بـ pnpm 9.15.9 (frozen install + typecheck + build + verify-dist + test) → كلها exit 0. تشغيل GitHub Actions الحقيقي لم يحدث.
-- **بصرياً**: 42 لقطة شاشة (7 شاشات × 3 مقاسات: 390/820/1280) على **خلفية Supabase وهمية**، 0 أخطاء console/page في Chrome headless.
-- **حدود TDS**: أُصلح ترتيب وسائط `lim()` في `StatusGrid.tsx` و`LogList.tsx`؛ أُثبت بلقطتي قبل/بعد (بطاقة حمراء + `ABOVE MAX` + ⚠ على الصف).
-- **التباين (WCAG)**: فحص آلي على `style.css` — 32 زوجاً، **0 إخفاق مطلوب** (نص ≥ 4.5:1، عناصر ≥ 3:1) بعد تغيير الزر الرئيسي إلى `#2563EB`/`#1D4ED8`/`#1E40AF` ورفع `text-tertiary` إلى `#8A97AB`. التفاصيل والاستثناءات الزخرفية في `docs/VERIFICATION.md` §R4.3.
-
-**تحفظات صريحة:**
-- `docs/PARITY_AUDIT.md` **لقطة تاريخية** لحالة الفرع قبل جولة الإصلاحات؛ في أولها ملاحظة بالبنود التي عُولجت بعده. أما `docs/VERIFICATION.md` فيحتوي كل الجولات حتى **Round 4** — اعتمد آخر جولة (Round 4) للحالة الحالية.
-- `tests/differential.test.mjs` أصبح يُفشل التشغيل عند أي فرق غير مسموح (تحقق بإدخال فروق مفتعلة في نسخة مؤقتة)، و`tests/storageCompat.test.mjs` يعمل على صيغ v33 الحقيقية فقط.
-- التحقق أُجري على نفس الفرع بعد آخر تعديل؛ ومع ذلك **أعد `pnpm build && pnpm test` قبل أي نشر** لأن `dist/` غير متتبَّع في git.
-- لا يغطي التحقق أي حساب/بيانات إنتاج حقيقية.
+1. **`log`**: `SELECT` for reader and editor · `INSERT/PATCH/DELETE` for editor only (editing entries and recalculating intervals).
+2. **`user_roles`**: `SELECT` for the current user's row (`user_id = auth.uid()`).
+3. **`app_settings`**: `SELECT` for everyone to read `limits` · `UPSERT` (`on_conflict=key`) for editor only.
+4. **`timesheet`**: `SELECT/UPSERT/DELETE` restricted to the user themselves (`user_id = auth.uid()`).
 
 ---
 
-## 6. Open risks — مخاطر مفتوحة
+## 5. Verified — What Was Actually Verified
 
-| # | الخطر | الحالة عند كتابة هذا التقرير | المطلوب |
+Source: [`docs/VERIFICATION.md`](docs/VERIFICATION.md) (executed on `migration/vite-react-ts` on November 23, 2026).
+
+- **Typecheck**: `node node_modules/typescript/lib/tsc.js --noEmit` → **exit 0**, no diagnostics (`strict: true`).
+- **Tests**: `36 pass / 0 fail` (7 suites; including 5 for `decodeJwt` and 6 for the Service Worker) — this is the current count **after** rewriting `differential` (87 comparisons, 5 allowed differences pinned by value) and `storageCompat` (real v33 formats). `sw.test.mjs` checks `dist/sw.js`, so it was run **after** the build.
+- **Build**: `vite build` + `generate-sw.mjs` + `verify-dist.mjs` → **PASSED**, `dist verification PASSED`, and the SW (cache name changes with every build) contains **7 assets** after removing the `xlsx` chunk.
+- **Sizes (last documented build, round four)**: app JS 214.27 kB (gzip 68.82) · CSS 30.80 kB (gzip 7.14) · **no `xlsx` chunk** (it was 428.98 kB / 143.08 gzip) because the library is loaded from the CDN at export time.
+- **Behavioral**: **23/23** Playwright checks on the real build — 9 in Round 2 (session/exit/timesheet/`html.phone`/xlsx), 9 in Round 3/4 (L11, M11, M8, T7, M1, O7, C7, L6, T12), and 5 for the Service Worker upgrade from v33 to v34 on the same origin — details in `docs/VERIFICATION.md` §Round 2/3/4.
+- **CI**: the workflow steps were reproduced locally with pnpm 9.15.9 (frozen install + typecheck + build + verify-dist + test) → all exit 0. A real GitHub Actions run has not happened.
+- **Visual**: 42 screenshots (7 screens × 3 sizes: 390/820/1280) against a **fake Supabase backend**, 0 console/page errors in headless Chrome.
+- **TDS limits**: the argument order of `lim()` was fixed in `StatusGrid.tsx` and `LogList.tsx`; proven with before/after screenshots (red card + `ABOVE MAX` + ⚠ on the row).
+- **Contrast (WCAG)**: automated check on `style.css` — 32 pairs, **0 required failures** (text ≥ 4.5:1, elements ≥ 3:1) after changing the primary button to `#2563EB`/`#1D4ED8`/`#1E40AF` and raising `text-tertiary` to `#8A97AB`. Details and decorative exceptions in `docs/VERIFICATION.md` §R4.3.
+
+**Explicit caveats:**
+- `docs/PARITY_AUDIT.md` is a **historical snapshot** of the branch state before the fix rounds; it opens with a note listing the items addressed afterward. `docs/VERIFICATION.md` contains all rounds up to **Round 4** — rely on the latest round (Round 4) for the current state.
+- `tests/differential.test.mjs` now fails the run on any disallowed difference (verified by injecting artificial differences into a temporary copy), and `tests/storageCompat.test.mjs` runs on real v33 formats only.
+- Verification was performed on the same branch after the last change; nevertheless, **re-run `pnpm build && pnpm test` before any deployment** because `dist/` is untracked in git.
+- Verification does not cover any real account/production data.
+
+---
+
+## 6. Open Risks
+
+| # | Risk | Status at time of writing | Required |
 |---|---|---|---|
-| 1 | **كشف حدود TDS كان ميتاً** — `lim()` بوسائط مقلوبة في `StatusGrid`/`LogList` ⇒ لا لون أحمر ولا "above max" ولا ⚠ في السجل (خطر سلامة). | **أُصلح** في الترحيل، وأُثبت بلقطات شاشة على بيانات mock. | تحقق بشري ببيانات حقيقية + اختبار مكوّن (لا يوجد أي component test — C17). |
-| 2 | **سباق تعبئة نموذج الدوام (timesheet prefill)** — فتح "My timesheet" كان يملأ النموذج قبل وصول صفوف الشهر؛ حفظ يوم فارغ يكتب `null` فوق `check_in/check_out/bonus` ويمسح اليوم. | **عولج ومغطى**: `pendingFillRef` يعيد التعبئة بعد تحميل الشهر، وتغيير الشهر يعيد التعبئة، وفحوص Playwright T8/T9 تمر. | تحقق بحساب حقيقي على يوم محفوظ فعلياً. |
-| 3 | **فك JWT بلا padding** — `atob` مباشرة على حمولة JWT؛ الحمولات ذات الطول ≡1 (mod 4) ترمي استثناءً ويُلغى الحفظ بلا رسالة. | **عولج في المصدر**: `src/domain/jwt.ts` يضيف الحشو ويستخدمه `TimesheetView` و`AppContext`. لم يُختبر بتوكنات حقيقية. | حفظ دوام بتوكن حقيقي عدة مرات؛ ومنع أي `atob` مباشر جديد في المراجعة. |
-| 4 | **ملكية الخروج/قائمة الانتظار على أجهزة مشتركة** — legacy كان يحذّر ("N unsynced ستضيع — اضغط مرة أخرى") ثم يمسح القائمة. الترحيل أُعيد إليه التحذير ومسح القائمة (`Header` + `discardQueue`)، لكن **قرار من يملك قائمة الانتظار لم يُحسم**، وسيناريو دخول حساب آخر على نفس الجهاز لم يُختبر. | التحذير/المسح أُعيدا؛ **القرار مفتوح**. | قرار منتج: إما حذفها دائماً (كما legacy) أو ربطها بالمستخدم؛ واختبار جهاز مشترك بحسابين. |
-| 5 | **`xlsx` 0.18.5 CDN trust boundary** — أُعيد مسار cdnjs 0.18.5 مع SRI (لم يبقَ npm)، وهو ما يطلبه العقد؛ لكنه إصدار قديم من طرف ثالث، والـ CSP يسمح بـ `cdnjs`. لا يوجد مسار fallback بلا SRI: إذا فشل تحميل الـ CDN أو فحص التكامل يتحول التصدير إلى CSV. | **مفتوح (بصيغة trust boundary)** — المسار مغطى في Chromium: تحميل ببايتات الـ CDN الحقيقية مع فحص SRI ينتج `.xlsx`، وحجب الـ CDN ينتج `.csv`؛ لكنه على بايتات مُحاكاة لا على شبكة إنتاج. | اختبار التصدير على شبكة الإنتاج، وتقرير: هل 0.18.5 من cdnjs مقبول أمنياً أم يُرقّى إلى SheetJS أحدث مع تحديث SRI. |
-| 6 | **ترقية SW من `plantlog-v33`** — اختُبرت end-to-end في Chromium على نفس الأصل (legacy → React): الجلسة باقية، الطابور تزامن، كاش v33 اتمسح، وإعادة التحميل أوفلاين من الكاش الجديد (5/5). manifest/icons صارت stale-while-revalidate. | **مغطى في Chromium**. | تثبيت على جهاز حقيقي (iOS/Safari/Android) يعمل v33 ثم التحديث إلى v34. |
-| 7 | **`html.phone` bootstrap** — كان مفقوداً بالكامل (بند عقد صارم) وأُضيف `src/boot/phone.ts` كأول import في `main.tsx`. | **مغطى في Chromium**: فحص Playwright يتأكد من `html.phone` وتدرّج الخط عند طلب "نسخة سطح المكتب" (viewport 980 على شاشة 390). | فتحه على هاتف حقيقي. |
-| 8 | **النشر يدوي ومعاينة فقط** — أي push إلى `main` قد يعيد استبدال الموقع الحي؛ ومعاينة `gh-pages-preview` ليست مخدومة. | مضبوط: workflow يدوي، بلا `push`/`schedule`/`workflow_run`، والنشر إلى فرع منفصل بلا `CNAME`. | لا تُضِف trigger تلقائي، ولا تغيّر مصدر Pages إلى غير `main`. |
+| 1 | **TDS limit detection was dead** — `lim()` with swapped arguments in `StatusGrid`/`LogList` ⇒ no red color, no "above max", and no ⚠ in the log (safety risk). | **Fixed** in the migration, and proven with screenshots on mock data. | Human verification with real data + a component test (there is no component test at all — C17). |
+| 2 | **Timesheet prefill race** — opening "My timesheet" filled the form before the month's rows arrived; saving an empty day wrote `null` over `check_in/check_out/bonus` and wiped the day. | **Addressed and covered**: `pendingFillRef` refills after the month loads, changing the month refills, and Playwright checks T8/T9 pass. | Verification with a real account on a day that was actually saved. |
+| 3 | **JWT decoding without padding** — direct `atob` on the JWT payload; payloads with length ≡1 (mod 4) throw an exception and the save is canceled silently. | **Addressed in the source**: `src/domain/jwt.ts` adds padding and is used by `TimesheetView` and `AppContext`. Not tested with real tokens. | Save a timesheet entry with a real token several times; and block any new direct `atob` in review. |
+| 4 | **Logout/queue ownership on shared devices** — legacy used to warn ("N unsynced will be lost — press again") and then clear the queue. The migration restored the warning and the clearing (`Header` + `discardQueue`), but **the decision of who owns the queue was not settled**, and the scenario of another account logging in on the same device was not tested. | Warning/clearing restored; **decision open**. | Product decision: either always delete it (as in legacy) or tie it to the user; and test a shared device with two accounts. |
+| 5 | **`xlsx` 0.18.5 CDN trust boundary** — the cdnjs 0.18.5 path was restored with SRI (no longer npm), which is what the contract requires; but it is an old third-party version, and the CSP allows `cdnjs`. There is no fallback path without SRI: if the CDN load or the integrity check fails, the export falls back to CSV. | **Open (as a trust boundary)** — the path is covered in Chromium: loading with the real CDN bytes with an SRI check produces `.xlsx`, and blocking the CDN produces `.csv`; but on simulated bytes, not a production network. | Test the export on the production network, and decide: is 0.18.5 from cdnjs acceptable security-wise, or should it be upgraded to a newer SheetJS with an updated SRI. |
+| 6 | **SW upgrade from `plantlog-v33`** — tested end-to-end in Chromium on the same origin (legacy → React): session persists, queue synced, v33 cache deleted, and offline reload from the new cache (5/5). manifest/icons are now stale-while-revalidate. | **Covered in Chromium**. | Install on a real device (iOS/Safari/Android) running v33, then update to v34. |
+| 7 | **`html.phone` bootstrap** — was completely missing (a strict contract item) and `src/boot/phone.ts` was added as the first import in `main.tsx`. | **Covered in Chromium**: a Playwright check confirms `html.phone` and the font scaling when "desktop version" is requested (viewport 980 on a 390 screen). | Open it on a real phone. |
+| 8 | **Deployment is manual and preview-only** — any push to `main` could replace the live site again; and the `gh-pages-preview` preview is not served. | Controlled: manual workflow, no `push`/`schedule`/`workflow_run`, and deployment to a separate branch with no `CNAME`. | Do not add an automatic trigger, and do not change the Pages source to anything other than `main`. |
 
-**مخاطر/فجوات أخرى من التدقيق عولجت كلها ومغطاة الآن**: C7 (حماية الإطارات بـ `try/catch` وإخفاء المستند)، L6 (الانتقال ليوم الإدخال)، L11 (رسالة فشل الحذف)، M1 (ستايل صفوف History)، M8 (تعبئة الحاسبة مرة واحدة)، M11 (رسالة الحفظ الأوفلاين)، T7 (مزامنة الطابور من الـ poll)، O7 (نقطة الاتصال `live/err`)، T12 (`plantlog_sched` بـ `null`)، C11 (SWR لـ manifest/icons). الأدلة في `docs/VERIFICATION.md` Round 2/3/4. المتبقي الحقيقي هو ما لا يمكن اختباره هنا: حسابات/أجهزة/CI حقيقي، وLighthouse، وقرار ملكية قائمة الانتظار.
-
----
-
-## 7. Rollback — إجراء التراجع اليدوي
-
-الهدف: التأكد أن **`main` هو ما يخدم `panorama.qd.je`**، ثم إصلاح أجهزة الـ PWA.
-
-1. **تحقّق دون تغيير:** Settings → Pages → يجب أن يكون المصدر **Branch: `main` / `(root)`**. ما دام كذلك فلا شيء يستدعي التراجع — لا نشر حي يحدث تلقائياً من هذا الفرع.
-2. **التراجع عن معاينة:** المعاينة على `gh-pages-preview` غير مخدومة؛ لا حاجة لتراجع على الموقع (اختيارياً احذف الفرع).
-3. **مصدر Pages غُيِّر بالخطأ:** أعِده إلى **`main` / `(root)`** ثم Save، وانتظر النشر. صفحة فارغة = المصدر ما زال يشير إلى جذر فرع الترحيل.
-4. **استعادة آخر نشر ناجح:** إن كان مصدر Pages من نوع GitHub Actions → Actions → آخر تشغيل ناجح لـ «pages build and deployment» → Re-run. لو كان فرعاً، فالصفحات تُنشر من آخر commit على `main`؛ استرجاع commit يحتاج `git revert` على `main` (لا يُنفَّذ من هنا).
-5. **أجهزة الـ PWA:** العميل يبقى على **App Shell المخزّن** حتى يُثبِّت الـ Service Worker الجديد ويُنشّطه؛ الـ v33 في جذر legacy والـ v34 في `dist/`. أغلِق كل تبويبات التطبيق وأعد فتحه مرة/مرتين، أو **Clear site data** من DevTools، أو أعد تثبيت الـ PWA. (ترقية v33→v34 غير مختبرة على عميل حقيقي.)
-6. **وثّق** الحادث والقرار في هذا الملف.
-
-لا يكفي "إعادة رفع الملفات": ترتيب الخطوات (مصدر Pages → إعادة نشر → تنظيف الـ SW على الأجهزة) هو ما يمنع استمرار الصفحة الفارغة أو النسخة القديمة.
+**Other risks/gaps from the audit were all addressed and are now covered**: C7 (frame protection with `try/catch` and hiding the document), L6 (navigating to the entry day), L11 (delete-failure message), M1 (History row styling), M8 (calculator prefill once), M11 (offline save message), T7 (syncing the queue from the poll), O7 (`live/err` connection indicator), T12 (`plantlog_sched` with `null`), C11 (SWR for manifest/icons). Evidence is in `docs/VERIFICATION.md` Round 2/3/4. What truly remains is what can't be tested here: real accounts/devices/CI, Lighthouse, and the decision on queue ownership.
 
 ---
 
-## 8. What a human must test with real accounts (checklist)
+## 7. Rollback — Manual Rollback Procedure
 
-كل ما يلي **لم يُنفَّذ في هذه البيئة** (التحقق جرى على ردود mock وبيانات وهمية):
+Goal: make sure **`main` is what serves `panorama.qd.je`**, then repair the PWA devices.
 
-- [ ] تسجيل الدخول كـ **editor** وكـ **viewer**، ورفض حساب غير مُفعَّل (role gate) برسالة واضحة.
-- [ ] **refresh token منتهي/ملغى**: هل يعود للتسجيل أم يعلق في نسخة "offline"؟ (A8).
-- [ ] **بدء بارد بلا إنترنت وبلا كاش**: هل تبقى الجلسة أم يُطرد المستخدم؟ (A9).
-- [ ] إضافة/تعديل/حذف إدخالات، والتحقق من **قائمة الانتظار** و"Waiting to sync"، ثم إعادة المزامنة عند عودة الشبكة.
-- [ ] **حدود TDS**: إدخال أعلى من `max` وأدنى من `min` ⇒ بطاقة حمراء + "above max / below min" + ⚠ على الصف.
-- [ ] **الدوام**: فتح يوم محفوظ ثم الحفظ بلا تعديل (يجب ألا يمسح البيانات)؛ تغيير الشهر؛ حفظ offline ثم مزامنة؛ **حفظ بتوكن حقيقي** (اختبار padding).
-- [ ] **الخروج مع إدخالات غير مُزامنة**: التحذير ثم مسح القائمة؛ ثم تسجيل حساب آخر على نفس الجهاز (لا تسريب/رفع تحت الحساب الخاطئ).
-- [ ] تصدير **XLSX** (تحميل cdnjs + فحص SRI) و**PNG** (Line Sample) و**CSV** fallback، والتحقق من الأعمدة وأسماء الملفات، وسلوك التصدير عند حجب الـ CDN.
-- [ ] **PWA على جهاز مثبّت v33**: التحديث إلى v34، ومراقبة التنشيط والكاش (أغلق كل التبويبات).
-- [ ] تركيب PWA على iOS/Android وتخطيط الهاتف/التابلت، وسلوك `html.phone`.
-- [ ] **RLS**: viewer لا يمكنه INSERT/PATCH/DELETE، والدوام لا يُقرأ إلا لصاحبه.
-- [ ] تشغيل workflow المعاينة يدوياً على فرع/نسخة تجريبية والتأكد أن **الموقع المباشر لم يتغيّر**.
+1. **Verify without changing anything:** Settings → Pages → the source must be **Branch: `main` / `(root)`**. As long as it is, nothing calls for a rollback — no live deployment happens automatically from this branch.
+2. **Rolling back a preview:** the preview on `gh-pages-preview` is not served; no rollback is needed on the site (optionally delete the branch).
+3. **The Pages source was changed by mistake:** set it back to **`main` / `(root)`** then Save, and wait for the deployment. A blank page = the source still points to the root of the migration branch.
+4. **Restoring the last successful deployment:** if the Pages source is of type GitHub Actions → Actions → the last successful run of "pages build and deployment" → Re-run. If it is a branch, the pages are published from the last commit on `main`; restoring a commit requires a `git revert` on `main` (not done from here).
+5. **PWA devices:** the client stays on the **cached App Shell** until the new Service Worker installs and activates; v33 is in the legacy root and v34 is in `dist/`. Close all app tabs and reopen the app once or twice, or **Clear site data** from DevTools, or reinstall the PWA. (The v33→v34 upgrade is untested on a real client.)
+6. **Document** the incident and the decision in this file.
+
+"Re-uploading the files" is not enough: the order of the steps (Pages source → redeploy → clean up the SW on devices) is what prevents the blank page or the old version from persisting.
 
 ---
 
+## 8. What a Human Must Test with Real Accounts (checklist)
 
-## 9. ما لم يُنفَّذ في هذه البيئة (Not run in this environment)
+None of the following was **executed in this environment** (verification ran on mock responses and fake data):
 
-- أي **نشر** أو دفع (push) — بما في ذلك تشغيل الـ workflow الجديد في GitHub Actions (لم يُنفَّذ ولا مرة).
-- **تشغيل GitHub Actions فعلياً** (الـ runner و`checkout`/`setup-node`/`upload-artifact`/`gh-pages`). خطوات الـ workflow أُعيد تمثيلها محلياً بـ **pnpm 9.15.9** على نسخة نظيفة: `install --frozen-lockfile` + typecheck + build + verify-dist + test → كلها exit 0.
-- `pnpm install` على نظام تشغيل آخر (Linux/macOS) — كل التشغيل محلي على Windows.
-- **Lighthouse** (أداء/إتاحة/PWA installability).
-- **e2e على backend حقيقي**: فحوص Playwright (23 فحصاً) تعمل على ردود mock؛ أدواتها في `.tools/visual` خارج المستودع وليست جزءاً من الـ CI (C15).
-- **حسابات Supabase حقيقية** أو بيانات إنتاج، أو استدعاءات RLS الفعلية.
-- تصدير XLSX/PNG في متصفح حقيقي، وإعادة تشغيل offline→online على جهاز حقيقي.
-- **ترقية SW على Safari/Firefox أو جهاز حقيقي** (تمت في Chromium فقط).
+- [ ] Log in as **editor** and as **viewer**, and rejection of an inactive account (role gate) with a clear message.
+- [ ] **Expired/revoked refresh token**: does it return to login or get stuck in an "offline" version? (A8).
+- [ ] **Cold start with no internet and no cache**: does the session persist or is the user kicked out? (A9).
+- [ ] Add/edit/delete entries, and verify the **queue** and "Waiting to sync", then re-sync when the network returns.
+- [ ] **TDS limits**: enter a value above `max` and below `min` ⇒ red card + "above max / below min" + ⚠ on the row.
+- [ ] **Timesheet**: open a saved day and then save without changes (it must not wipe the data); change the month; save offline then sync; **save with a real token** (padding test).
+- [ ] **Logout with unsynced entries**: the warning then clearing the queue; then log in with another account on the same device (no leak/upload under the wrong account).
+- [ ] Export **XLSX** (cdnjs load + SRI check), **PNG** (Line Sample), and the **CSV** fallback; verify the columns and file names, and the export behavior when the CDN is blocked.
+- [ ] **PWA on a device with v33 installed**: update to v34, and observe activation and the cache (close all tabs).
+- [ ] Install the PWA on iOS/Android and check the phone/tablet layout and the `html.phone` behavior.
+- [ ] **RLS**: a viewer cannot INSERT/PATCH/DELETE, and the timesheet is readable only by its owner.
+- [ ] Run the preview workflow manually on a test branch/version and confirm that the **live site did not change**.
+
+---
+
+## 9. What Was Not Run in This Environment
+
+- Any **deployment** or push — including running the new workflow in GitHub Actions (it has never been executed, not even once).
+- **Actually running GitHub Actions** (the runner and `checkout`/`setup-node`/`upload-artifact`/`gh-pages`). The workflow steps were reproduced locally with **pnpm 9.15.9** on a clean copy: `install --frozen-lockfile` + typecheck + build + verify-dist + test → all exit 0.
+- `pnpm install` on another operating system (Linux/macOS) — everything was run locally on Windows.
+- **Lighthouse** (performance/accessibility/PWA installability).
+- **e2e on a real backend**: the Playwright checks (23 checks) run on mock responses; their tooling is in `.tools/visual` outside the repository and is not part of CI (C15).
+- **Real Supabase accounts** or production data, or actual RLS calls.
+- XLSX/PNG export in a real browser, and an offline→online re-run on a real device.
+- **SW upgrade on Safari/Firefox or a real device** (done in Chromium only).
 - **Mobile Safari / Android WebView.**
-- أي أدلة بصرية بعد تغييرات التباين الأخيرة (اللقطات الـ42 سبقت تغيير ألوان الزر/`text-tertiary`).
+- Any visual evidence after the latest contrast changes (the 42 screenshots predate the button/`text-tertiary` color change).
 
 ---
 
-## 10. سجل التغييرات بعد هذا التقرير (Post-report changes)
+## 10. Post-Report Changes Log
 
-كل ما يلي نُفِّذ على نفس الفرع ولم يُنشر، والأدلة في `docs/VERIFICATION.md`:
-- **Round 2**: الجلسة A8/A9/A10/A11، تحذير الخروج ومسح القائمة، T8/T9/T10، `html.phone`، `xlsx` من CDN بـ SRI، جعل `differential` يُفشل، وصيغ v33 الحقيقية في `storageCompat`.
-- **Round 3**: L11/M11/M8/T7/M1/O7/C7/C11، حذف ملفات v33 من الجذر (بقيت في `legacy/` فقط)، اختبار ترقية SW من v33 إلى v34، ومحاكاة CI بـ pnpm 9.
-- **Round 4**: L6/T12 وفحص تباين WCAG (تعديل ألوان الزر الرئيسي و`text-tertiary`).
+All of the following were executed on the same branch and not published; the evidence is in `docs/VERIFICATION.md`:
+- **Round 2**: session A8/A9/A10/A11, the exit warning and queue clearing, T8/T9/T10, `html.phone`, `xlsx` from CDN with SRI, making `differential` fail, and real v33 formats in `storageCompat`.
+- **Round 3**: L11/M11/M8/T7/M1/O7/C7/C11, deleting the v33 files from the root (they remain only in `legacy/`), an SW upgrade test from v33 to v34, and a CI simulation with pnpm 9.
+- **Round 4**: L6/T12 and the WCAG contrast check (adjusting the primary button and `text-tertiary` colors).
