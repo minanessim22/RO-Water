@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../store/AppContext.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 export interface HeaderProps {
   navOpen: boolean;
@@ -77,6 +78,8 @@ export const Header: React.FC<HeaderProps> = ({ navOpen, onToggleNav }) => {
           <div className="sub2">Panorama Factory Station · Shift Log</div>
         </div>
       </div>
+
+      <ThemeToggle compact />
     </header>
   );
 };

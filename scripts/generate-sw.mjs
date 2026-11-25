@@ -18,6 +18,10 @@ export function generateServiceWorker() {
     '/manifest.webmanifest',
     '/icon-192.png',
     '/icon-512.png',
+    // Self-hosted fonts: the PWA must render offline without any CDN request.
+    '/fonts/inter-latin.woff2',
+    '/fonts/cairo-arabic.woff2',
+    '/fonts/cairo-latin.woff2',
   ]);
 
   for (const item of Object.values(manifest)) {

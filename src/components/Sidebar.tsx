@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store/AppContext.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 interface NavItemProps {
   id: string;
@@ -214,6 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
         </div>
 
         <div className="side-foot">
+          <ThemeToggle />
           <div className="side-profile">
             <span className="side-avatar" id="sideInitials" aria-hidden="true">
               {userInitials}

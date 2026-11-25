@@ -101,9 +101,15 @@ test('install precaches the generated shell and activate purges every other cach
   assert.ok(cacheName, 'a v34 cache must be created');
   assert.ok(namesAfterInstall.includes('plantlog-v33'), 'v33 is only purged on activate, not on install');
   const entries = Array.from(cachesStore.get(cacheName).keys());
-  assert.equal(entries.length, 7, 'precache list is the shell + hashed assets');
+  // shell (5) + hashed JS/CSS (2) + the three self-hosted woff2 fonts
+  const fonts = ['/fonts/inter-latin.woff2', '/fonts/cairo-arabic.woff2', '/fonts/cairo-latin.woff2'];
+  assert.equal(entries.length, 7 + fonts.length, 'precache list is the shell + hashed assets + local fonts');
   assert.ok(entries.includes(assetName('.js')), 'hashed JS must be precached');
   assert.ok(entries.includes(assetName('.css')), 'hashed CSS must be precached');
+  assert.ok(
+    fonts.every((f) => entries.includes(f)),
+    'the self-hosted fonts must be precached so the UI renders offline'
+  );
   assert.ok(!entries.some((e) => e.includes('xlsx')), 'xlsx must not be precached');
 
   const activate = event();

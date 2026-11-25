@@ -26,6 +26,9 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 
 ## Interface
 
+- `ThemeToggle` (`{ compact }`) — dark/light switch; the stored choice wins and
+  the system preference is followed live when nothing is stored
+  `[src/components/ThemeToggle.tsx:ThemeToggle]`.
 - `Header` (`{ navOpen, onToggleNav }`) — phone-only top bar: hamburger, brand
   lockup and the scroll-away behaviour; it renders no navigation of its own
   `[src/components/Header.tsx:Header]`.

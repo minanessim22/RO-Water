@@ -1,5 +1,6 @@
-// Must stay the first import: sets html.phone and the root font-size before
-// React renders (the CSP forbids an inline bootstrap script).
+// Must stay the first imports: both set document-level state before React
+// renders and before the stylesheet matters (the CSP forbids inline scripts).
+import './boot/theme.ts';
 import './boot/phone.ts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
