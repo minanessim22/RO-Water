@@ -1,55 +1,54 @@
 # Panorama Factory Station · Shift Log
-## محطة مصنع بانوراما — سجل الوردية
 
-تطبيق ويب تقدمي (PWA) للعمل بدون إنترنت (Offline-First) لمتابعة محطة معالجة المياه الصناعية، وتسجيل الورديات والتحاليل وخزانات المياه وساعات العمل.
+An offline-first Progressive Web App (PWA) for monitoring an industrial water treatment station, logging shifts, lab analyses, water tanks, and working hours.
 
-هذا المستودع يحوي **ترحيلاً قيد التنفيذ** للتطبيق من Vanilla JS/HTML إلى **Vite 5 + React 18 + TypeScript (Strict Mode)**.
+This repository contains an **in-progress migration** of the app from Vanilla JS/HTML to **Vite 5 + React 18 + TypeScript (Strict Mode)**.
 
-> **حالة النشر (Deployment status) — 24 نوفمبر 2026**
+> **Deployment status — November 24, 2026**
 >
-> - فرع **`main` هو المشروع الرسمي** الآن (Vite 5 + React 18 + TypeScript). الموقع المباشر **`https://panorama.qd.je`** يُنشر من **`dist/`** عبر GitHub Actions (Pages source = GitHub Actions)، والبناء الحي مطابق لشجرة `main`.
-> - نسخة **v33** محفوظة كاملة في `legacy/` + `public/`، وكذلك في الوسم `v33-live-backup` والفرع `legacy/v33-backup` للرجوع السريع.
-> - النشر **يدوي فقط** عبر `.github/workflows/deploy.yml` (trigger وحيد `workflow_dispatch`): `target=new` ينشر نسخة React من `dist/`، و`target=legacy` يعيد v33 من `legacy/`+`public/` (مسار التراجع). لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run`.
-> - جذر الفرع يحتوي `index.html` يشير إلى `/src/main.tsx`؛ خدمة **جذر الفرع** عبر Pages تنتج صفحة فارغة. تُخدَم **`dist/`** فقط.
+> - The **`main` branch is now the official project** (Vite 5 + React 18 + TypeScript). The live site **`https://panorama.qd.je`** is deployed from **`dist/`** via GitHub Actions (Pages source = GitHub Actions), and the live build matches the `main` tree.
+> - Version **v33** is fully preserved in `legacy/` + `public/`, as well as in the tag `v33-live-backup` and the branch `legacy/v33-backup` for quick rollback.
+> - Deployment is **manual only** via `.github/workflows/deploy.yml` (the only trigger is `workflow_dispatch`): `target=new` publishes the React build from `dist/`, and `target=legacy` restores v33 from `legacy/` + `public/` (the rollback path). No `push`, `pull_request`, `schedule`, or `workflow_run`.
+> - The branch root contains an `index.html` that points to `/src/main.tsx`; serving the **branch root** via Pages produces a blank page. Only **`dist/`** is served.
 
 ---
 
-## 🛠️ بنيان المشروع (Architecture)
+## 🛠️ Project Structure (Architecture)
 
 ```
 RO-Water/
 ├── src/
-│   ├── api/             # عميل Supabase REST الآمن ومزامنة الجلسات
-│   ├── boot/            # تهيئة أولية قبل أول paint (phone.ts)
-│   ├── domain/          # منطق الأعمال الصافي (Business Logic) ومغطى جزئياً بـ Unit Tests
-│   │   ├── types.ts           # جميع الأنواع والواجهات (TypeScript Interfaces)
-│   │   ├── arabicNum.ts       # معالجة الأرقام العربية والمشرقية (٠-٩)
-│   │   ├── tz.ts              # توقيت القاهرة الصارم (Africa/Cairo)
-│   │   ├── limits.ts          # حدود ومعايير TDS والتنبيهات
-│   │   ├── tanks.ts           # محاكاة مستويات الخزانات وتدفق المياه
-│   │   ├── buildMsg.ts        # بناء نصوص الأحداث التلقائية
-│   │   ├── blendCalc.ts       # حاسبة الخلط الدقيقة
-│   │   └── timesheetCalc.ts   # حسابات أوقات الدوام والتأخير والإضافي
-│   ├── offline/         # محرك المزامنة وإدارة localStorage
-│   ├── store/           # حالة التطبيق الموحدة (AppContext) عبر React Context
-│   ├── components/      # مكونات واجهة المستخدم (UI Components)
-│   │   ├── modals/            # النوافذ المنبثقة المبنية على Native <dialog>
-│   │   ├── views/             # شاشات الدخول، التحاليل، الحاسبة، دفتر الحضور، ولوحة التحليلات
-│   │   └── charts/            # رسوم SVG خالية من المكتبات (مساحة، أعمدة، خريطة حرارية، خط مكثّف)
-│   ├── export/          # تصدير Excel (xlsx من CDN بـ SRI عند التصدير) و CSV وصور PNG
-│   ├── App.tsx          # المكون الجذري وتوجيه الشاشات
-│   └── main.tsx         # نقطة الدخول وحماية الإطارات (Clickjacking)
+│   ├── api/             # Secure Supabase REST client and session sync
+│   ├── boot/            # Early initialization before first paint (phone.ts)
+│   ├── domain/          # Pure business logic, partially covered by unit tests
+│   │   ├── types.ts           # All types and interfaces (TypeScript Interfaces)
+│   │   ├── arabicNum.ts       # Arabic and Eastern Arabic numeral handling (٠-٩)
+│   │   ├── tz.ts              # Strict Cairo time (Africa/Cairo)
+│   │   ├── limits.ts          # TDS limits, thresholds, and alerts
+│   │   ├── tanks.ts           # Tank level and water flow simulation
+│   │   ├── buildMsg.ts        # Building automatic event messages
+│   │   ├── blendCalc.ts       # Precise blend calculator
+│   │   └── timesheetCalc.ts   # Attendance, lateness, and overtime calculations
+│   ├── offline/         # Sync engine and localStorage management
+│   ├── store/           # Unified app state (AppContext) via React Context
+│   ├── components/      # UI components
+│   │   ├── modals/            # Pop-ups built on native <dialog>
+│   │   ├── views/             # Login, analyses, calculator, timesheet, and analytics dashboard screens
+│   │   └── charts/            # Library-free SVG charts (area, bar, heatmap, sparkline)
+│   ├── export/          # Excel export (xlsx from CDN with SRI at export time), CSV, and PNG images
+│   ├── App.tsx          # Root component and screen routing
+│   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 62 اختباراً: 54 Domain في 9 ملفات + 6 SW + differential + storageCompat
+├── tests/               # 62 tests: 54 Domain in 9 files + 6 SW + differential + storageCompat
 ├── docs/                # PARITY_AUDIT · VERIFICATION · DESIGN_ALIGNMENT
-├── legacy/              # نسخة v33 الأصلية الوحيدة (app.js · index.html · style.css · sw.js)
-├── public/              # الأصول المخدومة: CNAME · manifest.webmanifest · icon-192/512.png
-├── dist/                # ⚠️ ناتج بناء مولّد وغير مُتتبَّع في git (gitignored)
-├── style.css            # نظام التصميم Obsidian Telemetry (أعيدت كتابته — انظر docs/DESIGN_ALIGNMENT.md)
-└── index.html           # نقطة دخول Vite (ليست صفحة قابلة للنشر مباشرة)
+├── legacy/              # The only original v33 copy (app.js · index.html · style.css · sw.js)
+├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png
+├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
+├── style.css            # "Obsidian Telemetry" design system (rewritten — see docs/DESIGN_ALIGNMENT.md)
+└── index.html           # Vite entry point (not a directly deployable page)
 ```
 
-`dist/sw.js` هو الـ Service Worker `plantlog-v34-<hash>`، يُولَّد وقت البناء عبر `scripts/generate-sw.mjs`. **لا يوجد `sw.js` ولا `app.js` في جذر المستودع:** نسخة v33 في `legacy/` فقط، والأصول المخدومة (CNAME والأيقونات وmanifest) في `public/` وينسخها Vite إلى `dist/`.
+`dist/sw.js` is the Service Worker `plantlog-v34-<hash>`, generated at build time by `scripts/generate-sw.mjs`. **There is no `sw.js` or `app.js` in the repository root:** the v33 version lives only in `legacy/`, and the served assets (CNAME, icons, manifest) live in `public/`, which Vite copies into `dist/`.
 
 ---
 
@@ -91,183 +90,183 @@ Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/
 
 ---
 
-## ✅ المتطلبات المسبقة (Prerequisites)
+## ✅ Prerequisites
 
-- **Node.js 22+** (تم التحقق على Node v24.21.0 — انظر [`docs/VERIFICATION.md`](docs/VERIFICATION.md)).
-- **pnpm 9+** — الـ lockfile المعتمد هو `pnpm-lock.yaml` (lockfileVersion 9.0).
-- متصفح حديث (Chrome/Edge/Safari) للـ PWA.
-- لا تحتاج إلى تثبيت أي شيء عالمياً غير pnpm.
+- **Node.js 22+** (verified on Node v24.21.0 — see [`docs/VERIFICATION.md`](docs/VERIFICATION.md)).
+- **pnpm 9+** — the authoritative lockfile is `pnpm-lock.yaml` (lockfileVersion 9.0).
+- A modern browser (Chrome/Edge/Safari) for the PWA.
+- You don't need to install anything globally except pnpm.
 
-> `package-lock.json` موجود لكنه **قديم** (سبق إضافة `rollup`/`postcss`/`@rollup/rollup-win32-x64-msvc`) ولا يُستخدم. لا تستخدم `npm ci` — قد يفشل أو يثبّت شجرة ناقصة.
+> `package-lock.json` exists but is **stale** (it predates the addition of `rollup`/`postcss`/`@rollup/rollup-win32-x64-msvc`) and is not used. Do not use `npm ci` — it may fail or install an incomplete tree.
 
 ---
 
-## 📦 التثبيت (Install)
+## 📦 Install
 
-الأمر الذي نجح فعلياً على بيئة التحقق:
+The command that actually worked in the verification environment:
 
 ```bash
 pnpm install --node-linker=hoisted --shamefully-hoist
 ```
 
-- `.npmrc` في المستودع يحتوي `node-linker=hoisted` مسبقاً.
-- `pnpm install` الافتراضي (أو `npm ci`) أعطى شجرة **ناقصة** هنا (rollup / postcss / @esbuild/win32-x64 / @rollup/rollup-win32-x64-msvc) وفشل `vite build` بعده. التفاصيل في [`docs/VERIFICATION.md`](docs/VERIFICATION.md) → §1.
-- سكربت `postinstall` (`scripts/patch-android.mjs`) يتخطى نفسه تلقائياً على غير Android.
+- The repository's `.npmrc` already contains `node-linker=hoisted`.
+- A default `pnpm install` (or `npm ci`) produced an **incomplete** tree here (rollup / postcss / @esbuild/win32-x64 / @rollup/rollup-win32-x64-msvc), and `vite build` failed afterward. Details in [`docs/VERIFICATION.md`](docs/VERIFICATION.md) → §1.
+- The `postinstall` script (`scripts/patch-android.mjs`) automatically skips itself on non-Android systems.
 
 ---
 
-## 🚀 الأوامر (Scripts)
+## 🚀 Scripts
 
-| الأمر | ما يفعله |
+| Command | What it does |
 |---|---|
-| `pnpm dev` | خادم التطوير على `http://127.0.0.1:5173` |
-| `pnpm typecheck` | فحص الأنواع `tsc --noEmit` (strict) |
-| `pnpm build` | `tsc` + `vite build` + توليد `dist/sw.js` + `verify-dist` |
-| `pnpm preview` | معاينة `dist/` المبنية على `http://127.0.0.1:4173` |
-| `pnpm test` | 26 اختباراً وقت التحقق (23 Domain في 7 ملفات + SW + differential + storageCompat) |
-| `pnpm preview:local` | خادم محلي بديل من `scripts/test-server.mjs` |
+| `pnpm dev` | Development server at `http://127.0.0.1:5173` |
+| `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
+| `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
+| `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
+| `pnpm test` | 26 tests at verification time (23 Domain in 7 files + SW + differential + storageCompat) |
+| `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
-> `pnpm test` يشغّل `tests/sw.test.mjs` الذي يفحص `dist/sw.js`، لذلك **يجب بناء `dist/` قبل تشغيل الاختبارات كاملة**.
-> `tests/differential.test.mjs` يقارن مع `legacy/app.js`: بحسب `docs/VERIFICATION.md` كان يطبع 5 فروقات ويخرج بالكود 0؛ بعد ذلك عُدِّل ليُفشل عند أي فرق **غير مسموح** (الـ 5 صارت مسجّلة كفروقات مسموحة). إذا شغّلت الاختبارات اليوم فاعتبر أي فشل في هذا الملف إشارة حقيقية.
+> `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.
+> `tests/differential.test.mjs` compares against `legacy/app.js`: according to `docs/VERIFICATION.md`, it used to print 5 differences and exit with code 0; it was later changed to fail on any **disallowed** difference (the 5 are now recorded as allowed differences). If you run the tests today, treat any failure in this file as a real signal.
 
 ---
 
-## 💻 التشغيل محلياً (Run locally)
+## 💻 Run Locally
 
 ```bash
 pnpm install --node-linker=hoisted --shamefully-hoist
 pnpm dev
-# افتح http://127.0.0.1:5173
+# Open http://127.0.0.1:5173
 ```
 
-لمعاينة **نسخة الإنتاج** كما ستُنشر:
+To preview the **production build** as it will be deployed:
 
 ```bash
 pnpm build
 pnpm preview   # http://127.0.0.1:4173
 ```
 
-ملاحظات:
-- التطبيق يحتاج اتصالاً بـ Supabase (`connect-src` داخل CSP في `index.html`) أو بيانات مخزّنة مسبقاً في `localStorage`؛ بدون ذلك سيقف على شاشة الدخول.
-- **لا تستخدم حساب إنتاج حقيقي للاختبار**؛ كل الاختبارات الموثقة جرت على ردود mock.
-- `pnpm build` يعيد كتابة `dist/` بالكامل ويولّد `dist/sw.js` جديداً — لا تعتمد على `dist/` قديم في git (غير مُتتبَّع).
+Notes:
+- The app needs a connection to Supabase (`connect-src` in the CSP in `index.html`) or data previously stored in `localStorage`; without either, it will stay on the login screen.
+- **Do not use a real production account for testing**; all documented tests were run against mock responses.
+- `pnpm build` fully rewrites `dist/` and generates a fresh `dist/sw.js` — don't rely on an old `dist/` (it is untracked in git).
 
 ---
 
-## 🔎 ما تم التحقق منه فعلياً (Verified)
+## 🔎 What Was Actually Verified
 
-بتاريخ 23 نوفمبر 2026، ووفق [`docs/VERIFICATION.md`](docs/VERIFICATION.md):
+As of November 23, 2026, according to [`docs/VERIFICATION.md`](docs/VERIFICATION.md):
 
-- `tsc --noEmit` → **exit 0** بلا تشخيصات (`strict: true`).
-- الاختبارات → **36 pass / 0 fail** (28 Domain في 8 ملفات منها `jwt.test.ts` + 6 اختبارات لـ `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
-- البناء → **PASSED**، `dist verification PASSED`، والـ SW يُولَّد لكل بناء (اسم الكاش يتغيّر مع الـ hash، مثلًا `plantlog-v34-<hash>`) ويحتوي **7 أصول precached** بعد إزالة chunk `xlsx`.
-- أحجام الحزمة (آخر بناء موثّق، الجولة الثالثة): app JS **214.24 kB** (gzip 68.81)، CSS **30.72 kB** (gzip 7.11)، **بلا أي chunk لـ `xlsx`** (كان 428.98 kB) — المكتبة تُحمَّل من cdnjs عند التصدير فقط.
-- 42 لقطة شاشة (بعد/قبل) على 3 مقاسات و0 أخطاء console/page في Chrome headless، على خلفية Supabase وهمية (اللقطات **قبل** تعديلات التباين الأخيرة).
-- **فحص تباين WCAG آلي** على `style.css`: 32 زوجاً، **0 إخفاق مطلوب** — نص ≥ 4.5:1 وعناصر واجهة ≥ 3:1 (بعد تغيير ألوان الزر الرئيسي و`text-tertiary`).
-- **23/23 فحصاً سلوكياً** على البناء الفعلي (Playwright): 9 في الجولة الثانية (A8/A9/A10، تحذير الخروج، T8/T9، `html.phone`، xlsx عبر CDN مع SRI ثم CSV عند الحجب) + 7 في الجولة الثالثة (L11, M11, M8, T7, M1, O7, C7) + 5 لترقية الـ Service Worker (v33 → v34 بنفس الأصل: الجلسة باقية، الطابور اتزامن، الكاش بيخدم أوفلاين، وكاش v33 اتمسح).
+- `tsc --noEmit` → **exit 0** with no diagnostics (`strict: true`).
+- Tests → **36 pass / 0 fail** (28 Domain in 8 files including `jwt.test.ts` + 6 tests in `sw.test.mjs` + `differential.test.mjs` + `storageCompat.test.mjs`).
+- Build → **PASSED**, `dist verification PASSED`, and the SW is generated on every build (the cache name changes with the hash, e.g. `plantlog-v34-<hash>`) and contains **7 precached assets** after the `xlsx` chunk was removed.
+- Bundle sizes (last documented build, round three): app JS **214.24 kB** (gzip 68.81), CSS **30.72 kB** (gzip 7.11), with **no `xlsx` chunk** (it was 428.98 kB) — the library is loaded from cdnjs at export time only.
+- 42 screenshots (before/after) at 3 sizes and 0 console/page errors in headless Chrome, against a fake Supabase backend (the screenshots were taken **before** the latest contrast adjustments).
+- **Automated WCAG contrast check** on `style.css`: 32 pairs, **0 required failures** — text ≥ 4.5:1 and UI elements ≥ 3:1 (after changing the primary button colors and `text-tertiary`).
+- **23/23 behavioral checks** on the actual build (Playwright): 9 in round two (A8/A9/A10, exit warning, T8/T9, `html.phone`, xlsx via CDN with SRI then CSV fallback when blocked) + 7 in round three (L11, M11, M8, T7, M1, O7, C7) + 5 for the Service Worker upgrade (v33 → v34 on the same origin: the session persists, the queue synced, the cache serves offline, and the v33 cache was deleted).
 
-> ℹ️ `docs/PARITY_AUDIT.md` **لقطة تاريخية** لحالة الفرع قبل جولات الإصلاح؛ في أولها ملاحظة بالبنود التي عُولجت. سجل الجولات (قبل/بعد) في `docs/VERIFICATION.md` (أقسام **Round 2** و**Round 3**).
+> ℹ️ `docs/PARITY_AUDIT.md` is a **historical snapshot** of the branch state before the fix rounds; it opens with a note listing the items that have since been addressed. The round log (before/after) is in `docs/VERIFICATION.md` (sections **Round 2** and **Round 3**).
 
-- **إعادة تمثيل CI محلياً** بـ **pnpm 9.15.9** (نفس النسخة المثبتة في الـ workflow): `pnpm install --frozen-lockfile` → typecheck → build → verify-dist → test كلها exit 0. ده يثبت توافق الـ lockfile مع pnpm 9، لكنه **مش** تشغيل GitHub Actions حقيقي.
+- **Local CI reproduction** with **pnpm 9.15.9** (the same version pinned in the workflow): `pnpm install --frozen-lockfile` → typecheck → build → verify-dist → test all exit 0. This proves the lockfile is compatible with pnpm 9, but it is **not** a real GitHub Actions run.
 
-**لم يُنفَّذ** (لا تعتبره أخضر): Lighthouse، حسابات Supabase حقيقية/RLS، تصدير PNG في متصفح حقيقي، ترقية SW على Safari/Firefox أو جهاز حقيقي، تشغيل GitHub Actions فعلياً، وأي نشر على Pages.
+**Not executed** (do not treat as green): Lighthouse, real Supabase accounts/RLS, PNG export in a real browser, SW upgrade on Safari/Firefox or a real device, an actual GitHub Actions run, and any deployment to Pages.
 
 ---
 
-## 🧾 المستندات المرجعية (Docs)
+## 🧾 Reference Documents (Docs)
 
-| الملف | ماذا يحتوي |
+| File | What it contains |
 |---|---|
-| [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | تدقيق مطابقة 95 بنداً بين `legacy/app.js` (v33) والنسخة React: 61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED، مع الأدلة والملفات والأسطر. |
-| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | سجل ما نُفِّذ فعلاً في كل جولة (typecheck، 36 اختبار، بناء + verify-dist، 42 لقطة شاشة، 21 فحص Playwright، ترقية SW، محاكاة CI بـ pnpm 9) وما **لم** يُنفَّذ. |
-| [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md) | كيف طُبِّق نظام التصميم "Obsidian Telemetry" على نسخة React، والانحرافات المقصودة عن المواصفة، وما لم يتغيّر من سلوك. |
+| [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | A parity audit of 95 items between `legacy/app.js` (v33) and the React version: 61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED, with evidence, files, and line numbers. |
+| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | A log of what was actually executed in each round (typecheck, 36 tests, build + verify-dist, 42 screenshots, 21 Playwright checks, SW upgrade, CI simulation with pnpm 9) and what was **not** executed. |
+| [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md) | How the "Obsidian Telemetry" design system was applied to the React version, the intentional deviations from the spec, and what behavior did not change. |
 
 ---
 
-## 🚢 النشر على GitHub Pages (يدوي فقط — manual only)
+## 🚢 Deploying to GitHub Pages (manual only)
 
-الـ workflow: **Actions → «Deploy to GitHub Pages (manual only)» → Run workflow**. الـ trigger الوحيد هو `workflow_dispatch` — لا `push` ولا `pull_request` ولا `schedule` ولا `workflow_run`.
+The workflow: **Actions → "Deploy to GitHub Pages (manual only)" → Run workflow**. The only trigger is `workflow_dispatch` — no `push`, `pull_request`, `schedule`, or `workflow_run`.
 
-المدخلات:
-- `target` (مطلوب): `new` = بناء نسخة React ونشرها · `legacy` = نشر نسخة v33 من `legacy/` و`public/` **بدون build** (مسار التراجع).
-- `ref` (اختياري): فرع / وسم / commit للبناء منه؛ الافتراضي هو الـ commit الذي بدأ منه التشغيل.
+Inputs:
+- `target` (required): `new` = build and publish the React version · `legacy` = publish v33 from `legacy/` and `public/` **without a build** (the rollback path).
+- `ref` (optional): a branch / tag / commit to build from; the default is the commit the run was started from.
 
-### target=new — بناء ونشر نسخة React
+### target=new — build and publish the React version
 
-بالترتيب:
-1. `actions/checkout` (على `ref` إن مُرِّر) ← `pnpm/action-setup` (pnpm 9) ← `actions/setup-node` (Node 22، cache: pnpm).
+In order:
+1. `actions/checkout` (at `ref` if provided) → `pnpm/action-setup` (pnpm 9) → `actions/setup-node` (Node 22, cache: pnpm).
 2. `pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist`
 3. `pnpm run typecheck`
 4. `pnpm run build`
 5. `pnpm test`
-6. **تحقق قبل الرفع (يفشل الـ workflow):** `dist/index.html` موجود، `dist/CNAME` موجود وقيمته `panorama.qd.je` بطول **14 بايت بالضبط** (بدون سطر جديد)، و`dist/index.html` **لا يحتوي** `/src/main.tsx`.
-7. `actions/upload-pages-artifact` من `dist/` ← `actions/deploy-pages`.
+6. **Pre-upload verification (fails the workflow):** `dist/index.html` exists, `dist/CNAME` exists with the value `panorama.qd.je` at **exactly 14 bytes** (no trailing newline), and `dist/index.html` **does not contain** `/src/main.tsx`.
+7. `actions/upload-pages-artifact` from `dist/` → `actions/deploy-pages`.
 
-### target=legacy — نشر v33 بدون build (تراجع)
+### target=legacy — publish v33 without a build (rollback)
 
-1. `actions/checkout` (على `ref` إن مُرِّر) ثم تجميع `_site/` من:
+1. `actions/checkout` (at `ref` if provided), then assemble `_site/` from:
    `legacy/{index.html,app.js,style.css,sw.js}` + `public/{manifest.webmanifest,icon-192.png,icon-512.png,CNAME}`.
-2. **تحقق قبل الرفع (يفشل الـ workflow):**
-   - كل URL مذكور في مصفوفة `FILES` داخل `legacy/sw.js` موجود فعلاً في `_site/` (بعد إزالة `?v=33` وتحويل `/` إلى `/index.html`).
-   - `_site/CNAME` = `panorama.qd.je` وطوله 14 بايت.
-   - `_site/index.html` لا يحتوي `/src/main.tsx`.
-3. `actions/upload-pages-artifact` من `_site/` ← `actions/deploy-pages`.
+2. **Pre-upload verification (fails the workflow):**
+   - Every URL listed in the `FILES` array inside `legacy/sw.js` actually exists in `_site/` (after stripping `?v=33` and mapping `/` to `/index.html`).
+   - `_site/CNAME` = `panorama.qd.je` and is 14 bytes long.
+   - `_site/index.html` does not contain `/src/main.tsx`.
+3. `actions/upload-pages-artifact` from `_site/` → `actions/deploy-pages`.
 
-### الصلاحيات والتزامن
+### Permissions and concurrency
 
-على مستوى الـ job فقط: `contents: read` + `pages: write` + `id-token: write`. والتزامن `concurrency.group: pages` **بدون** `cancel-in-progress` — نشرة واحدة في المرة، ونشرة جارية لا تُلغى في منتصفها. لا يوجد `permissions` على مستوى الـ workflow.
+At the job level only: `contents: read` + `pages: write` + `id-token: write`. Concurrency is `concurrency.group: pages` **without** `cancel-in-progress` — one deployment at a time, and a running deployment is never canceled midway. There is no `permissions` block at the workflow level.
 
-### شرط لازم ليعمل النشر فعلياً
+### Required condition for deployment to actually work
 
-هذا الـ workflow ينشر عبر Pages Actions، فيعمل فقط إذا كان **Settings → Pages → Source = GitHub Actions**. إذا كان المصدر «Deploy from a branch» فإن خطوة `deploy-pages` **تفشل** ولا يتغيّر الموقع الحي. تغيير المصدر قرار بشري خارج الـ workflow.
+This workflow deploys through Pages Actions, so it works only if **Settings → Pages → Source = GitHub Actions**. If the source is "Deploy from a branch", the `deploy-pages` step **fails** and the live site does not change. Changing the source is a human decision outside the workflow.
 
-> ⚠️ **لم يُشغَّل هذا الـ workflow ولا مرة** — لا محلياً ولا في GitHub Actions. الذي تحقق محلياً هو أوامر الـ shell فقط (تجميع `_site` وكل الفحوص الستة، إيجابية وسلبية) عبر `sh`؛ أما `actions/checkout` و`pnpm/action-setup` و`setup-node` و`upload-pages-artifact` و`deploy-pages` فلم تُنفَّذ. راجع أول تشغيل يدوي بنفسك.
-
----
-
-## ↩️ إجراء التراجع اليدوي (Manual rollback)
-
-التراجع هنا = إعادة الموقع إلى نسخة **v33** التي كانت مخدومة قبل الترحيل.
-
-1. **أسرع تراجع:** Actions → «Deploy to GitHub Pages (manual only)» → Run workflow → `target=legacy` → Run. يجمّع `_site/` من `legacy/`+`public/` وينشره عبر `deploy-pages`. تحقق بعدها من `https://panorama.qd.je` أن سجل الوردية القديم يعمل.
-2. **بدون تشغيل الـ workflow:** Actions → آخر تشغيل ناجح لـ «pages build and deployment» (أو آخر نشر `new` سليم) → **Re-run jobs**.
-3. **لو GitHub Pages لسه على وضع الفرع (`main` / root):** تأكد أن المصدر **Branch: `main` / `(root)`** ثم Save وأعد النشر من `main` (استعادة commit قديم تحتاج `git revert` على `main` — لا يُنفَّذ من هنا).
-4. **أجهزة الـ PWA المثبّتة:** العميل يفضل على الـ App Shell المخزّن حتى يتثبّت الـ SW الجديد وينشط. الـ v33 في كاش `plantlog-v33` والنسخة الجديدة في `plantlog-v34-<hash>`. بعد التراجع/التحديث: أغلق **كل** تبويبات التطبيق وأعد فتحه مرة أو مرتين؛ إن بقي عالقاً: DevTools → Application → Storage → **Clear site data**، أو أعد تثبيت الـ PWA.
-5. **وثّق الحادث:** التاريخ والسبب ومن نفّذ ماذا في `MIGRATION_REPORT.md`.
+> ⚠️ **This workflow has never been run, not even once** — neither locally nor in GitHub Actions. What was verified locally is only the shell commands (assembling `_site` and all six checks, positive and negative) via `sh`; `actions/checkout`, `pnpm/action-setup`, `setup-node`, `upload-pages-artifact`, and `deploy-pages` were not executed. Review the first manual run yourself.
 
 ---
 
-## 🔒 حالة عقد التوافقية (Compatibility contract — current state)
+## ↩️ Manual Rollback Procedure
 
-- **Supabase**: نفس الجداول (`log`, `user_roles`, `app_settings`, `timesheet`) ونفس الأعمدة والاستعلامات؛ لا تغيير مقصود في المخطط أو RLS. أذونات RLS الموصوفة في `MIGRATION_REPORT.md` هي **افتراضات مطلوبة** لم تُتحقَّق من مشروع Supabase الحقيقي.
-- **Local Storage**: نفس المفاتيح: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`. وقت التدقيق كان اختبار `storageCompat` يستخدم مخططاً غير مطابق (حدود `{prepMin,…}` بدل `{pt:{min,max}}`، و`tsq` كمصفوفة بدل كائن بمفتاح اليوم)؛ **أُعيدت كتابته بعد ذلك** ليستخدم صيغ v33 الحقيقية. يبقى: لا يوجد اختبار ببيانات v33 فعلية من قاعدة الإنتاج، و`plantlog_sched` يكتب `undefined` بدل `null` (T12، غير مؤثر وظيفياً).
-- **PWA Cache**: الـ SW `plantlog-v34-<hash>` يحذف الكاشات الأخرى عند التنشيط؛ manifest/icons تُخدم **stale-while-revalidate** (`/assets/*` cache-first، التنقّل network-first). ترقية v33→v34 مُختبرة end-to-end في Chromium (5/5) ولم تُختبر على جهاز/Safari/Firefox حقيقي.
-- **حماية الإطارات**: مطابقة لـ legacy `app.js:3` — إخفاء `documentElement` ثم محاولة كسر الإطار داخل `try/catch` (لا انهيار عند parent من أصل مختلف). مغطاة بفحص Playwright (C7).
-- **تصدير Excel**: `xlsx@0.18.5` **ليس تبعية npm**؛ يُحمَّل عند التصدير فقط من cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`) بوسم `<script integrity=… crossorigin="anonymous">` مع SRI مطابق لـ legacy. هذا يُصلح انحراف العقد، لكنه يترك **trust boundary لطرف ثالث**: الـ CSP يسمح بـ `cdnjs`، وإذا حُجب الـ CDN أو فشل فحص SRI فالنتيجة fallback إلى CSV (لا تُحمَّل المكتبة إطلاقاً بدون SRI). مسار التحميل هذا **لم يُختبر في متصفح** في بيئة التحقق.
+Rollback here = restoring the site to the **v33** version that was served before the migration.
 
----
-
-## 📱 ملاحظات بيئة أندرويد (Android notes)
-
-بسبب قيود Android على الذاكرة المشتركة (`noexec`)، يعمل `scripts/patch-android.mjs` كـ `postinstall` ويتخطى نفسه تلقائياً على غير أندرويد:
-
-1. **Rollup Native Fallback**: توجيه Rollup إلى `@rollup/wasm-node/dist/native.js` (WASM خالص) لأن إضافات `.node` لا تُحمِّل من مسار `noexec`.
-2. **Esbuild Daemon CWD**: تشغيل خدمة esbuild من مسار مسموح بالتنفيذ لتفادي `EACCES`.
-3. **Vite Config Bundler (`absWorkingDir`)**: حذف المسار الصريح الذي يعطّل حل مكتبات Go.
-4. **توليد Service Worker تلقائياً**: `scripts/generate-sw.mjs` يبني `sw.js` من `.vite/manifest.json` عند كل بناء ويحذف الكاش القديم.
-
-> هذه الملاحظات موروثة من بيئة Android الأصلية، ولم يُعَد التحقق منها في بيئة التحقق الحالية.
+1. **Fastest rollback:** Actions → "Deploy to GitHub Pages (manual only)" → Run workflow → `target=legacy` → Run. It assembles `_site/` from `legacy/` + `public/` and publishes it via `deploy-pages`. Afterward, check `https://panorama.qd.je` to confirm the old shift log works.
+2. **Without running the workflow:** Actions → the last successful run of "pages build and deployment" (or the last healthy `new` deployment) → **Re-run jobs**.
+3. **If GitHub Pages is still in branch mode (`main` / root):** make sure the source is **Branch: `main` / `(root)`**, then Save and redeploy from `main` (restoring an old commit requires a `git revert` on `main` — this is not done from here).
+4. **Installed PWA devices:** The client stays on the cached App Shell until the new SW installs and activates. v33 is in the `plantlog-v33` cache and the new version is in `plantlog-v34-<hash>`. After a rollback/update: close **all** app tabs and reopen the app once or twice; if it stays stuck: DevTools → Application → Storage → **Clear site data**, or reinstall the PWA.
+5. **Document the incident:** the date, the reason, and who did what in `MIGRATION_REPORT.md`.
 
 ---
 
-## ⚠️ قيود معروفة (Known limitations)
+## 🔒 Compatibility Contract — Current State
 
-ليست قائمة كاملة — المرجع هو [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) و[`MIGRATION_REPORT.md`](MIGRATION_REPORT.md) → Open risks. أبرزها:
+- **Supabase**: the same tables (`log`, `user_roles`, `app_settings`, `timesheet`) and the same columns and queries; no intentional change to the schema or RLS. The RLS permissions described in `MIGRATION_REPORT.md` are **required assumptions** that have not been verified against the real Supabase project.
+- **Local Storage**: the same keys: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`. At audit time, the `storageCompat` test used a mismatched schema (limits as `{prepMin,…}` instead of `{pt:{min,max}}`, and `tsq` as an array instead of an object keyed by day); it was **rewritten afterward** to use the real v33 formats. Still outstanding: there is no test using actual v33 data from the production database, and `plantlog_sched` writes `undefined` instead of `null` (T12, no functional impact).
+- **PWA Cache**: the SW `plantlog-v34-<hash>` deletes other caches on activation; the manifest/icons are served **stale-while-revalidate** (`/assets/*` cache-first, navigation network-first). The v33→v34 upgrade was tested end-to-end in Chromium (5/5) and was not tested on a real device/Safari/Firefox.
+- **Frame protection**: matches legacy `app.js:3` — hide `documentElement`, then attempt to break out of the frame inside a `try/catch` (no crash when the parent is cross-origin). Covered by a Playwright check (C7).
+- **Excel export**: `xlsx@0.18.5` is **not an npm dependency**; it is loaded at export time only from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`) with a `<script integrity=… crossorigin="anonymous">` tag and SRI matching legacy. This fixes the contract drift, but leaves a **third-party trust boundary**: the CSP allows `cdnjs`, and if the CDN is blocked or the SRI check fails, the result is a fallback to CSV (the library is never loaded without SRI). This loading path was **not tested in a browser** in the verification environment.
 
-- مسارات استرجاع الجلسة (A8/A9/A10) عُولجت في المصدر **بعد** تاريخ التدقيق لكنها لم تُختبر بحسابات حقيقية.
-- **عولجت ومغطاة بفحوص Playwright**: L6 (الانتقال ليوم الإدخال)، L11 (رسالة فشل الحذف)، M1 (ستايل صفوف History)، M8 (تثبيت تعبئة الحاسبة)، M11 (رسالة الحفظ الأوفلاين)، T7 (مزامنة طابور الدوام من الـ poll)، O7 (نقطة الاتصال `live/err`)، T12 (`plantlog_sched` = `null`)، C7 (حماية الإطارات)، C11 (SWR لـ manifest/icons).
-- **متبقٍ**: لا تحقق بحسابات/أجهزة/CI حقيقي (انظر آخر README: Verified / Not run)، وLighthouse، وقرار ملكية قائمة الانتظار على الأجهزة المشتركة، وقيود التباين الزخرفية (`border-subtle`/`border-strong` < 3:1 — حدود فقط).
-- ملكية offline queue على الأجهزة المشتركة عند تسجيل الخروج لم تُحسم بعد.
-- `xlsx@0.18.5` يُحمَّل من CDN طرف ثالث (cdnjs) عند التصدير فقط؛ القدرة على تصدير Excel تتوقف على وصول الجهاز إلى ذلك الـ CDN.
-- ترقية SW وتجربة الهاتف الحقيقية لم تُختبرا.
-- النشر يدوي ومعاينة فقط — أي إضافة trigger تلقائي تُعيد خطر استبدال الموقع الحي.
+---
+
+## 📱 Android Environment Notes
+
+Because of Android's shared-memory restrictions (`noexec`), `scripts/patch-android.mjs` runs as a `postinstall` and automatically skips itself on non-Android systems:
+
+1. **Rollup Native Fallback**: redirect Rollup to `@rollup/wasm-node/dist/native.js` (pure WASM), because `.node` addons can't load from a `noexec` path.
+2. **Esbuild Daemon CWD**: run the esbuild service from an execution-permitted path to avoid `EACCES`.
+3. **Vite Config Bundler (`absWorkingDir`)**: remove the explicit path that breaks Go library resolution.
+4. **Automatic Service Worker generation**: `scripts/generate-sw.mjs` builds `sw.js` from `.vite/manifest.json` on every build and deletes the old cache.
+
+> These notes are inherited from the original Android environment and have not been re-verified in the current verification environment.
+
+---
+
+## ⚠️ Known Limitations
+
+This is not a complete list — the reference is [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) and [`MIGRATION_REPORT.md`](MIGRATION_REPORT.md) → Open risks. The most notable:
+
+- The session-recovery paths (A8/A9/A10) were addressed in the source **after** the audit date but have not been tested with real accounts.
+- **Addressed and covered by Playwright checks**: L6 (navigating to the entry day), L11 (delete-failure message), M1 (History row styling), M8 (pinning the calculator's prefill), M11 (offline save message), T7 (syncing the timesheet queue from the poll), O7 (the `live/err` connection indicator), T12 (`plantlog_sched` = `null`), C7 (frame protection), C11 (SWR for manifest/icons).
+- **Remaining**: no verification with real accounts/devices/CI (see the last README: Verified / Not run), Lighthouse, the decision on offline queue ownership on shared devices, and decorative contrast limits (`border-subtle`/`border-strong` < 3:1 — borders only).
+- Ownership of the offline queue on shared devices at logout is not yet settled.
+- `xlsx@0.18.5` is loaded from a third-party CDN (cdnjs) at export time only; Excel export depends on the device being able to reach that CDN.
+- The SW upgrade and the real phone experience have not been tested.
+- Deployment is manual and preview-only — adding any automatic trigger reintroduces the risk of replacing the live site.
