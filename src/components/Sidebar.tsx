@@ -127,11 +127,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
       >
         <div className="side-brand">
           <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="23" fill="rgba(255,255,255,.18)" />
+            <circle cx="24" cy="24" r="23" fill="currentColor" opacity="0.2" />
             <path d="M24 9c5 7 10 12 10 18a10 10 0 0 1-20 0c0-6 5-11 10-18z" fill="#fff" />
             <path
               d="M19 28a5 5 0 0 0 5 5"
-              stroke="#3B82F6"
+              stroke="currentColor"
               strokeWidth="2.4"
               fill="none"
               strokeLinecap="round"

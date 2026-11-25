@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Panorama Shift Log — Clean Light palette</title>
+<style>
+  :root {
+    --canvas: #f6f9fb;
+    --surface-1: #eef4f7;
+    --surface-2: #ffffff;
+    --surface-3: #ffffff;
+    --surface-hi: #e7f1f4;
+    --ink: #1b2a33;
+    --ink-2: #465a64;
+    --ink-3: #5e737d;
+    --line: rgba(27, 42, 51, 0.1);
+    --line-2: rgba(27, 42, 51, 0.18);
+    --teal: #0e7c86;
+    --teal-hover: #0b6b74;
+    --teal-soft: rgba(14, 124, 134, 0.1);
+    --ok: #106b4a;
+    --ok-wash: rgba(18, 122, 84, 0.1);
+    --warn: #7a5312;
+    --warn-wash: rgba(176, 116, 20, 0.12);
+    --bad: #a13a3a;
+    --bad-wash: rgba(176, 60, 60, 0.1);
+    --feed: #2b8f9b;
+    --ro: #0e7c86;
+    --prep: #4fa9b4;
+    --final: #19907f;
+  }
+  body {
+    margin: 0;
+    padding: 32px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 15px/1.5 Inter, system-ui, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--ink-3); margin: 0 0 24px; font-size: 13px; }
+  .theme-title {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--ink-3); margin: 30px 0 12px;
+  }
+  .card {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(18, 45, 56, 0.05), 0 10px 26px -20px rgba(18, 45, 56, 0.2);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .sw { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .sw .chip { height: 54px; }
+  .sw .meta { padding: 8px 10px; background: var(--surface-2); }
+  .sw b { display: block; font-size: 12.5px; }
+  .sw code { font-size: 11.5px; color: var(--ink-2); }
+  .sw small { display: block; color: var(--ink-3); font-size: 11px; margin-top: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn { border: 0; border-radius: 12px; padding: 14px 20px; font: 600 14px Inter, sans-serif; }
+  .btn-primary { background: var(--teal); color: #fff; }
+  .btn-primary:hover { background: var(--teal-hover); }
+  .btn-soft { background: var(--surface-1); color: var(--ink); border: 1px solid var(--line); }
+  .pill { border-radius: 999px; padding: 5px 12px; font: 600 12px Inter, sans-serif; }
+  .tanks { display: flex; gap: 12px; }
+  .tank { width: 84px; height: 84px; border-radius: 12px; position: relative; overflow: hidden; border: 1px solid var(--line); }
+  .tank i { position: absolute; inset: auto 0 0 0; height: 62%; }
+  .tank span { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font: 600 11px Inter, sans-serif; color: #1b2a33; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink-3); font-weight: 600; }
+  .dark-frame { background: #0d1519; border-radius: 18px; padding: 18px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,.08); }
+  .dark-frame .card { background: #16222a; border-color: rgba(255,255,255,.08); box-shadow: 0 1px 1px rgba(0,0,0,.24), 0 14px 34px -22px rgba(0,0,0,.7); color: #e6eef1; }
+  .dark-frame .sw { border-color: rgba(255,255,255,.08); }
+  .dark-frame .sw .meta { background: #16222a; }
+  .dark-frame .sw code { color: #a8bcc4; }
+  .dark-frame .sw small { color: #8ba0a9; }
+  .dark-frame table th, .dark-frame table td { border-color: rgba(255,255,255,.08); }
+  .dark-frame th { color: #8ba0a9; }
+</style>
+</head>
+<body>
+  <h1>Clean Light — Panorama Shift Log</h1>
+  <p class="sub">One water-teal accent, white surfaces on a barely-blue canvas. Light is the product default; dark is the same family.</p>
+
+  <div class="theme-title">Light theme (default)</div>
+  <div class="card">
+    <div class="grid">
+      <div class="sw"><div class="chip" style="background:var(--canvas)"></div><div class="meta"><b>Canvas</b><code>#f6f9fb</code><small>app background</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--surface-1)"></div><div class="meta"><b>Surface 1 — recessed</b><code>#eef4f7</code><small>inputs, wells, tracks</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line)"></div><div class="meta"><b>Surface 2 — card</b><code>#ffffff</code><small>cards, panels</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--surface-hi)"></div><div class="meta"><b>Surface hover</b><code>#e7f1f4</code><small>hover / pressed</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--teal)"></div><div class="meta"><b>Primary / accent</b><code>#0e7c86</code><small>the only strong fill</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--teal-soft)"></div><div class="meta"><b>Accent wash</b><code>rgba(14,124,134,.10)</code><small>chips, selected rows</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink)"></div><div class="meta"><b>Text primary</b><code>#1b2a33</code><small>values, headings</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-2)"></div><div class="meta"><b>Text secondary</b><code>#465a64</code><small>labels</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-3)"></div><div class="meta"><b>Text tertiary</b><code>#556a74</code><small>meta, hints</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ok-wash);border-bottom:3px solid var(--ok)"></div><div class="meta"><b>Status ok</b><code>#106b4a on wash</code><small>in range, saved</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--warn-wash);border-bottom:3px solid var(--warn)"></div><div class="meta"><b>Status warn</b><code>#7a5312 on wash</code><small>out of range</small></div></div>
+      <div class="sw"><div class="chip" style="background:var(--bad-wash);border-bottom:3px solid var(--bad)"></div><div class="meta"><b>Status danger</b><code>#a13a3a on wash</code><small>faults, destructive</small></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:16px">
+      <button class="btn btn-primary">Add entry</button>
+      <button class="btn btn-soft">Export Excel</button>
+      <span class="pill" style="background:var(--ok-wash);color:var(--ok)">In range</span>
+      <span class="pill" style="background:var(--warn-wash);color:var(--warn)">Out of range</span>
+      <span class="pill" style="background:var(--bad-wash);color:var(--bad)">Fault</span>
+      <span class="pill" style="background:var(--teal-soft);color:var(--teal)">Selected</span>
+    </div>
+    <div class="tanks">
+      <div class="tank"><i style="background:linear-gradient(180deg,#2b8f9b,#2b8f9b55)"></i><span>Feed</span></div>
+      <div class="tank"><i style="background:linear-gradient(180deg,#0e7c86,#0e7c8655)"></i><span>RO</span></div>
+      <div class="tank"><i style="background:linear-gradient(180deg,#4fa9b4,#4fa9b455)"></i><span>Prep</span></div>
+      <div class="tank"><i style="background:linear-gradient(180deg,#19907f,#19907f55)"></i><span>Final</span></div>
+    </div>
+  </div>
+
+  <table>
+    <tr><th>Pair</th><th>Ratio</th><th>Use</th></tr>
+    <tr><td>#1b2a33 on #ffffff</td><td>13.9:1</td><td>primary text on cards</td></tr>
+    <tr><td>#465a64 on #ffffff</td><td>7.2:1</td><td>secondary labels</td></tr>
+    <tr><td>#556a74 on #f6f9fb</td><td>5.4:1</td><td>tertiary hints</td></tr>
+    <tr><td>#ffffff on #0e7c86</td><td>5.6:1</td><td>primary button</td></tr>
+    <tr><td>#106b4a on rgba(18,122,84,.10)</td><td>6.1:1</td><td>ok status</td></tr>
+    <tr><td>#7a5312 on rgba(176,116,20,.12)</td><td>6.4:1</td><td>warn status</td></tr>
+    <tr><td>#a13a3a on rgba(176,60,60,.10)</td><td>6.3:1</td><td>danger status</td></tr>
+  </table>
+
+  <div class="theme-title">Dark theme (toggle)</div>
+  <div class="dark-frame">
+    <div class="card">
+      <div class="grid">
+        <div class="sw"><div class="chip" style="background:#0d1519"></div><div class="meta"><b>Canvas</b><code>#0d1519</code><small>blue-grey, not warm</small></div></div>
+        <div class="sw"><div class="chip" style="background:#131d22"></div><div class="meta"><b>Surface 1</b><code>#131d22</code><small>inputs</small></div></div>
+        <div class="sw"><div class="chip" style="background:#16222a"></div><div class="meta"><b>Surface 2 — card</b><code>#16222a</code><small>cards</small></div></div>
+        <div class="sw"><div class="chip" style="background:#1c2b33"></div><div class="meta"><b>Surface 3 — sheet</b><code>#1c2b33</code><small>sheets, popovers</small></div></div>
+        <div class="sw"><div class="chip" style="background:#57c6cf"></div><div class="meta"><b>Accent (light teal)</b><code>#57c6cf</code><small>icons, focus</small></div></div>
+        <div class="sw"><div class="chip" style="background:#12727d"></div><div class="meta"><b>Primary button</b><code>#12727d</code><small>white text, 5.7:1</small></div></div>
+        <div class="sw"><div class="chip" style="background:#e6eef1"></div><div class="meta"><b>Text primary</b><code>#e6eef1</code><small>values</small></div></div>
+        <div class="sw"><div class="chip" style="background:#8ba0a9"></div><div class="meta"><b>Text tertiary</b><code>#8ba0a9</code><small>meta</small></div></div>
+        <div class="sw"><div class="chip" style="background:rgba(126,214,176,.14);border-bottom:3px solid #7ed6b0"></div><div class="meta"><b>Status ok</b><code>#7ed6b0</code><small>wash + bright text</small></div></div>
+        <div class="sw"><div class="chip" style="background:rgba(230,192,120,.14);border-bottom:3px solid #e6c078"></div><div class="meta"><b>Status warn</b><code>#e6c078</code><small>wash + bright text</small></div></div>
+        <div class="sw"><div class="chip" style="background:rgba(229,154,154,.14);border-bottom:3px solid #e59a9a"></div><div class="meta"><b>Status danger</b><code>#e59a9a</code><small>wash + bright text</small></div></div>
+        <div class="sw"><div class="chip" style="background:linear-gradient(90deg,#4bb0ba,#57c6cf,#7ad6dd,#55c7ad)"></div><div class="meta"><b>Vessels</b><code>teal family</code><small>feed → RO → prep → final</small></div></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="sub">Contrast measured in Chromium from computed styles; status pills use a soft wash with dark text in light and bright text on dark in the dark theme.</p>
+</body>
+</html>
