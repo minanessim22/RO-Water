@@ -2708,3 +2708,14 @@ dialog.modal-dialog::backdrop {
 }
 .chip.start.sel::before { background: var(--ok-dot); }
 .chip.stop.sel::before { background: var(--bad-dot); }
+
+/* ---- clean-light: the login hero droplet follows the accent ------------- */
+.login .lg svg circle { fill: var(--primary-btn); }
+.login .lg svg path:nth-of-type(1) { fill: var(--text-on-primary); }
+.login .lg svg path:nth-of-type(2) { stroke: var(--text-on-primary); }
+
+/* the card margin shorthand from the component layer was cancelling the
+   centred login column on wide screens */
+.card.login {
+  margin: 0 auto 0.85rem;
+}
