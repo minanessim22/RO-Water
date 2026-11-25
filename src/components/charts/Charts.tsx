@@ -30,7 +30,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
   width = 84,
   height = 26,
   stroke = 'var(--primary-accent)',
-  fill = 'rgba(59,130,246,0.18)',
+  fill = 'rgba(14,124,134,0.16)',
   ariaLabel,
 }) => {
   const clean = values.filter((v): v is number => v != null && Number.isFinite(v));
@@ -256,7 +256,14 @@ export const Heatmap: React.FC<HeatmapProps> = ({ buckets, rows, max, formatDay 
                 style={
                   c === 0
                     ? undefined
-                    : { background: `rgba(59,130,246,${(0.18 + t * 0.72).toFixed(2)})` }
+                    : {
+                        // Teal wash that stays light enough for dark ink in the
+                        // light theme and dark enough for light ink in the dark
+                        // theme, so the count always keeps AA contrast.
+                        background: `color-mix(in srgb, var(--primary-accent) ${Math.round(
+                          8 + t * 44
+                        )}%, var(--surface-2))`,
+                      }
                 }
                 title={`${r.day} ${buckets[i]}: ${c}`}
               >
@@ -268,8 +275,15 @@ export const Heatmap: React.FC<HeatmapProps> = ({ buckets, rows, max, formatDay 
       ))}
       <div className="heat-legend" aria-hidden="true">
         <span>Less</span>
-        {[0.2, 0.4, 0.6, 0.8].map((t) => (
-          <i key={t} style={{ background: `rgba(59,130,246,${t})` }} />
+        {[0.1, 0.3, 0.5, 0.7].map((t) => (
+          <i
+            key={t}
+            style={{
+              background: `color-mix(in srgb, var(--primary-accent) ${Math.round(
+                8 + t * 44
+              )}%, var(--surface-2))`,
+            }}
+          />
         ))}
         <span>More</span>
       </div>

@@ -541,3 +541,27 @@ WCAG AA audit (home, drawer, sheet × both themes)
 
 Not verified: physical devices (iOS Safari / Android brightness), Lighthouse, and
 the real-device feel of the sticky CTA and bottom sheet.
+
+## Round 10 — "Clean Light" palette swap (2026-11-25, branch `design/clean-light`)
+
+Colour-only change on top of Round 9: warm charcoal + blue accent replaced by a
+white/near-white light theme (default) with a water-teal accent, and a dark theme in the
+same blue-grey family. Layout, fonts, touch sizes, bottom sheet, sticky CTA and motion
+are untouched; logic, copy and the existing localStorage keys are unchanged (the theme
+key is the same `plantlog_theme`, only its default changed).
+
+```text
+typecheck                            0 errors
+unit tests                           62/62
+build + generate-sw + verify-dist     PASSED (10 precached assets)
+Playwright matrix (390/820/1280 × light/dark × 7 screens)   42 screenshots
+  horizontal overflow                 none
+  console / page errors               none
+WCAG AA — shell (home, drawer, sheet × both themes)   22/22 pairs per state, all touch targets >= 48 px
+WCAG AA — analytics (18 element pairs × both themes)  all pass (heat cells 5.4:1+, peak tag 6.8–8.6:1)
+theme policy                          new visitor = light (even with a dark OS), stored choice wins,
+                                      toggle persists, meta theme-color follows (#f6f9fb / #0d1519)
+```
+
+Not verified: physical devices (iOS Safari, outdoor glare), Lighthouse, and a real
+Supabase login inside the LAN preview.

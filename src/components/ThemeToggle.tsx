@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { currentTheme, storedTheme, systemTheme, toggleTheme, type ThemeName } from '../boot/theme.ts';
+import React, { useState } from 'react';
+import { currentTheme, toggleTheme, type ThemeName } from '../boot/theme.ts';
 
 export interface ThemeToggleProps {
   /** Icon-only variant for the phone top bar. */
@@ -33,21 +33,11 @@ const SunIcon: React.FC = () => (
 );
 
 /**
- * Dark/light switch. The stored preference wins; when nothing is stored the
- * system setting is followed live.
+ * Dark/light switch. Clean Light opens in light for everyone; the toggle is the
+ * only way into dark, and the stored choice is reused on the next visit.
  */
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact }) => {
   const [theme, setThemeState] = useState<ThemeName>(() => currentTheme());
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = () => {
-      if (!storedTheme()) setThemeState(systemTheme());
-    };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
 
   const next = theme === 'dark' ? 'Light mode' : 'Dark mode';
 
@@ -58,7 +48,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact }) => {
       className={`theme-toggle${compact ? ' is-compact' : ''}`}
       onClick={() => setThemeState(toggleTheme())}
       aria-label={`Switch to ${next}`}
-      aria-pressed={theme === 'light'}
+      aria-pressed={theme === 'dark'}
       title={`Switch to ${next}`}
       data-theme-toggle={theme}
     >
