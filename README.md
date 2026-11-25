@@ -8,7 +8,7 @@ This repository contains an **in-progress migration** of the app from Vanilla JS
 >
 > - The **`main` branch is now the official project** (Vite 5 + React 18 + TypeScript). The live site **`https://panorama.qd.je`** is deployed from **`dist/`** via GitHub Actions (Pages source = GitHub Actions), and the live build matches the `main` tree.
 > - Version **v33** is fully preserved in `legacy/` + `public/`, as well as in the tag `v33-live-backup` and the branch `legacy/v33-backup` for quick rollback.
-> - Deployment is **manual only** via `.github/workflows/deploy.yml` (the only trigger is `workflow_dispatch`): `target=new` publishes the React build from `dist/`, and `target=legacy` restores v33 from `legacy/` + `public/` (the rollback path). No `push`, `pull_request`, `schedule`, or `workflow_run`.
+> - Deployment is **automatic on every push to `main`** through `.github/workflows/deploy.yml`, and only after the `test` job passes (`needs: test`): `target=new` publishes the React build from `dist/`, and `target=legacy` restores v33 from `legacy/` + `public/` (the rollback path). `workflow_dispatch` stays available for manual runs. No `pull_request`, `schedule`, or `workflow_run`.
 > - The branch root contains an `index.html` that points to `/src/main.tsx`; serving the **branch root** via Pages produces a blank page. Only **`dist/`** is served.
 
 ---
@@ -55,7 +55,7 @@ RO-Water/
 ## 🧭 System Blueprint (EGM)
 
 ### System Overview
-Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns remote state; `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard purely from `src/domain/analytics.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on manual dispatch only.
+Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns remote state; `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard purely from `src/domain/analytics.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` once its test job passes.
 
 ### Local Interface & Invariants
 - `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` plus Google Fonts and `'unsafe-inline'`; images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:CSP]). No inline script and no `eval` is permitted.
@@ -70,7 +70,7 @@ Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/
 - `docs` — parity audit, verification log, design alignment records; no code.
 - `legacy` — archived v33 app (`app.js`, `index.html`, `style.css`, `sw.js`) used only by the `target=legacy` rollback; excluded from the build.
 - `public` — served assets (`CNAME`, `manifest.webmanifest`, icons) copied verbatim into `dist/`.
-- `.github/workflows/deploy.yml` — manual Pages deployment: `workflow_dispatch` with `target=new|legacy`; each target's build/assembly step verifies its own CNAME (`dist/CNAME` for `new`, `_site/CNAME` for `legacy`), then a shared step rejects any published `index.html` that references `/src/main.tsx`, before `upload-pages-artifact` + `deploy-pages` ([.github/workflows/deploy.yml:Verify published index.html]).
+- `.github/workflows/deploy.yml` — Pages deployment on every push to `main` plus manual `workflow_dispatch`. Job `test` (install → typecheck → build → test → CNAME and `/src/main.tsx` checks → upload `dist/`) gates job `deploy` through `needs: test`; `target=legacy` publishes `legacy/`+`public/` without a build for rollback ([.github/workflows/deploy.yml:Verify published index.html has no /src/main.tsx]).
 
 ### Global Invariants
 - Storage keys are a compatibility contract: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched` ([src/offline/storage.ts:OfflineStorage], [src/api/supabase.ts:setSession]).
@@ -82,7 +82,7 @@ Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/
 - Network: Supabase REST/auth calls ([src/api/supabase.ts:api]); lazy `xlsx@0.18.5` fetch from cdnjs with SRI on the first export only ([src/export/xlsxExport.ts:loadXlsx]).
 - Browser storage: `localStorage` session/queue/cache/schedule keys, and service-worker `Cache` entries.
 - Build output: writes the gitignored `dist/` (including generated `dist/sw.js`) and copies `public/`.
-- Deployment: GitHub Pages artifacts through Actions; no automatic trigger.
+- Deployment: GitHub Pages artifacts through Actions, triggered automatically by pushes to `main` once the test job passes.
 
 ### System Verification
 - Run: `pnpm test`
@@ -167,9 +167,10 @@ As of November 23, 2026, according to [`docs/VERIFICATION.md`](docs/VERIFICATION
 
 > ℹ️ `docs/PARITY_AUDIT.md` is a **historical snapshot** of the branch state before the fix rounds; it opens with a note listing the items that have since been addressed. The round log (before/after) is in `docs/VERIFICATION.md` (sections **Round 2** and **Round 3**).
 
-- **Local CI reproduction** with **pnpm 9.15.9** (the same version pinned in the workflow): `pnpm install --frozen-lockfile` → typecheck → build → verify-dist → test all exit 0. This proves the lockfile is compatible with pnpm 9, but it is **not** a real GitHub Actions run.
+- **Local CI reproduction** with **pnpm 9.15.9** (the same version pinned in the workflow): `pnpm install --frozen-lockfile` → typecheck → build → verify-dist → test all exit 0. The same command chain now also runs on GitHub Actions, where the `test` job passed and the `deploy` job published `dist/` to Pages.
+- **Live deployment verified**: `https://panorama.qd.je` served the exact `dist/` bytes produced by `main` (asset hashes and file sizes matched the local build), and `/CNAME` returned `panorama.qd.je`.
 
-**Not executed** (do not treat as green): Lighthouse, real Supabase accounts/RLS, PNG export in a real browser, SW upgrade on Safari/Firefox or a real device, an actual GitHub Actions run, and any deployment to Pages.
+**Not executed** (do not treat as green): Lighthouse, real Supabase accounts/RLS, PNG export in a real browser, SW upgrade on Safari/Firefox or a real device, and the negative CI case on GitHub (a deliberately failing test on a scratch branch — proven locally, not yet observed in an Actions run).
 
 ---
 
@@ -183,44 +184,48 @@ As of November 23, 2026, according to [`docs/VERIFICATION.md`](docs/VERIFICATION
 
 ---
 
-## 🚢 Deploying to GitHub Pages (manual only)
+## 🚢 Deploying to GitHub Pages (automatic on push to `main`)
 
-The workflow: **Actions → "Deploy to GitHub Pages (manual only)" → Run workflow**. The only trigger is `workflow_dispatch` — no `push`, `pull_request`, `schedule`, or `workflow_run`.
+The workflow `.github/workflows/deploy.yml` has **two triggers**: `push` on `main` (automatic) and `workflow_dispatch` (**Actions → "Test and deploy to GitHub Pages" → Run workflow**, manual). Publication never happens before the tests pass, because the `deploy` job declares `needs: test`: a failing typecheck, build or test suite blocks the deployment entirely.
 
-Inputs:
-- `target` (required): `new` = build and publish the React version · `legacy` = publish v33 from `legacy/` and `public/` **without a build** (the rollback path).
+**Jobs:**
+1. `test` (manual entry point label: "Test and build") — install, typecheck, build, all tests, output checks; it uploads `dist/` as the Pages artifact.
+2. `deploy` — `needs: test`; publishes the artifact with `actions/deploy-pages`. When dispatched with `target=legacy` it deliberately skips the test gate, so the rollback works even when the tree is broken.
+
+Inputs (manual runs only):
+- `target`: `new` (the default) = build and publish the React version · `legacy` = publish v33 from `legacy/` and `public/` **without a build** (the rollback path).
 - `ref` (optional): a branch / tag / commit to build from; the default is the commit the run was started from.
 
-### target=new — build and publish the React version
+### Job `test` — the quality gate (`target=new`, or any push)
 
 In order:
 1. `actions/checkout` (at `ref` if provided) → `pnpm/action-setup` (pnpm 9) → `actions/setup-node` (Node 22, cache: pnpm).
 2. `pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist`
 3. `pnpm run typecheck`
-4. `pnpm run build`
-5. `pnpm test`
-6. **Pre-upload verification (fails the workflow):** `dist/index.html` exists, `dist/CNAME` exists with the value `panorama.qd.je` at **exactly 14 bytes** (no trailing newline), and `dist/index.html` **does not contain** `/src/main.tsx`.
-7. `actions/upload-pages-artifact` from `dist/` → `actions/deploy-pages`.
+4. `pnpm run build` (tsc + Vite + service-worker generation + `verify-dist`)
+5. `pnpm test` — after the build, because `tests/sw.test.mjs` reads `dist/sw.js`.
+6. **Pre-upload verification (fails the job):** `dist/index.html` exists, `dist/CNAME` exists with the value `panorama.qd.je` at **exactly 14 bytes** (no trailing newline), and `dist/index.html` **does not contain** `/src/main.tsx`.
+7. `actions/upload-pages-artifact` from `dist/`.
 
-### target=legacy — publish v33 without a build (rollback)
+### Job `deploy` — publish
 
-1. `actions/checkout` (at `ref` if provided), then assemble `_site/` from:
-   `legacy/{index.html,app.js,style.css,sw.js}` + `public/{manifest.webmanifest,icon-192.png,icon-512.png,CNAME}`.
-2. **Pre-upload verification (fails the workflow):**
-   - Every URL listed in the `FILES` array inside `legacy/sw.js` actually exists in `_site/` (after stripping `?v=33` and mapping `/` to `/index.html`).
-   - `_site/CNAME` = `panorama.qd.je` and is 14 bytes long.
-   - `_site/index.html` does not contain `/src/main.tsx`.
-3. `actions/upload-pages-artifact` from `_site/` → `actions/deploy-pages`.
+- `target=new` (or any push): `actions/deploy-pages` on the artifact uploaded by `test`.
+- `target=legacy`: assemble `_site/` from
+  `legacy/{index.html,app.js,style.css,sw.js}` + `public/{manifest.webmanifest,icon-192.png,icon-512.png,CNAME}`, then verify:
+  - Every URL listed in the `FILES` array inside `legacy/sw.js` actually exists in `_site/` (after stripping `?v=33` and mapping `/` to `/index.html`).
+  - `_site/CNAME` = `panorama.qd.je` and is 14 bytes long.
+  - `_site/index.html` does not contain `/src/main.tsx`.
+  then `actions/upload-pages-artifact` from `_site/` → `actions/deploy-pages`.
 
 ### Permissions and concurrency
 
-At the job level only: `contents: read` + `pages: write` + `id-token: write`. Concurrency is `concurrency.group: pages` **without** `cancel-in-progress` — one deployment at a time, and a running deployment is never canceled midway. There is no `permissions` block at the workflow level.
+Workflow level: `contents: read` + `pages: write` + `id-token: write`. The `test` job narrows that to `contents: read` only; `deploy` keeps `contents: read` + `pages: write` + `id-token: write`. Concurrency is `concurrency.group: pages` with `cancel-in-progress: false` — one deployment at a time, and a running deployment is never canceled midway.
 
 ### Required condition for deployment to actually work
 
 This workflow deploys through Pages Actions, so it works only if **Settings → Pages → Source = GitHub Actions**. If the source is "Deploy from a branch", the `deploy-pages` step **fails** and the live site does not change. Changing the source is a human decision outside the workflow.
 
-> ⚠️ **This workflow has never been run, not even once** — neither locally nor in GitHub Actions. What was verified locally is only the shell commands (assembling `_site` and all six checks, positive and negative) via `sh`; `actions/checkout`, `pnpm/action-setup`, `setup-node`, `upload-pages-artifact`, and `deploy-pages` were not executed. Review the first manual run yourself.
+> ✅ This workflow **has** run on GitHub Actions — every step (`actions/checkout`, `pnpm/action-setup`, `setup-node`, `upload-pages-artifact`, `deploy-pages`) succeeded on the manual runs (#8 onwards), and pushes to `main` now trigger it automatically through the `test → deploy` chain.
 
 ---
 
@@ -228,9 +233,9 @@ This workflow deploys through Pages Actions, so it works only if **Settings → 
 
 Rollback here = restoring the site to the **v33** version that was served before the migration.
 
-1. **Fastest rollback:** Actions → "Deploy to GitHub Pages (manual only)" → Run workflow → `target=legacy` → Run. It assembles `_site/` from `legacy/` + `public/` and publishes it via `deploy-pages`. Afterward, check `https://panorama.qd.je` to confirm the old shift log works.
-2. **Without running the workflow:** Actions → the last successful run of "pages build and deployment" (or the last healthy `new` deployment) → **Re-run jobs**.
-3. **If GitHub Pages is still in branch mode (`main` / root):** make sure the source is **Branch: `main` / `(root)`**, then Save and redeploy from `main` (restoring an old commit requires a `git revert` on `main` — this is not done from here).
+1. **Fastest rollback:** Actions → "Test and deploy to GitHub Pages" → Run workflow → `target=legacy` → Run. It assembles `_site/` from `legacy/` + `public/` and publishes it via `deploy-pages`. Afterward, check `https://panorama.qd.je` to confirm the old shift log works.
+2. **Without running the workflow:** Actions → the last healthy `new` deployment → **Re-run jobs**.
+3. **Reverting code:** `git revert` the offending commit on `main` and push — the automatic run rebuilds and redeploys only if the tests pass.
 4. **Installed PWA devices:** The client stays on the cached App Shell until the new SW installs and activates. v33 is in the `plantlog-v33` cache and the new version is in `plantlog-v34-<hash>`. After a rollback/update: close **all** app tabs and reopen the app once or twice; if it stays stuck: DevTools → Application → Storage → **Clear site data**, or reinstall the PWA.
 5. **Document the incident:** the date, the reason, and who did what in `MIGRATION_REPORT.md`.
 

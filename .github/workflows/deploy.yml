@@ -1,16 +1,24 @@
-name: Deploy to GitHub Pages (manual only)
+name: Test and deploy to GitHub Pages
 
-# Manual deployment only. There is deliberately NO push / pull_request / schedule /
-# workflow_run trigger: publishing to the live site is always a human decision.
+# Publishing is automatic on every push to main, but only when the test job
+# passes: the deploy job declares `needs: test`, so a failing typecheck, build or
+# test suite blocks the deployment. workflow_dispatch stays available for manual
+# runs and for the v33 rollback path.
 #
-# This workflow deploys through the official Pages actions (upload-pages-artifact +
-# deploy-pages), so it only takes effect when Settings → Pages → Source is set to
-# "GitHub Actions". If the source is still "Deploy from a branch", the deploy is
-# rejected by GitHub — it does NOT silently overwrite a branch.
+# This workflow publishes through the official Pages actions
+# (upload-pages-artifact + deploy-pages), so it requires
+# Settings → Pages → Source = "GitHub Actions". Never switch that back to
+# "Deploy from a branch": the repository root is the Vite source, not a build.
 #
-#   target=new     → build the Vite/React app and publish dist/
-#   target=legacy  → publish the v33 app from legacy/ + public/ (rollback path, no build)
+#   push to main    → build dist/, publish it
+#   dispatch new    → same as a push, from the selected ref
+#   dispatch legacy → assemble the v33 app from legacy/ + public/ and publish it
+#                     (rollback), no build and no test gate, because rolling back
+#                     must work even when the tree is broken
+
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       target:
@@ -20,6 +28,7 @@ on:
         options:
           - new
           - legacy
+        default: new
       ref:
         description: 'Branch, tag or commit to deploy (defaults to the commit the run was started from)'
         required: false
@@ -29,53 +38,54 @@ on:
 # One deployment at a time; a running deployment is never cancelled mid-flight.
 concurrency:
   group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
-  deploy:
-    name: Deploy (${{ inputs.target }})
+  # ---------------------------------------------------------------------------
+  # Gate: install, typecheck, build, test, verify the build output.
+  # The build runs before the tests because tests/sw.test.mjs inspects dist/sw.js.
+  # ---------------------------------------------------------------------------
+  test:
+    name: Test and build
+    if: github.event_name == 'push' || inputs.target != 'legacy'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      # ---------------- target=new: build the React app ----------------
       - name: Setup pnpm
-        if: inputs.target == 'new'
         uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: '9'
 
       - name: Setup Node
-        if: inputs.target == 'new'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: pnpm
 
       - name: Install dependencies
-        if: inputs.target == 'new'
         run: pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist
 
       - name: Type check
-        if: inputs.target == 'new'
         run: pnpm run typecheck
 
-      - name: Build
-        if: inputs.target == 'new'
+      - name: Build (tsc + vite + service worker + verify-dist)
         run: pnpm run build
 
       - name: Test
-        if: inputs.target == 'new'
         run: pnpm test
 
       - name: Verify build output (CNAME must ship)
-        if: inputs.target == 'new'
         run: |
           set -euo pipefail
           test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
@@ -92,9 +102,48 @@ jobs:
           fi
           echo "dist/ contains index.html and the expected CNAME."
 
+      - name: Verify published index.html has no /src/main.tsx
+        run: |
+          set -euo pipefail
+          html="dist/index.html"
+          test -f "$html" || { echo "::error::$html is missing"; exit 1; }
+          if grep -q '/src/main.tsx' "$html"; then
+            echo "::error::$html references /src/main.tsx — that is the Vite dev entry, not a deployable build"
+            exit 1
+          fi
+          echo "$html does not reference /src/main.tsx."
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  # ---------------------------------------------------------------------------
+  # Publish: only after the gate passed (or for an explicit legacy rollback).
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Deploy (${{ github.event_name == 'workflow_dispatch' && inputs.target || 'new' }})
+    needs: test
+    if: |
+      always() && (
+        needs.test.result == 'success' ||
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'legacy')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
       # ---------------- target=legacy: publish the v33 app, no build ----------------
+      - name: Checkout
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
       - name: Assemble legacy site
-        if: inputs.target == 'legacy'
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
         run: |
           set -euo pipefail
           rm -rf _site
@@ -111,7 +160,7 @@ jobs:
           ls -la _site
 
       - name: Verify legacy site (every precached file present + CNAME)
-        if: inputs.target == 'legacy'
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
         run: |
           set -euo pipefail
           expected="panorama.qd.je"
@@ -150,15 +199,11 @@ jobs:
           fi
           echo "Every file referenced by legacy/sw.js exists in _site/."
 
-      # ---------------- both targets: never publish the Vite dev entry ----------------
-      - name: Verify published index.html has no /src/main.tsx
+      - name: Verify legacy index.html has no /src/main.tsx
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
         run: |
           set -euo pipefail
-          if [ "${{ inputs.target }}" = "new" ]; then
-            html="dist/index.html"
-          else
-            html="_site/index.html"
-          fi
+          html="_site/index.html"
           test -f "$html" || { echo "::error::$html is missing"; exit 1; }
           if grep -q '/src/main.tsx' "$html"; then
             echo "::error::$html references /src/main.tsx — that is the Vite dev entry, not a deployable build"
@@ -166,15 +211,8 @@ jobs:
           fi
           echo "$html does not reference /src/main.tsx."
 
-      # ---------------- publish ----------------
-      - name: Upload Pages artifact (new)
-        if: inputs.target == 'new'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
       - name: Upload Pages artifact (legacy)
-        if: inputs.target == 'legacy'
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
