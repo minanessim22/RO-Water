@@ -512,3 +512,32 @@ Playwright (Pixel 7 profile, mocked Supabase, real export rows)
 
 Not verified: a physical Android/Samsung device (the emulated engine is Chromium), iOS Safari, and the
 phone's own accessibility "highlight" settings.
+
+## Round 9 — "Calm Graphite" redesign (2026-11-25, branch `design/calm-ui`)
+
+Scope: visual system only — tokens, typography, components, dark + light themes,
+local fonts, bottom sheets. No business logic, copy, data shape or localStorage key
+changed (the theme preference uses its own new key, `plantlog_theme`).
+
+What changed: new palette layer in `style.css` (warm charcoal dark + warm paper
+light), a `design/calm-ui` component layer, Cairo/Inter woff2 served from
+`public/fonts/` and precached by the service worker, `ThemeToggle` in the rail and
+the phone top bar, one-row phone header, sticky bottom primary action, docked
+bottom sheets with side-by-side Empty/Full chips, 48px minimum targets,
+220–260 ms motion with `prefers-reduced-motion` support.
+
+```text
+typecheck                            0 errors
+unit tests                           62/62  (sw.test.mjs updated: precache is now shell + assets + 3 fonts)
+build                                 PASSED (JS 237.3 kB gzip 76.1 · CSS 58.8 kB gzip 12.4)
+generate-sw + verify-dist              PASSED (10 precached assets incl. fonts)
+Playwright matrix (390 / 820 / 1280 × dark + light × 7 screens)   42 screenshots
+  horizontal overflow                 none on any screen
+  console / page errors               none on any screen
+WCAG AA audit (home, drawer, sheet × both themes)
+  text pairs                         22/22 pass (4.5:1, 3:1 for large)
+  touch targets                      all ≥ 48 px
+```
+
+Not verified: physical devices (iOS Safari / Android brightness), Lighthouse, and
+the real-device feel of the sticky CTA and bottom sheet.

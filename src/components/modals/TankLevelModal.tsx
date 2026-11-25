@@ -78,8 +78,10 @@ export const TankLevelModal: React.FC = () => {
         </label>
         <input
           id="tkV"
-          inputMode="decimal"
+          inputMode="numeric"
           autoComplete="off"
+          placeholder={`e.g. ${fmt(Math.round(cap * 0.8))}`}
+          aria-label={`Current level in litres, maximum ${fmt(cap)}`}
           value={val}
           onChange={(e) => setVal(e.target.value)}
           onKeyDown={handleKeyDown}

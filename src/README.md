@@ -15,7 +15,7 @@ mounted outside the view tree.
 - `App` mount point inside `<AppProvider>` [main.tsx:<AppProvider><App /></AppProvider>]
 - `AppContent: React.FC` — reads the app store via `useApp()` and selects the screen [App.tsx:AppContent]
 - `AppProvider` — store provider that wraps `App` [main.tsx:AppProvider]
-- Bootstrap side-effect module import `./boot/phone.ts` [main.tsx:'./boot/phone.ts']
+- Bootstrap side-effect module imports `./boot/theme.ts` then `./boot/phone.ts` [main.tsx:'./boot/theme.ts'] [main.tsx:'./boot/phone.ts']
 - Global `style.css` import [main.tsx:'../style.css']
 - Root view identifiers rendered by `AppContent`: `'main'`, `'calc'`, `'samp'`, `'time'` [App.tsx:currentView]
 - Store values consumed at this level: `session`, `loginRequired`, `isBooting`, `currentView`, `selectedDay`, `connStatus`, `isOnline`, `openHistoryModal`, `openExcelModal`, `items` [App.tsx:useApp]
@@ -30,8 +30,10 @@ mounted outside the view tree.
 
 ## Invariants
 
-- `./boot/phone.ts` must remain the first import in `main.tsx`; imports are
-  evaluated in declaration order and the CSP forbids an inline bootstrap script [main.tsx:'./boot/phone.ts' (preceding comment)]
+- `./boot/theme.ts` and `./boot/phone.ts` must stay the first imports in
+  `main.tsx`, in that order: both set document-level state (the theme attribute,
+  `html.phone` and the root font size) before React renders, and the CSP forbids
+  an inline bootstrap script [main.tsx:'./boot/theme.ts' (preceding comment)]
 - Clickjacking guard runs before render only when `window.top !== window.self`;
   the cross-origin redirect throw is swallowed so bootstrap cannot crash [main.tsx:window.top !== window.self]
 - React renders only if `#root` exists; a missing element is a silent no-op [main.tsx:rootEl]
