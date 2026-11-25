@@ -3,13 +3,11 @@ import { useApp } from './store/AppContext.tsx';
 import { Header } from './components/Header.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { StatusGrid } from './components/StatusGrid.tsx';
-import { TankMap } from './components/TankMap.tsx';
 import { EntryForm } from './components/EntryForm.tsx';
 import { LogList } from './components/LogList.tsx';
 
 // Modals
 import { ConfirmModal } from './components/modals/ConfirmModal.tsx';
-import { TankLevelModal } from './components/modals/TankLevelModal.tsx';
 import { HistoryModal } from './components/modals/HistoryModal.tsx';
 import { LimitsModal } from './components/modals/LimitsModal.tsx';
 import { ExcelModal } from './components/modals/ExcelModal.tsx';
@@ -165,7 +163,6 @@ export const AppContent: React.FC = () => {
               <div id="mainView">
                 <div className="colA">
                   <StatusGrid />
-                  <TankMap />
                   <div className="card reveal-on-scroll">
                     <div className="hrow">
                       <div className="hl">
@@ -219,7 +216,6 @@ export const AppContent: React.FC = () => {
 
       {/* Modals */}
       <ConfirmModal />
-      <TankLevelModal />
       <HistoryModal />
       <LimitsModal />
       <ExcelModal />

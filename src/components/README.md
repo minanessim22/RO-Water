@@ -4,7 +4,7 @@
 
 React 18 presentation layer for the Panorama Factory Station shift log. The shell
 is a persistent left rail (`Sidebar`) next to a content column that composes the
-main screen (`StatusGrid`, `TankMap`, `EntryForm`, `LogList`); on phones the rail
+main screen (`StatusGrid`, `EntryForm`, `LogList`); on phones the rail
 becomes a drawer opened by the `Header` hamburger. Three subpackages hold the
 dialog set (`./modals/`), the alternate screens (`./views/`) and the SVG charts
 (`./charts/`).
@@ -38,20 +38,20 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   `[src/components/Sidebar.tsx:Sidebar]`.
 - `StatusGrid` (`React.FC`, no props) — six live status tiles derived from the
   newest log entries `[src/components/StatusGrid.tsx:statusData]`.
-- `TankMap` (`React.FC`, no props) — four vessel tiles in plant flow order
-  (`ft`, `ro`, `pt`, `fp`) with level fill, TDS, and explicit vessel state
-  `[src/components/TankMap.tsx:TANKS]`.
 - `EntryForm` (`React.FC`, no props) — the log-entry form plus edit mode,
   driven by `editingItem` and the `TYPES`/`GROUPS` tables
   `[src/components/EntryForm.tsx:TYPES]`.
 - `LogList` (`React.FC`, no props) — day-grouped log history filtered by
   `selectedDay`, with copy, edit, and delete affordances
   `[src/components/LogList.tsx:groupedDays]`.
-- Modals subpackage: [modals/README.md](./modals/README.md) — five concrete
-  `<dialog>` components (`ConfirmModal`, `TankLevelModal`, `HistoryModal`,
+- Modals subpackage: [modals/README.md](./modals/README.md) — four concrete
+  `<dialog>` components (`ConfirmModal`, `HistoryModal`,
   `LimitsModal`, `ExcelModal`) mounted once at `[src/App.tsx:ConfirmModal]`; the
   shared `ModalDialog` wrapper is not mounted by the shell — each open dialog
   renders it `[src/components/modals/ModalDialog.tsx:ModalDialog]`.
+  `TankMap` and `TankLevelModal` are kept in the tree but are **not mounted**
+  anywhere: the tanks card was removed from the dashboard by request, and the
+  tank-level entry flow therefore has no UI entry point.
 - Views subpackage: [views/README.md](./views/README.md) — `BlendCalcView`,
   `LineSampleView`, `TimesheetView` and `AnalyticsView` are selected by
   `currentView` `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
@@ -72,14 +72,12 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   `useApp()` [`src/components/Header.tsx:HeaderProps`]
   [`src/components/Sidebar.tsx:SidebarProps`].
 - Write paths are gated by `canWrite`: `EntryForm` returns `null` before
-  rendering, `LogList` hides edit/delete, and `TankMap` disables tile clicks
+  rendering and `LogList` hides edit/delete
   `[src/components/EntryForm.tsx:canWrite]`,
-  `[src/components/LogList.tsx:canWrite]`,
-  `[src/components/TankMap.tsx:canWrite]`.
+  `[src/components/LogList.tsx:canWrite]`.
 - Status is never communicated by colour alone: every tile also renders a text
   badge or state label
-  `[src/components/StatusGrid.tsx:limBadge]`,
-  `[src/components/TankMap.tsx:state]`.
+  `[src/components/StatusGrid.tsx:limBadge]`.
 - Shared `items` is never sorted in place; derivations copy before sorting
   (`slice()`, `filter()`) and are memoized on `items`/`limits`
   `[src/components/LogList.tsx:groupedDays]`,
@@ -98,12 +96,11 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   `[src/components/EntryForm.tsx:addEntry]`,
   `[src/components/LogList.tsx:deleteEntry]`.
 - Legacy DOM ids are kept so the ported styles and selectors target the same
-  nodes: `appHeader`, `tankCard`, `formCard` and `log` sit on each component's
+  nodes: `appHeader`, `formCard` and `log` sit on each component's
   rendered root, while `status` sits on the inner `.grid` element rather than on
   the outer `.card` root
   `[src/components/Header.tsx:id="appHeader"]`,
   `[src/components/StatusGrid.tsx:id="status"]`,
-  `[src/components/TankMap.tsx:id="tankCard"]`,
   `[src/components/EntryForm.tsx:id="formCard"]`,
   `[src/components/LogList.tsx:id="log"]`,
   `[legacy/index.html:id="appHeader"]`.

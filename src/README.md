@@ -40,10 +40,11 @@ mounted outside the view tree.
 - The tree renders inside `React.StrictMode` and `AppProvider` [main.tsx:React.StrictMode]
 - Screen precedence is fixed: boot skeleton while `isBooting`, then `LoginView`
   when `!session || loginRequired`, then the app shell [App.tsx:!session || loginRequired]
-- `currentView` is exclusive — `main` renders the status/tank/log columns,
+- `currentView` is exclusive — `main` renders the status/log columns,
   `calc`/`samp`/`time` each render exactly one view [App.tsx:currentView === 'main']
-- All five modals (`ConfirmModal`, `TankLevelModal`, `HistoryModal`,
-  `LimitsModal`, `ExcelModal`) are mounted unconditionally, outside `<main>` [App.tsx:<ConfirmModal /> ... <ExcelModal />]
+- Four modals (`ConfirmModal`, `HistoryModal`,
+  `LimitsModal`, `ExcelModal`) are mounted unconditionally, outside `<main>` [App.tsx:<ConfirmModal /> ... <ExcelModal />].
+  The tanks card and its level dialog are no longer mounted (removed from the dashboard).
 - The scroll-reveal effect re-runs on `currentView`, `selectedDay`, `items`,
   `session` and `isBooting`, and disconnects its observer on cleanup [App.tsx:useEffect(... [currentView, selectedDay, items, session, isBooting])]
 - Without `IntersectionObserver` the effect reveals every matched element
