@@ -48,7 +48,7 @@ export const BlendCalcView: React.FC = () => {
       setRoTds(String(rv));
       used = true;
     }
-    if (prep != null) setCurTds(String(prep));
+    // Current TDS stays empty on purpose; the "Use prep tank reading" button fills it on demand.
     if (level) setCurVol(String(Math.round(level.l)));
     setHint(
       used
@@ -56,6 +56,13 @@ export const BlendCalcView: React.FC = () => {
         : ''
     );
   }, [items]);
+
+  // Latest prep-tank TDS, used by the on-demand button under "Current TDS".
+  const prepNow = prepTdsAt(items, Date.now());
+  const usePrepReading = () => {
+    const v = prepTdsAt(items, Date.now());
+    if (v != null) setCurTds(String(v));
+  };
 
   const fd = parseArabicNum(feedTds);
   const ro = parseArabicNum(roTds);
@@ -171,6 +178,17 @@ export const BlendCalcView: React.FC = () => {
               onChange={(e) => setCurTds(e.target.value)}
               placeholder="e.g. 150"
             />
+            <button
+              type="button"
+              className="sec wide"
+              id="cUsePrepTds"
+              disabled={prepNow == null}
+              onClick={usePrepReading}
+            >
+              {prepNow != null
+                ? `Use prep tank reading (${prepNow})`
+                : 'No prep tank reading'}
+            </button>
           </div>
         </div>
         <label htmlFor="cReachTar">Target TDS to reach (ppm)</label>
