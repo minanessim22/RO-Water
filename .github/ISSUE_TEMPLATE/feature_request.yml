@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest an improvement or a new report for the shift log.
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the operational problem first, then the change you would like. Do not include real plant data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: The operator workflow this feature improves.
+      placeholder: Today I have to ... which is slow / error prone.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should the app do instead? Screens, buttons, numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it belong?
+      options:
+        - Log / main screen
+        - Analytics
+        - Daily production
+        - Calculator
+        - Line samples
+        - Timesheet
+        - Offline / sync / PWA
+        - Build / deployment / docs
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, examples, formulas, or links.

@@ -1,0 +1,66 @@
+name: Bug report
+description: Report a defect in the shift log, production screen, timesheet or PWA.
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please remove plant data, names, emails and tokens from screenshots and logs before posting.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: On the Daily production screen, ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What did you expect to happen instead?
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Where does it happen?
+      options:
+        - Log / main screen
+        - Analytics
+        - Daily production
+        - Calculator
+        - Line samples
+        - Timesheet
+        - Login / session
+        - Offline / sync / PWA
+        - Build / deployment
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Device, OS and browser, or "CI / GitHub Actions".
+      placeholder: e.g. Android 15, Chrome 131, installed PWA
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - Online
+        - Offline
+        - Flaky
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors / screenshots
+      description: Paste console output or drop screenshots here after removing sensitive data.
+      render: shell

@@ -1,0 +1,50 @@
+name: CI
+
+# Quality gate for every branch except main: pull requests and pushes to feature
+# branches run typecheck, the production build and the full test suite. main is
+# covered by the deploy workflow, which runs the same checks before publishing.
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '9'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --node-linker=hoisted --shamefully-hoist
+
+      - name: Type check
+        run: pnpm run typecheck
+
+      - name: Build (tsc + vite + service worker + verify-dist)
+        run: pnpm run build
+
+      - name: Test
+        run: pnpm test

@@ -1,0 +1,6 @@
+# Default owner for everything in this repository.
+* @minanessim22
+
+# CI, deploy and repository configuration.
+/.github/ @minanessim22
+/docs/ @minanessim22

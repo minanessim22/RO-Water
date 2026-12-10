@@ -1,15 +1,35 @@
 # Panorama Factory Station · Shift Log
 
-An offline-first Progressive Web App (PWA) for monitoring an industrial water treatment station, logging shifts, lab analyses, water tanks, and working hours.
+<div align="center">
 
-This repository contains an **in-progress migration** of the app from Vanilla JS/HTML to **Vite 5 + React 18 + TypeScript (Strict Mode)**.
+**An offline-first PWA for an industrial water-treatment station** — shift log, lab analyses, water tanks, timesheet, and daily production/waste reports.
 
-> **Deployment status — November 24, 2026**
->
-> - The **`main` branch is now the official project** (Vite 5 + React 18 + TypeScript). The live site **`https://panorama.qd.je`** is deployed from **`dist/`** via GitHub Actions (Pages source = GitHub Actions), and the live build matches the `main` tree.
-> - Version **v33** is fully preserved in `legacy/` + `public/`, as well as in the tag `v33-live-backup` and the branch `legacy/v33-backup` for quick rollback.
-> - Deployment is **automatic on every push to `main`** through `.github/workflows/deploy.yml`, and only after the `test` job passes (`needs: test`): `target=new` publishes the React build from `dist/`, and `target=legacy` restores v33 from `legacy/` + `public/` (the rollback path). `workflow_dispatch` stays available for manual runs. No `pull_request`, `schedule`, or `workflow_run`.
-> - The branch root contains an `index.html` that points to `/src/main.tsx`; serving the **branch root** via Pages produces a blank page. Only **`dist/`** is served.
+[![Live app](https://img.shields.io/badge/live-panorama.qd.je-0e7c86?style=flat-square)](https://panorama.qd.je)
+[![Deploy](https://github.com/minanessim22/RO-Water-/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/minanessim22/RO-Water-/actions/workflows/deploy.yml)
+[![CI](https://github.com/minanessim22/RO-Water-/actions/workflows/ci.yml/badge.svg)](https://github.com/minanessim22/RO-Water-/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-offline--first-5A0FC8?style=flat-square)
+
+**[Live app](https://panorama.qd.je)** · [Docs](./docs/README.md) · [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md)
+
+</div>
+
+The `main` branch is the official **Vite 5 + React 18 + TypeScript (strict)** app.
+Every push to `main` runs typecheck, the production build and the test suite, then
+publishes `dist/` to GitHub Pages. The legacy vanilla-JS v33 app is preserved in
+`legacy/` (and the `legacy/v33-backup` branch) for the rollback path.
+
+## ✨ Highlights
+
+- **Offline-first by design** — Supabase cache plus `localStorage` queues; the generated service worker precaches the shell, self-hosted fonts and hashed assets.
+- **Shift log** — transfers, RO cycles, tank levels, TDS measurements and notes, with a safe two-tap delete and editable history.
+- **Lab analyses** — line samples against configurable TDS limits with Excel/PNG export.
+- **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
+- **Analytics** — transfer volume, RO runtime, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days).
+- **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
+- **Engineered for the field** — strict TypeScript, 93 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -17,6 +37,7 @@ This repository contains an **in-progress migration** of the app from Vanilla JS
 
 ```
 RO-Water/
+├── .github/             # Deploy + CI workflows, issue/PR templates, Dependabot, CODEOWNERS
 ├── src/
 │   ├── api/             # Secure Supabase REST client and session sync
 │   ├── boot/            # Early initialization before first paint (theme.ts · phone.ts)
@@ -29,7 +50,7 @@ RO-Water/
 │   │   ├── buildMsg.ts        # Building automatic event messages
 │   │   ├── blendCalc.ts       # Precise blend calculator
 │   │   ├── timesheetCalc.ts   # Attendance, lateness, and overtime calculations
-│   │   ├── analytics.ts       # Dashboard aggregation, deltas and quality alerts
+│   │   ├── analytics.ts       # Dashboard aggregation, deltas and quality metrics
 │   │   ├── production.ts      # Daily production/waste report derivation
 │   │   └── jwt.ts             # JWT payload decoding for the session
 │   ├── offline/         # Sync engine, timesheet queue and localStorage management
@@ -43,11 +64,15 @@ RO-Water/
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
 ├── tests/               # 93 tests: domain unit tests in 11 files + SW + differential + storageCompat
-├── docs/                # PARITY_AUDIT · VERIFICATION · DESIGN_ALIGNMENT · DESIGN_CALM_UI · DESIGN_CLEAN_LIGHT · palette.html
+├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
 ├── legacy/              # The only original v33 copy (app.js · index.html · style.css · sw.js)
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
-├── style.css            # "Obsidian Telemetry" design system (rewritten — see docs/DESIGN_ALIGNMENT.md)
+├── CHANGELOG.md         # Release history (Keep a Changelog)
+├── CONTRIBUTING.md      # Setup, scripts, rules and PR process
+├── SECURITY.md          # Private vulnerability-reporting policy
+├── CODE_OF_CONDUCT.md   # Contributor Covenant
+├── style.css            # "Obsidian Telemetry" design system (see docs/DESIGN_ALIGNMENT.md)
 └── index.html           # Vite entry point (not a directly deployable page)
 ```
 
@@ -59,6 +84,28 @@ RO-Water/
 
 ### System Overview
 Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns the log/session state, while the saved daily production reports live in `src/store/useProductionDays.ts` (inside the same React tree, but outside the context); `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard from `src/domain/analytics.ts` plus the saved production reports from `src/domain/production.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts, and `src/export/productionExport.ts` also writes the clipboard-ready production report. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` once its test job passes.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["React views<br/>components/views"]
+    CTX["AppContext<br/>log · session · limits"]
+    PROD["useProductionDays<br/>daily production reports"]
+    DOM["Pure domain<br/>domain/*"]
+    OFF["Offline queues<br/>plantlog_* keys"]
+    SW["Service worker<br/>precached shell + fonts"]
+  end
+  SB[("Supabase REST / auth")]
+  UI --> CTX
+  UI --> PROD
+  UI --> DOM
+  CTX --> SB
+  PROD --> SB
+  CTX --> OFF
+  PROD --> OFF
+  OFF -->|flush when online| SB
+  SW -.->|offline shell and assets| UI
+```
 
 ### Local Interface & Invariants
 - `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` plus Google Fonts and `'unsafe-inline'`; images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:Content-Security-Policy]). No inline script and no `eval` is permitted.
@@ -100,7 +147,7 @@ Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/
 - A modern browser (Chrome/Edge/Safari) for the PWA.
 - You don't need to install anything globally except pnpm.
 
-> `package-lock.json` exists but is **stale** (it predates the addition of `rollup`/`postcss`/`@rollup/rollup-win32-x64-msvc`) and is not used. Do not use `npm ci` — it may fail or install an incomplete tree.
+> Only `pnpm-lock.yaml` is shipped. There is no `package-lock.json`: do not use `npm install` / `npm ci`, because the npm tree resolves differently and `vite build` can fail. `pnpm` is the only supported package manager.
 
 ---
 
@@ -183,17 +230,25 @@ As of November 23, 2026, according to [`docs/VERIFICATION.md`](docs/VERIFICATION
 
 ## 🧾 Reference Documents (Docs)
 
-| File | What it contains |
+| Document | What it contains |
 |---|---|
-| [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | A parity audit of 95 items between `legacy/app.js` (v33) and the React version: 61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED, with evidence, files, and line numbers. |
-| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | A log of what was actually executed in each round (typecheck, 36 tests, build + verify-dist, 42 screenshots, 21 Playwright checks, SW upgrade, CI simulation with pnpm 9) and what was **not** executed. |
-| [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md) | How the "Obsidian Telemetry" design system was applied to the React version, the intentional deviations from the spec, and what behavior did not change. |
+| [`docs/README.md`](docs/README.md) | Index of every reference document in this repository. |
+| [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | Historical parity audit of 95 items between `legacy/app.js` (v33) and the React version (61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED), with evidence and line numbers. |
+| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | Round-by-round verification log: typecheck, tests, build + verify-dist, screenshots, Playwright checks, service-worker upgrade, CI simulation, and what was **not** executed. |
+| [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) | The v33 → Vite + React + TypeScript migration record: scope, decisions, known risks and rollback. |
+| [`docs/DRIFT_REPORT_2026-11-24.md`](docs/DRIFT_REPORT_2026-11-24.md) | EGM documentation-drift audit generated on 2026-11-24 (documentation defects, not code regressions). |
+| [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md) | How the "Obsidian Telemetry" design system was applied to the React version, the intentional deviations, and what behavior did not change. |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release history in Keep a Changelog format. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development setup, scripts, the rules that must not be broken, commit style and PR process. |
+| [`SECURITY.md`](SECURITY.md) | Private vulnerability reporting, supported versions and hardening notes. |
 
 ---
 
 ## 🚢 Deploying to GitHub Pages (automatic on push to `main`)
 
 The workflow `.github/workflows/deploy.yml` has **two triggers**: `push` on `main` (automatic) and `workflow_dispatch` (**Actions → "Test and deploy to GitHub Pages" → Run workflow**, manual). Publication never happens before the tests pass, because the `deploy` job declares `needs: test`: a failing typecheck, build or test suite blocks the deployment entirely.
+
+Pull requests and pushes to other branches run `.github/workflows/ci.yml` instead: the same typecheck, production build and full test suite, without publishing anything.
 
 **Jobs:**
 1. `test` (manual entry point label: "Test and build") — install, typecheck, build, all tests, output checks; it uploads `dist/` as the Pages artifact.
@@ -244,13 +299,13 @@ Rollback here = restoring the site to the **v33** version that was served before
 2. **Without running the workflow:** Actions → the last healthy `new` deployment → **Re-run jobs**.
 3. **Reverting code:** `git revert` the offending commit on `main` and push — the automatic run rebuilds and redeploys only if the tests pass.
 4. **Installed PWA devices:** The client stays on the cached App Shell until the new SW installs and activates. v33 is in the `plantlog-v33` cache and the new version is in `plantlog-v34-<hash>`. After a rollback/update: close **all** app tabs and reopen the app once or twice; if it stays stuck: DevTools → Application → Storage → **Clear site data**, or reinstall the PWA.
-5. **Document the incident:** the date, the reason, and who did what in `MIGRATION_REPORT.md`.
+5. **Document the incident:** the date, the reason, and who did what in [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md).
 
 ---
 
 ## 🔒 Compatibility Contract — Current State
 
-- **Supabase**: the same tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`) and the same columns and queries; no intentional change to the schema or RLS. The RLS permissions described in `MIGRATION_REPORT.md` are **required assumptions** that have not been verified against the real Supabase project.
+- **Supabase**: the same tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`) and the same columns and queries; no intentional change to the schema or RLS. The RLS permissions described in [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) are **required assumptions** that have not been verified against the real Supabase project.
 - **Local Storage**: the same keys: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd` (production reports and pending deletions) and `plantlog_theme` (theme choice). At audit time, the `storageCompat` test used a mismatched schema (limits as `{prepMin,…}` instead of `{pt:{min,max}}`, and `tsq` as an array instead of an object keyed by day); it was **rewritten afterward** to use the real v33 formats. Still outstanding: there is no test using actual v33 data from the production database, and `plantlog_sched` writes `undefined` instead of `null` (T12, no functional impact).
 - **PWA Cache**: the SW `plantlog-v34-<hash>` deletes other caches on activation; the manifest/icons are served **stale-while-revalidate** (`/assets/*` cache-first, navigation network-first). The v33→v34 upgrade was tested end-to-end in Chromium (5/5) and was not tested on a real device/Safari/Firefox.
 - **Frame protection**: matches legacy `app.js:3` — hide `documentElement`, then attempt to break out of the frame inside a `try/catch` (no crash when the parent is cross-origin). Covered by a Playwright check (C7).
@@ -273,7 +328,7 @@ Because of Android's shared-memory restrictions (`noexec`), `scripts/patch-andro
 
 ## ⚠️ Known Limitations
 
-This is not a complete list — the reference is [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) and [`MIGRATION_REPORT.md`](MIGRATION_REPORT.md) → Open risks. The most notable:
+This is not a complete list — the reference is [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) and [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) → Open risks. The most notable:
 
 - The session-recovery paths (A8/A9/A10) were addressed in the source **after** the audit date but have not been tested with real accounts.
 - **Addressed and covered by Playwright checks**: L6 (navigating to the entry day), L11 (delete-failure message), M1 (History row styling), M8 (pinning the calculator's prefill), M11 (offline save message), T7 (syncing the timesheet queue from the poll), O7 (the `live/err` connection indicator), T12 (`plantlog_sched` = `null`), C7 (frame protection), C11 (SWR for manifest/icons).
@@ -282,3 +337,34 @@ This is not a complete list — the reference is [`docs/PARITY_AUDIT.md`](docs/P
 - `xlsx@0.18.5` is loaded from a third-party CDN (cdnjs) at export time only; Excel export depends on the device being able to reach that CDN.
 - The SW upgrade and the real phone experience have not been tested.
 - Deployment is automatic on every push to `main` once the `test` job passes; the v33 rollback path is the manual `target=legacy` workflow dispatch described above.
+
+---
+
+## 🤝 Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request: install
+command, scripts, the rules that must not be broken (CSP, the `xlsx` CDN/SRI
+contract, storage keys, the Supabase contract, domain purity and docs parity),
+commit style and the release flow. The pull-request template lists the checks that
+CI runs.
+
+## 🔐 Security
+
+Report vulnerabilities **privately** through
+[GitHub security advisories](https://github.com/minanessim22/RO-Water-/security/advisories/new),
+never as a public issue. Supported versions, scope, hardening (CSP, SRI, strict
+TypeScript, Dependabot, vulnerability alerts) and the public-by-design publishable
+Supabase key are documented in [`SECURITY.md`](SECURITY.md).
+
+## 📄 License
+
+No license has been chosen for this repository yet, so all rights are reserved.
+The source is public for reference; do not reuse or redistribute it until the
+maintainer adds a `LICENSE` file.
+
+## 🙌 Acknowledgements
+
+Built with React, Vite, TypeScript, Supabase and the "Obsidian Telemetry" /
+Clean-Light design system. The legacy v33 app is preserved in `legacy/` for
+rollback and as the parity reference for the test suite.
+

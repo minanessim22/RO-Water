@@ -1,0 +1,16 @@
+# Normalize text files to LF in the repository regardless of the OS.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff2 binary
+*.woff binary
+*.ttf binary
+*.xlsx binary
+*.xls binary
+*.pdf binary

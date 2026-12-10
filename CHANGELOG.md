@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to **Panorama Factory Station · Shift Log** are documented
+here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [34.0.0] — 2026-12-10
+
+The React/Vite rewrite is the official project and the live site is deployed from
+`main`. This entry summarises the production-reporting and dashboard work shipped
+on top of the migration.
+
+### Added
+
+- Daily production report: cartons, derived consumption and waste per Cairo
+  calendar day, with the opening balance carried from the most recent logged
+  ending balance (or counted as an empty tank when there is none).
+- The Final Tank Level entry is optional: a day with production activity and no
+  logged level is counted as ending with an empty tank (0 L) and the app says so
+  on the Water and waste cards; a logged level always wins.
+- Production **History** card: saved days only, newest first, with month arrows, a
+  month input, an **All months** toggle, a month total row, inline carton editing,
+  per-row Edit / Log / Delete actions (two-tap delete) and a sticky actions column.
+- Copy writes a readable **water-waste report** (one block per saved day plus the
+  period total and the empty-tank estimate note); Excel exports the full table with
+  a CSV fallback.
+- Offline deletes for production reports: a deleted day is queued in
+  `plantlog_prodd` and flushed before queued saves.
+- Analytics **water-waste panel** (gauge, litres, trend against the previous
+  window, worst days, daily chart) and **production panel** (cartons, bottles,
+  production water, waste per carton, daily cartons chart).
+- Shared axis-label helpers (`src/components/views/format.ts`) for the dashboard.
+- CI workflow for pull requests and feature branches (typecheck, build, tests).
+- Community health files: contributing guide, security policy, code of conduct,
+  issue forms, pull-request template, Codeowners, Dependabot, editor/line-ending
+  configuration.
+
+### Changed
+
+- The opening-balance override field was removed: the opening balance is derived
+  and can never block a report. A value saved by an older build is still honoured.
+- The History card lists only days whose report was saved; derived days no longer
+  appear as "cartons missing".
+- The Analytics tab dropped the duplicated "Water waste by day" list and the
+  quality-alerts panel; the waste and production panels replace them. TDS limits
+  remain available on the log screens.
+- Documentation: all `README.md` files were audited and completed (boot theme
+  module, mounted-modal count, storage keys, `production_day`, file tables,
+  accessibility claims, current test counts and verification scopes).
+
+### Fixed
+
+- `StatusGrid` and `WastePanel` printed double-encoded characters (`â€”`, `Â·`)
+  instead of em dashes and middle dots.
+- The production screen no longer blocks on a missing opening/ending balance, and
+  the monthly waste report no longer lists days that were never saved.
+
+### Security
+
+- Vulnerability alerts and CodeQL default setup are enabled on the repository;
+  dependency updates are proposed by Dependabot and gated by CI.
+
+## [33.0.0] — legacy
+
+The original vanilla JS/HTML PWA (`app.js`, `index.html`, `style.css`, `sw.js`).
+It is preserved in `legacy/` (and the `legacy/v33-backup` branch) only for the
+rollback path of the deployment workflow.

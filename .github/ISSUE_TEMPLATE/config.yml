@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Deployment and rollback guide
+    url: https://github.com/minanessim22/RO-Water-/blob/main/README.md
+    about: Read the deployment and rollback sections before opening a deployment issue.
+  - name: Security vulnerability
+    url: https://github.com/minanessim22/RO-Water-/security/advisories/new
+    about: Please report security issues privately, never as a public issue.
