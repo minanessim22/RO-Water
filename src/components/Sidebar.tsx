@@ -169,6 +169,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
               active={currentView === 'stats'}
               onClick={() => go(() => setView('stats'))}
             />
+            <NavItem
+              id="navProdBtn"
+              icon="🏭"
+              label="Daily production"
+              active={currentView === 'prod'}
+              onClick={() => go(() => setView('prod'))}
+            />
           </div>
 
           <div className="side-group">
