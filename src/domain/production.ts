@@ -171,9 +171,9 @@ export interface MonthSummary {
   flagged: number;
 }
 
-export function summarizeMonth(reports: DayReport[], month: string): MonthSummary {
-  const inMonth = reports.filter(r => r.day.startsWith(month));
-  const ok = inMonth.filter(r => r.status === 'ok' && r.wastePct != null);
+/** Summary over any set of reports (a month, an analytics window, ...). */
+export function summarizeReports(reports: DayReport[]): MonthSummary {
+  const ok = reports.filter(r => r.status === 'ok' && r.wastePct != null);
   const availableL = ok.reduce((s, r) => s + (r.availableL || 0), 0);
   const wasteL = ok.reduce((s, r) => s + (r.wasteL || 0), 0);
   let best: DayReport | null = null;
@@ -189,6 +189,10 @@ export function summarizeMonth(reports: DayReport[], month: string): MonthSummar
     wastePct: availableL > 0 ? (wasteL / availableL) * 100 : null,
     best,
     worst,
-    flagged: inMonth.filter(r => r.status === 'negative').length,
+    flagged: reports.filter(r => r.status === 'negative').length,
   };
+}
+
+export function summarizeMonth(reports: DayReport[], month: string): MonthSummary {
+  return summarizeReports(reports.filter(r => r.day.startsWith(month)));
 }
