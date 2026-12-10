@@ -8,12 +8,14 @@ export const BOTTLE_L = BOTTLE_ML / 1000;
 /** One carton = 20 bottles x 600 mL = 12 L. */
 export const LITERS_PER_CARTON = (BOTTLES_PER_CARTON * BOTTLE_ML) / 1000;
 
-/** What the operator types for one day. Everything derived is computed, never stored. */
+/**
+ * What the operator types for one day in the production screen. Everything derived is computed,
+ * never stored. The ending Final Tank balance is not an input here: it comes from the log
+ * (`'tl'` entries for the final product tank `'fp'`, made with the "Final Tank Level" button).
+ */
 export interface ProductionInput {
   /** Cairo calendar day, `YYYY-MM-DD`. */
   day: string;
-  /** Water left in the Final Product Tank at the end of the day (L). `null` = not entered. */
-  endingL: number | null;
   /** Cartons produced that day. `null` = not entered. */
   cartons: number | null;
   /** Manual opening balance (L). Only needed when the previous day has no ending balance. */
@@ -70,6 +72,25 @@ export function transferredByDay(items: LogRow[]): Record<string, number> {
   return out;
 }
 
+/**
+ * Water left in the Final Product Tank at the end of each calendar day: the LAST `'tl'` entry
+ * for tank `'fp'` of the day (by timestamp). Entries for other tanks and non-numeric levels are
+ * ignored. A day without such an entry is absent, never 0.
+ */
+export function endingByDay(items: LogRow[]): Record<string, number> {
+  const best: Record<string, { ts: number; l: number }> = {};
+  for (const e of items) {
+    if (e.type !== 'tl' || e.f?.t !== 'fp') continue;
+    const l = Number(e.f?.l);
+    if (!Number.isFinite(l) || l < 0) continue;
+    const d = dayKey(e.ts);
+    if (!best[d] || e.ts >= best[d].ts) best[d] = { ts: e.ts, l };
+  }
+  const out: Record<string, number> = {};
+  for (const d of Object.keys(best)) out[d] = best[d].l;
+  return out;
+}
+
 /** Merge saved inputs; entries in `overlay` replace the same day in `base`. Sorted by day. */
 export function mergeInputs(base: ProductionInput[], overlay: ProductionInput[]): ProductionInput[] {
   const map = new Map<string, ProductionInput>();
@@ -98,18 +119,20 @@ export function calcWaste(a: WasteArgs) {
 }
 
 /**
- * One report per day that has transfers or a saved input. The opening balance is derived here
- * (manual override, else the previous calendar day's ending balance), never stored, so editing
- * an old day automatically corrects every day after it.
+ * One report per day that has transfers, a saved input or a logged ending balance. The opening
+ * balance is derived here (manual override, else the previous calendar day's ending balance from
+ * the log), never stored, so correcting an old day's Final Tank Level automatically corrects
+ * every day after it.
  */
 export function buildReports(items: LogRow[], inputs: ProductionInput[]): DayReport[] {
   const transfers = transferredByDay(items);
+  const endings = endingByDay(items);
   const byDay = new Map(inputs.map(i => [i.day, i] as const));
-  const days = [...new Set([...Object.keys(transfers), ...byDay.keys()])].sort();
+  const days = [...new Set([...Object.keys(transfers), ...Object.keys(endings), ...byDay.keys()])].sort();
 
   return days.map((day): DayReport => {
     const input = byDay.get(day);
-    const prev = byDay.get(prevDay(day));
+    const prevEnding = endings[prevDay(day)];
     const transferredL = transfers[day] || 0;
 
     let openingL: number | null = null;
@@ -117,15 +140,15 @@ export function buildReports(items: LogRow[], inputs: ProductionInput[]): DayRep
     if (input && input.openingOverrideL != null) {
       openingL = input.openingOverrideL;
       openingSource = 'override';
-    } else if (prev && prev.endingL != null) {
-      openingL = prev.endingL;
+    } else if (prevEnding !== undefined) {
+      openingL = prevEnding;
       openingSource = 'carried';
     }
 
-    const endingL = input ? input.endingL : null;
+    const endingL = endings[day] !== undefined ? endings[day] : null;
     const cartons = input ? input.cartons : null;
     const entered =
-      !!input && (input.endingL != null || input.cartons != null || input.openingOverrideL != null);
+      endingL != null || (!!input && (input.cartons != null || input.openingOverrideL != null));
     const availableL = openingL == null ? null : openingL + transferredL;
 
     const base = {
