@@ -18,6 +18,7 @@ no React, store, network or DOM module is imported here.
 | [limits.ts](./limits.ts) | Min/max limit checks and status labels |
 | [timesheetCalc.ts](./timesheetCalc.ts) | Worked/scheduled minutes, lateness, duration formatting |
 | [jwt.ts](./jwt.ts) | Base64url JWT payload decoding (no signature verification) |
+| [production.ts](./production.ts) | Daily production report: transfers per Cairo calendar day, opening/ending final-tank balance carry-forward, carton-to-litre conversion, waste and monthly summary |
 
 Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:fmt]`.
 
@@ -116,6 +117,19 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `cairoHour(ts)` — hour of day in `Africa/Cairo` with `hourCycle: 'h23'`, independent of the host zone [src/domain/analytics.ts:cairoHour]
 - `computeDashboard(items, range, nowMs?)` — the single entry point: aggregates the window, the previous window, the per-day series, event counts, the hour matrix and the quality series into one `DashboardData` [src/domain/analytics.ts:computeDashboard]
 
+### Production (`production.ts`)
+
+- `BOTTLES_PER_CARTON` (20), `BOTTLE_ML` (600), `BOTTLE_L` (0.6) and `LITERS_PER_CARTON` (12) [src/domain/production.ts:LITERS_PER_CARTON]
+- `ProductionInput` — what the operator types for one day: `{ day, endingL, cartons, openingOverrideL }`, each value `number | null` [src/domain/production.ts:ProductionInput]
+- `DayReport` / `ReportStatus` / `OpeningSource` — one derived report per day with `openingL`, `transferredL`, `availableL`, `endingL`, `cartons`, `consumptionL`, `wasteL`, `wastePct` and a status of `'ok' | 'negative' | 'missing-opening' | 'missing-ending' | 'missing-cartons' | 'no-report'` [src/domain/production.ts:DayReport]
+- `dayKey(ts)` — the Cairo calendar day (`YYYY-MM-DD`, midnight to midnight) a timestamp belongs to [src/domain/production.ts:dayKey]
+- `prevDay(day)` — the calendar day before `day`, pure date arithmetic [src/domain/production.ts:prevDay]
+- `transferredByDay(items)` — litres moved to the final tank per calendar day: the sum of `f.vol` over `'ts'` rows [src/domain/production.ts:transferredByDay]
+- `mergeInputs(base, overlay)` — merge saved inputs by day, `overlay` winning, sorted by day [src/domain/production.ts:mergeInputs]
+- `calcWaste({ openingL, transferredL, endingL, cartons })` — `{ availableL, consumptionL, wasteL, wastePct }` [src/domain/production.ts:calcWaste]
+- `buildReports(items, inputs)` — one `DayReport` per day that has transfers or a saved input, with the opening balance derived [src/domain/production.ts:buildReports]
+- `summarizeMonth(reports, month)` — `{ days, availableL, wasteL, wastePct, best, worst, flagged }` for a `YYYY-MM` month [src/domain/production.ts:summarizeMonth]
+
 ## Invariants
 
 ### Numbers and messages
@@ -192,6 +206,18 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Hour bucketing uses the Cairo wall clock (`hourCycle: 'h23'`), and index `23` falls into the last bucket, so the matrix always has twelve columns per day [src/domain/analytics.ts:cairoHour]
 - `sortedRows` copies before sorting, so the store's `items` array is never reordered by rendering the dashboard [src/domain/analytics.ts:sortedRows]
 
+### Production
+
+- A day is the Cairo calendar day, not a shift: every `'ts'` row from 00:00 to 24:00 Cairo time lands on one key [src/domain/production.ts:dayKey]
+- Only `'ts'` rows with a finite `f.vol > 0` count as transfers; `'te'` rows and other types are ignored [src/domain/production.ts:transferredByDay]
+- Waste is `opening + transferred − ending − cartons × 12`; the ending balance is subtracted exactly once and the opening balance is never counted as a transfer [src/domain/production.ts:calcWaste]
+- `wastePct` is relative to the total available water (`opening + transferred`) and is `null` when that total is `0` [src/domain/production.ts:calcWaste]
+- The opening balance is derived, never stored: the manual override if present, else the previous calendar day's ending balance, else missing. A missing balance is never assumed to be 0 and the report gets `'missing-opening'` instead of a waste figure [src/domain/production.ts:buildReports]
+- Editing a day's ending balance changes the next day's opening balance and waste on the next `buildReports` call, because nothing derived is persisted [src/domain/production.ts:buildReports]
+- A negative waste is returned as is with status `'negative'`, never clamped to zero [src/domain/production.ts:buildReports]
+- A day with transfers (or an input with no values) and nothing entered is `'no-report'`; incomplete inputs get `'missing-ending'` or `'missing-cartons'` [src/domain/production.ts:buildReports]
+- `summarizeMonth` counts only `'ok'` days, sums litres first and divides once, so the monthly percentage is volume-weighted rather than an average of daily percentages; negative days are counted in `flagged` only [src/domain/production.ts:summarizeMonth]
+
 ## Side Effects
 
 - Module-level mutable caches: `_tOfC`, `_dayOfC`, `_isoC`, each a `Map<number, string>` capped at 800 entries and shared by every caller in the module instance [src/domain/tz.ts:_tOfC] [src/domain/tz.ts:_dayOfC] [src/domain/tz.ts:_isoC]
@@ -200,6 +226,7 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Wall-clock reads: `tankLevels(items)` defaults `now` to `Date.now()`, `nowHM()` and `curMonth()` call `Date.now()` directly, and `roNote` / `blendWarn` / `transferNote` each call `tankLevels(items)` without `now`, so they read the clock while rendering previews [src/domain/tanks.ts:tankLevels] [src/domain/tz.ts:nowHM] [src/domain/tz.ts:curMonth] [src/domain/tanks.ts:roNote] [src/domain/tanks.ts:blendWarn] [src/domain/tanks.ts:transferNote]
 - Environment-dependent global in `decodeJwt`: `atob` when it is a function, otherwise Node's `Buffer.from(..., 'base64')` [src/domain/jwt.ts:decodeJwt]
 - Dependency direction points inward only: `./tz.ts` is imported by `blendCalc.ts`, `buildMsg.ts` and `tanks.ts`; `./types.ts` by `buildMsg.ts`, `limits.ts`, `timesheetCalc.ts` and `tanks.ts`; `./tanks.ts` by `buildMsg.ts`. `types.ts`, `tz.ts`, `arabicNum.ts` and `jwt.ts` have no imports at all, so none of these modules reaches the store, API, offline or component layers [src/domain/blendCalc.ts:import] [src/domain/buildMsg.ts:import] [src/domain/tanks.ts:import]
+- `production.ts` imports only `./tz.ts` (`dateISO`) and `./types.ts`, and has no clock reads: every function is a pure function of its arguments [src/domain/production.ts:import]
 
 ## Verification
 
