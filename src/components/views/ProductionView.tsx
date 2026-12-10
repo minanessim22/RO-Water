@@ -1,124 +1,251 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
+import { useProductionDays } from '../../store/useProductionDays.ts';
 import { parseArabicNum } from '../../domain/arabicNum.ts';
-import { curMonth, dateISO, dlabel, fmt, mlabel } from '../../domain/tz.ts';
+import { dateISO, dlabel, fmt } from '../../domain/tz.ts';
 import {
-  LITERS_PER_CARTON,
-  calcProduction,
-  transferredByDay,
-  transferredForMonth,
+  BOTTLES_PER_CARTON,
+  BOTTLE_L,
+  buildReports,
+  prevDay,
+  type ProductionInput,
+  type ReportStatus,
 } from '../../domain/production.ts';
+import { WasteReport } from './WasteReport.tsx';
 
-type Mode = 'day' | 'month';
+/** Blank -> `null`; a number -> its value; anything else -> `bad`. */
+function optNum(s: string): { value: number | null; bad: boolean } {
+  if (!s.trim()) return { value: null, bad: false };
+  const n = parseArabicNum(s);
+  return Number.isFinite(n) && n >= 0 ? { value: n, bad: false } : { value: null, bad: true };
+}
+
+const toStr = (n: number | null | undefined) => (n == null ? '' : String(n));
+const litres = (n: number | null) => (n == null ? '—' : `${fmt(Math.round(n * 10) / 10)} L`);
 
 export const ProductionView: React.FC = () => {
-  const { items, setView } = useApp();
+  const { items, setView, canWrite, userEmail } = useApp();
+  const prod = useProductionDays(userEmail);
 
-  const [mode, setMode] = useState<Mode>('day');
   const [day, setDay] = useState(() => dateISO(Date.now()));
-  const [month, setMonth] = useState(() => curMonth());
-  // Cartons are typed in and never stored: they only live while this screen is open.
+  const [month, setMonth] = useState(() => dateISO(Date.now()).slice(0, 7));
+  const [ending, setEnding] = useState('');
   const [cartons, setCartons] = useState('');
+  const [override, setOverride] = useState('');
+  const [note, setNote] = useState<{ text: string; err: boolean } | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const byDay = useMemo(() => transferredByDay(items), [items]);
-  const transferred = useMemo(
-    () => (mode === 'day' ? byDay[day] || 0 : transferredForMonth(items, month)),
-    [mode, day, month, byDay, items]
+  // Prefill from the saved report once per day (and once when the first load finishes). The
+  // 15 s refresh must never overwrite what the user is typing.
+  const dirty = useRef(false);
+  const filledKey = useRef('');
+  useEffect(() => {
+    const key = `${day}|${prod.ready}`;
+    if (filledKey.current === key) return;
+    if (filledKey.current.split('|')[0] !== day) dirty.current = false;
+    filledKey.current = key;
+    if (dirty.current) return;
+    const saved = prod.inputs.find(i => i.day === day);
+    setEnding(toStr(saved?.endingL));
+    setCartons(toStr(saved?.cartons));
+    setOverride(toStr(saved?.openingOverrideL));
+    setNote(null);
+  }, [day, prod.ready, prod.inputs]);
+
+  const e = optNum(ending);
+  const c = optNum(cartons);
+  const o = optNum(override);
+  const cartonsBad = c.bad || (c.value != null && !Number.isInteger(c.value));
+  const hasBad = e.bad || o.bad || cartonsBad;
+
+  const live: ProductionInput = useMemo(
+    () => ({
+      day,
+      endingL: e.value,
+      cartons: c.value != null && Number.isInteger(c.value) ? c.value : null,
+      openingOverrideL: o.value,
+    }),
+    [day, e.value, c.value, o.value]
   );
 
-  const n = parseArabicNum(cartons);
-  const hasCartons = Number.isFinite(n) && n >= 0;
-  const res = hasCartons ? calcProduction(transferred, n) : null;
+  const reports = useMemo(
+    () => buildReports(items, [...prod.inputs.filter(i => i.day !== day), live]),
+    [items, prod.inputs, day, live]
+  );
+  const r = reports.find(x => x.day === day);
 
-  const periodText = mode === 'day' ? dlabel(day) : mlabel(month);
+  const statusText = (s: ReportStatus): { text: string; err: boolean } | null => {
+    switch (s) {
+      case 'missing-opening':
+        return {
+          text: `No saved ending balance for ${dlabel(prevDay(day))}. Enter the opening balance below.`,
+          err: true,
+        };
+      case 'missing-ending':
+        return { text: 'Enter the ending FPT balance to calculate waste.', err: false };
+      case 'missing-cartons':
+        return { text: 'Enter the cartons produced to calculate waste.', err: false };
+      case 'no-report':
+        return { text: 'Enter the ending FPT balance and the cartons to calculate waste.', err: false };
+      case 'negative':
+        return {
+          text: 'Waste is negative: the cartons and the ending balance add up to more water than was available. Check the opening balance, the transfers, the ending balance and the carton count.',
+          err: true,
+        };
+      default:
+        return null;
+    }
+  };
+  const st = r ? statusText(r.status) : null;
+
+  const openingLabel =
+    r?.openingSource === 'override'
+      ? 'Entered manually'
+      : r?.openingSource === 'carried'
+        ? `Carried from ${dlabel(prevDay(day))}`
+        : 'Missing';
+
+  const onSave = async () => {
+    if (!canWrite) return;
+    if (hasBad) {
+      setNote({ text: 'Check the highlighted values: use zero or positive numbers, and whole cartons.', err: true });
+      return;
+    }
+    if (live.endingL == null && live.cartons == null && live.openingOverrideL == null) {
+      setNote({ text: 'Enter at least one value to save.', err: true });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await prod.save(live);
+      dirty.current = false;
+      setNote({
+        text:
+          res === 'queued'
+            ? 'Saved on this device. It will sync when the connection is back.'
+            : `Saved report for ${dlabel(day)}.`,
+        err: false,
+      });
+    } catch (err: any) {
+      const s = err && err.status;
+      setNote({
+        text:
+          s === 404
+            ? 'The production table is not set up yet. Run the SQL file first.'
+            : s === 401 || s === 403
+              ? 'You do not have permission to save production reports.'
+              : 'Could not save the report. Try again.',
+        err: true,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const touch = (fn: (v: string) => void) => (ev: React.ChangeEvent<HTMLInputElement>) => {
+    dirty.current = true;
+    setNote(null);
+    fn(ev.target.value);
+  };
 
   return (
     <div id="prodView">
       <div className="card reveal-on-scroll">
-        <b className="calc-title">Daily production</b>
+        <b className="calc-title">Daily production report</b>
         <div className="msg tight">
-          Compares what was transferred to the final tank with what was packed.
-          A day is the whole calendar day in Cairo time.
+          Water available = opening balance + water transferred to the final tank. Waste = available − ending balance −
+          production. A day is the whole calendar day (Cairo time).
         </div>
-
-        <label htmlFor="pMode">Period</label>
-        <select id="pMode" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-          <option value="day">One day</option>
-          <option value="month">Whole month</option>
-        </select>
-
-        {mode === 'day' ? (
-          <>
-            <label htmlFor="pDay">Day</label>
-            <input
-              id="pDay"
-              type="date"
-              value={day}
-              onChange={(e) => e.target.value && setDay(e.target.value)}
-            />
-          </>
-        ) : (
-          <>
-            <label htmlFor="pMonth">Month</label>
-            <input
-              id="pMonth"
-              type="month"
-              value={month}
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
-            />
-          </>
+        <label htmlFor="pDay">Day</label>
+        <input id="pDay" type="date" value={day} onChange={ev => ev.target.value && setDay(ev.target.value)} />
+        {prod.status === 'offline' && <div className="msg tight">Offline: showing the last saved reports.</div>}
+        {prod.status === 'unavailable' && (
+          <div className="msg err">
+            Saved reports are unavailable right now (the table may not be set up, or you have no access). Calculations
+            still work, but saving will not.
+          </div>
         )}
-        <div className="msg tight" id="pPeriod">
-          {periodText}
+        {prod.pending > 0 && (
+          <div className="msg tight">
+            {prod.pending} {prod.pending === 1 ? 'report is' : 'reports are'} waiting to sync.
+          </div>
+        )}
+      </div>
+
+      <div className="card reveal-on-scroll">
+        <b>Water</b>
+        <div className="msg tight">
+          Opening FPT Balance (L): <b id="pOpening">{litres(r ? r.openingL : null)}</b> · {openingLabel}
+        </div>
+        <label htmlFor="pOverride">Opening FPT Balance override (L, optional)</label>
+        <input
+          id="pOverride"
+          inputMode="decimal"
+          value={override}
+          onChange={touch(setOverride)}
+          placeholder="Only if the previous day has no ending balance"
+          disabled={!canWrite}
+        />
+        <div className="msg tight">
+          Total Water Transferred (L): <b id="pTransferred">{litres(r ? r.transferredL : 0)}</b>
+        </div>
+        <div className="msg tight">
+          Total Available Water (L): <b id="pAvailable">{litres(r ? r.availableL : null)}</b>
+        </div>
+        <label htmlFor="pEnding">Ending FPT Balance (L)</label>
+        <input
+          id="pEnding"
+          inputMode="decimal"
+          value={ending}
+          onChange={touch(setEnding)}
+          placeholder="e.g. 5000"
+          disabled={!canWrite}
+        />
+        <div className={`msg tight${e.bad ? ' err' : ''}`}>
+          Enter the amount of water remaining in the Final Product Tank at the end of the working day. Zero is allowed.
         </div>
       </div>
 
       <div className="card reveal-on-scroll">
-        <b>1) Transferred to final tank</b>
-        <div className="big" id="pTransferred">
-          {fmt(transferred)} L
-        </div>
-        <div className="msg" id="pTransferredSub">
-          {transferred > 0
-            ? 'Sum of all Transfer Start entries in this period.'
-            : 'No transfers logged in this period.'}
-        </div>
-      </div>
-
-      <div className="card reveal-on-scroll">
-        <b>2) Cartons produced</b>
-        <label htmlFor="pCartons">
-          {mode === 'day' ? 'Cartons for this day' : 'Total cartons for this month'}
-        </label>
+        <b>Production</b>
+        <label htmlFor="pCartons">Cartons Produced</label>
         <input
           id="pCartons"
           inputMode="numeric"
           value={cartons}
-          onChange={(e) => setCartons(e.target.value)}
-          placeholder="e.g. 800"
+          onChange={touch(setCartons)}
+          placeholder="e.g. 500"
+          disabled={!canWrite}
         />
+        <div className={`msg tight${cartonsBad ? ' err' : ''}`}>
+          Bottles per Carton: <b>{BOTTLES_PER_CARTON}</b> · Bottle Volume (L): <b>{BOTTLE_L}</b>
+        </div>
         <div className="msg tight">
-          1 carton = 20 bottles × 600 mL = {LITERS_PER_CARTON} L
+          Production Water Consumption (L): <b id="pConsumption">{litres(r ? r.consumptionL : null)}</b>
         </div>
       </div>
 
       <div className="card reveal-on-scroll">
-        <b>3) Waste</b>
+        <b>Daily Water Waste (L)</b>
         <div className="big" id="pWaste">
-          {res ? `${fmt(Math.round(res.wasteL))} L` : '—'}
+          {r && r.wasteL != null ? litres(r.wasteL) : '—'}
         </div>
-        <div className={`msg${res?.invalid ? ' err' : ''}`} id="pWasteSub">
-          {!res
-            ? 'Enter the number of cartons.'
-            : res.invalid
-              ? 'Cartons exceed the transferred volume. Check the carton count or the period.'
-              : transferred === 0
-                ? 'Nothing was transferred in this period, so there is nothing to compare.'
-                : `${res.wastePct.toFixed(1)} % of the transferred volume · produced ${fmt(
-                    Math.round(res.producedL)
-                  )} L`}
+        <div className={`msg${st?.err ? ' err' : ''}`} id="pWasteSub">
+          {r && r.wasteL != null && r.wastePct != null
+            ? `${r.wastePct.toFixed(1)} % of the available water`
+            : st
+              ? st.text
+              : ''}
         </div>
+        {r && r.status === 'negative' && st && <div className="msg err">{st.text}</div>}
+        <button type="button" className="main" id="prodSave" onClick={onSave} disabled={!canWrite || saving}>
+          {saving ? 'Saving…' : 'Save report'}
+        </button>
+        {!canWrite && <div className="msg tight">Only editors can save reports.</div>}
+        {note && <div className={`msg${note.err ? ' err' : ''}`}>{note.text}</div>}
       </div>
+
+      <WasteReport reports={reports} month={month} onMonthChange={setMonth} />
 
       <button type="button" className="main ghost" id="prodBack" onClick={() => setView('main')}>
         ← Back to log
