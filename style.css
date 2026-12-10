@@ -2748,6 +2748,17 @@ dialog.modal-dialog::backdrop {
   font-weight: 700;
   color: var(--text-primary);
 }
+.hist-table td.is-actions {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  text-align: right;
+}
+button.sec.hist-edit {
+  min-height: 2rem;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
 .hist-tag {
   display: inline-block;
   margin-left: 0.35rem;

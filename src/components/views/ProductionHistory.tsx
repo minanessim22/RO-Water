@@ -13,6 +13,8 @@ interface Props {
   reports: DayReport[];
   /** Days with a saved production report (server + offline queue), `YYYY-MM-DD`. */
   savedDays: string[];
+  /** Called by the row Edit button so the screen can reopen that day's report. */
+  onEditDay?: (day: string) => void;
 }
 
 const litres = (n: number | null | undefined): string => (n == null ? '—' : `${fmt(Math.round(n * 10) / 10)} L`);
@@ -39,7 +41,7 @@ const endingTitle = (r: DayReport): string =>
  * derived from `buildReports` and never stored, so a corrected Final Tank Level shows up here
  * immediately. Copy writes a readable report; Excel writes the full table.
  */
-export const ProductionHistory: React.FC<Props> = ({ reports, savedDays }) => {
+export const ProductionHistory: React.FC<Props> = ({ reports, savedDays, onEditDay }) => {
   const [month, setMonth] = useState(() => dateISO(Date.now()).slice(0, 7));
   const days = useMemo(() => savedMonthReports(reports, savedDays, month), [reports, savedDays, month]);
   const hasAssumed = days.some(r => r.endingAssumed);
@@ -126,6 +128,7 @@ export const ProductionHistory: React.FC<Props> = ({ reports, savedDays }) => {
                 <th scope="col">Waste</th>
                 <th scope="col">Waste %</th>
                 <th scope="col">Status</th>
+                <th scope="col">Edit</th>
               </tr>
             </thead>
             <tbody>
@@ -146,6 +149,18 @@ export const ProductionHistory: React.FC<Props> = ({ reports, savedDays }) => {
                     <td className="is-waste">{litres(r.wasteL)}</td>
                     <td>{percent(r.wastePct)}</td>
                     <td className={r.status === 'ok' ? 'hist-status is-ok' : 'hist-status is-warn'}>{status}</td>
+                    <td className="is-actions">
+                      {onEditDay && (
+                        <button
+                          type="button"
+                          className="sec hist-edit"
+                          aria-label={`Edit the saved report for ${dlabel(r.day)}`}
+                          onClick={() => onEditDay(r.day)}
+                        >
+                          ✎ Edit
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}

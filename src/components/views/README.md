@@ -57,10 +57,12 @@ Upstream: [../README.md](../README.md).
   ending FPT balance and cartons, derived consumption and waste, a Save button, a
   monthly `WasteReport` and the saved-only `ProductionHistory` table with its report
   copy and Excel download `[src/components/views/ProductionView.tsx:buildReports]`.
-- `ProductionHistory` (`React.FC<{ reports, savedDays }>`) — the saved daily reports
-  of the selected month (a month switcher lives in the card), newest first, with a
-  Copy button that writes a readable text report (`historyReportText`) and an Excel
-  download. Days with transfers but no saved report are **not** listed, and the rows
+- `ProductionHistory` (`React.FC<{ reports, savedDays, onEditDay? }>`) — the saved
+  daily reports of the selected month (a month switcher lives in the card), newest
+  first, with a Copy button that writes a readable text report (`historyReportText`)
+  and an Excel download. Each row's **Edit** button hands its `YYYY-MM-DD` back to
+  `ProductionView`, which reopens that day in the form above and focuses the cartons
+  field. Days with transfers but no saved report are **not** listed, and the rows
   derive from the same `reports` array as the rest of the screen, so a corrected
   Final Tank Level or a carton edit shows up immediately
   `[src/components/views/ProductionHistory.tsx:savedMonthReports]`.

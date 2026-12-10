@@ -141,6 +141,18 @@ export const ProductionView: React.FC = () => {
     fn(ev.target.value);
   };
 
+  // History's row Edit: reopen that saved day above and put the cursor in the cartons field.
+  const editSavedDay = (d: string) => {
+    dirty.current = false;
+    setDay(d);
+    setNote({ text: `Editing ${dlabel(d)} — change the cartons and press “Save report”.`, err: false });
+    window.requestAnimationFrame(() => {
+      const input = document.getElementById('pCartons') as HTMLInputElement | null;
+      input?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      input?.focus({ preventScroll: true });
+    });
+  };
+
   return (
     <div id="prodView">
       <div className="card reveal-on-scroll">
@@ -239,7 +251,7 @@ export const ProductionView: React.FC = () => {
 
       <WasteReport reports={reports} month={month} onMonthChange={setMonth} />
 
-      <ProductionHistory reports={reports} savedDays={savedDays} />
+      <ProductionHistory reports={reports} savedDays={savedDays} onEditDay={editSavedDay} />
 
       <button type="button" className="main ghost" id="prodBack" onClick={() => setView('main')}>
         ← Back to log
