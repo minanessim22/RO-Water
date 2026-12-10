@@ -18,6 +18,7 @@ import { BlendCalcView } from './components/views/BlendCalcView.tsx';
 import { LineSampleView } from './components/views/LineSampleView.tsx';
 import { TimesheetView } from './components/views/TimesheetView.tsx';
 import { AnalyticsView } from './components/views/AnalyticsView.tsx';
+import { ProductionView } from './components/views/ProductionView.tsx';
 
 import { dlabel } from './domain/tz.ts';
 
@@ -209,6 +210,7 @@ export const AppContent: React.FC = () => {
             {currentView === 'samp' && <LineSampleView />}
             {currentView === 'time' && <TimesheetView />}
             {currentView === 'stats' && <AnalyticsView />}
+            {currentView === 'prod' && <ProductionView />}
           </div>
         )}
         </main>
