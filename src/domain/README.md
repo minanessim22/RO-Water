@@ -128,7 +128,8 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `mergeInputs(base, overlay)` — merge saved inputs by day, `overlay` winning, sorted by day [src/domain/production.ts:mergeInputs]
 - `calcWaste({ openingL, transferredL, endingL, cartons })` — `{ availableL, consumptionL, wasteL, wastePct }` [src/domain/production.ts:calcWaste]
 - `buildReports(items, inputs)` — one `DayReport` per day that has transfers or a saved input, with the opening balance derived [src/domain/production.ts:buildReports]
-- `summarizeMonth(reports, month)` — `{ days, availableL, wasteL, wastePct, best, worst, flagged }` for a `YYYY-MM` month [src/domain/production.ts:summarizeMonth]
+- `summarizeReports(reports)` — `{ days, availableL, wasteL, wastePct, best, worst, flagged }` over any slice of reports [src/domain/production.ts:summarizeReports]
+- `summarizeMonth(reports, month)` — `summarizeReports` over the days of a `YYYY-MM` month [src/domain/production.ts:summarizeMonth]
 
 ## Invariants
 
@@ -216,7 +217,7 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Editing a day's ending balance changes the next day's opening balance and waste on the next `buildReports` call, because nothing derived is persisted [src/domain/production.ts:buildReports]
 - A negative waste is returned as is with status `'negative'`, never clamped to zero [src/domain/production.ts:buildReports]
 - A day with transfers (or an input with no values) and nothing entered is `'no-report'`; incomplete inputs get `'missing-ending'` or `'missing-cartons'` [src/domain/production.ts:buildReports]
-- `summarizeMonth` counts only `'ok'` days, sums litres first and divides once, so the monthly percentage is volume-weighted rather than an average of daily percentages; negative days are counted in `flagged` only [src/domain/production.ts:summarizeMonth]
+- `summarizeReports` (and `summarizeMonth` on top of it) counts only `'ok'` days, sums litres first and divides once, so the monthly percentage is volume-weighted rather than an average of daily percentages; negative days are counted in `flagged` only [src/domain/production.ts:summarizeReports]
 
 ## Side Effects
 
