@@ -7,6 +7,7 @@ import { syncTimesheetQueue } from '../offline/timesheetSync.ts';
 import { dateISO } from '../domain/tz.ts';
 import { emailFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
+import { clearProductionCache } from './useProductionDays.ts';
 
 export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'login';
 
@@ -255,6 +256,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setEditingItem(null);
       setLoginRequired(false);
       OfflineStorage.clearCache();
+      clearProductionCache();
       stopPoll();
       setLoginError(msg || '');
     },
