@@ -8,7 +8,9 @@ day, the active view, modal state, and online status. It boots the app from a
 stored session or cache, polls the backend every 10 seconds, and exposes typed
 actions. Most components go through this context; `TimesheetView` is the
 documented exception and calls `supabase`, `OfflineStorage` and
-`syncTimesheetQueue` itself for its month fetch and private queue.
+`syncTimesheetQueue` itself for its month fetch and private queue. The daily
+production reports are the second exception: they live outside the context, in the
+`useProductionDays` hook (`[src/store/useProductionDays.ts:useProductionDays]`).
 
 ## Interface
 
@@ -20,7 +22,9 @@ documented exception and calls `supabase`, `OfflineStorage` and
   `selectedDay`, `viewToday`, `isOnline`, `connStatus`, `editingItem`,
   `isBooting`, `loginError`, `loginRequired`, `pendingCount` plus modal state and
   actions [AppContext.tsx:AppContextType]
-- `ViewType = 'main' | 'calc' | 'samp' | 'time' | 'login'` [AppContext.tsx:ViewType]
+- `ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'login'` [AppContext.tsx:ViewType]
+- `useProductionDays(userEmail): UseProductionDays` — hook (not part of the context) that loads, caches, queues and saves the daily production reports: `{ inputs, ready, status, pending, save, refresh }`. `status` is `'loading' | 'ok' | 'offline' | 'unavailable'` [useProductionDays.ts:useProductionDays]
+- `clearProductionCache()` — removes the cached production reports; called by `signOut` [useProductionDays.ts:clearProductionCache]
 - `ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm'` [AppContext.tsx:ActiveModal]
 - `ConfirmState` — `{ title, body, extra?, kindClass?, onConfirm }` [AppContext.tsx:ConfirmState]
 - Modal actions: `openHistoryModal`, `openExcelModal`, `openLimitsModal`,
@@ -37,7 +41,7 @@ documented exception and calls `supabase`, `OfflineStorage` and
   state [AppContext.tsx:const items = useMemo(() => SyncEngine.merge(serverRows, queue), ...)]
 - `canWrite` is exactly `role === 'editor'` [AppContext.tsx:const canWrite = role === 'editor']
 - `setView` silently downgrades unauthorized views: `calc` requires `canWrite`,
-  `time` requires `session && hasTs` [AppContext.tsx:if (v === 'calc' && !canWrite) v = 'main']
+  `time` requires `session && hasTs`, and `stats` and `prod` require a session [AppContext.tsx:if (v === 'calc' && !canWrite) v = 'main'] [AppContext.tsx:if (v === 'prod' && !session) v = 'main']
 - The initial `selectedDay` is today's ISO date from `dateISO(Date.now())`, and the
   provider starts with `session` from `supabase.loadSession()`, `queue` from
   `OfflineStorage.loadQueue()`, and `isOnline`/`viewToday` set to `true` [AppContext.tsx:useState<string>(() => dateISO(Date.now()))] [AppContext.tsx:supabase.loadSession()] [AppContext.tsx:OfflineStorage.loadQueue()]
@@ -88,7 +92,7 @@ documented exception and calls `supabase`, `OfflineStorage` and
   no caller can clear only one of the two [AppContext.tsx:discardQueue — OfflineStorage.saveQueue([]) then setQueue([])]
 - `signOut` clears the cache, session, role, `hasTs`, rows, limits, `editingItem`
   and `loginRequired`, stops the poll, and sets `loginError` from its optional
-  message — but it does not clear `plantlog_queue` [AppContext.tsx:signOut — OfflineStorage.clearCache() and stopPoll()]
+  message — but it does not clear `plantlog_queue`. It also removes the cached production reports (`plantlog_prodc`) and likewise leaves the production queue (`plantlog_prodq`) alone [AppContext.tsx:signOut — OfflineStorage.clearCache() and stopPoll()] [AppContext.tsx:clearProductionCache()]
 - The day-rollover timer runs every 30 000 ms and only updates the day while
   `viewToday` is true [AppContext.tsx:setInterval(..., 30000)]
 - `userName` falls back to the literal `User` and `userInitials` to `U` for an
@@ -119,6 +123,9 @@ documented exception and calls `supabase`, `OfflineStorage` and
   `[role, hasTs]`), so the first reload triggered from `enterApp` can still
   persist `role: null`/`ts: false` before the new role state reaches it [AppContext.tsx:OfflineStorage.saveCache({ role, rows: newRows, limits: newLimits, ts: hasTs })]
 - Deletes `plantlog_cache` on sign-out [AppContext.tsx:OfflineStorage.clearCache()]
+- `useProductionDays`: `GET production_day?select=*&order=day.asc` on mount, every 15 s and on the `online` event; `POST production_day?on_conflict=day` with `resolution=merge-duplicates,return=minimal` on save and when flushing the queue [useProductionDays.ts:refresh] [useProductionDays.ts:upsert]
+- `useProductionDays` writes `localStorage` keys `plantlog_prodq` (reports saved offline) and `plantlog_prodc` (last server copy); only network errors queue a save, any other error is rethrown to the caller, and a server rejection while flushing leaves the report queued [useProductionDays.ts:QUEUE_KEY] [useProductionDays.ts:CACHE_KEY] [useProductionDays.ts:flush]
+- If `production_day` is missing or forbidden, `useProductionDays` only sets `status` to `'unavailable'`; it never touches `isOnline`, the log or the timesheet [useProductionDays.ts:refresh]
 - Logs boot failures to the console [AppContext.tsx:console.error('Boot failed', e)]
 - Flushes the timesheet queue during reload when the account has the timesheet
   flag [AppContext.tsx:await syncTimesheetQueue()]
