@@ -6,7 +6,7 @@ Composition root of the RO-Water plant-log single-page app. `main.tsx` is the
 browser entry: it imports the phone bootstrap module, installs a clickjacking
 guard, mounts React into `#root` under `AppProvider`, and registers the service
 worker. `App.tsx` holds the root view switch, which renders the boot skeleton,
-the login screen, or one of four authenticated views, and keeps all five modals
+the login screen, or one of six authenticated views, and keeps all five modals
 mounted outside the view tree.
 
 ## Interface
@@ -17,7 +17,7 @@ mounted outside the view tree.
 - `AppProvider` — store provider that wraps `App` [main.tsx:AppProvider]
 - Bootstrap side-effect module imports `./boot/theme.ts` then `./boot/phone.ts` [main.tsx:'./boot/theme.ts'] [main.tsx:'./boot/phone.ts']
 - Global `style.css` import [main.tsx:'../style.css']
-- Root view identifiers rendered by `AppContent`: `'main'`, `'calc'`, `'samp'`, `'time'` [App.tsx:currentView]
+- Root view identifiers rendered by `AppContent`: `'main'`, `'calc'`, `'samp'`, `'time'`, `'stats'`, `'prod'` [App.tsx:currentView]
 - Store values consumed at this level: `session`, `loginRequired`, `isBooting`, `currentView`, `selectedDay`, `connStatus`, `isOnline`, `openHistoryModal`, `openExcelModal`, `items` [App.tsx:useApp]
 - Child directory contracts:
   - `./api/README.md`
@@ -41,7 +41,7 @@ mounted outside the view tree.
 - Screen precedence is fixed: boot skeleton while `isBooting`, then `LoginView`
   when `!session || loginRequired`, then the app shell [App.tsx:!session || loginRequired]
 - `currentView` is exclusive — `main` renders the status/log columns,
-  `calc`/`samp`/`time` each render exactly one view [App.tsx:currentView === 'main']
+  `calc`/`samp`/`time`/`stats`/`prod` each render exactly one view [App.tsx:currentView === 'main']
 - Four modals (`ConfirmModal`, `HistoryModal`,
   `LimitsModal`, `ExcelModal`) are mounted unconditionally, outside `<main>` [App.tsx:<ConfirmModal /> ... <ExcelModal />].
   The tanks card and its level dialog are no longer mounted (removed from the dashboard).
