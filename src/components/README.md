@@ -58,7 +58,7 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 - Views subpackage: [views/README.md](./views/README.md) — `BlendCalcView`,
   `LineSampleView`, `TimesheetView`, `AnalyticsView` and `ProductionView`. The
   production screen embeds `WasteReport` and `ProductionHistory`; the analytics screen
-  embeds `WastePanel`, `ProductionPanel` and `QualityAlerts`. All are selected by
+  embeds `WastePanel` and `ProductionPanel`. All are selected by
   `currentView` `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
   `!session || loginRequired` branch instead `[src/App.tsx:LoginView]`.
 - Charts subpackage: [charts/README.md](./charts/README.md) — dependency-free SVG

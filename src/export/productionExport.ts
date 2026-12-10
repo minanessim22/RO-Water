@@ -62,13 +62,13 @@ export function historyRows(reports: DayReport[]): HistoryRow[] {
 
 /**
  * The rows the History card shows: only days whose production report was actually saved in the
- * chosen month, newest first. A day with transfers but no saved report stays out of the table until
- * the operator saves it.
+ * chosen month (`'all'` keeps every saved day), newest first. A day with transfers but no saved
+ * report stays out of the table until the operator saves it.
  */
 export function savedMonthReports(reports: DayReport[], savedDays: string[], month: string): DayReport[] {
   const saved = new Set(savedDays);
   return reports
-    .filter(r => saved.has(r.day) && r.day.startsWith(month))
+    .filter(r => saved.has(r.day) && (month === 'all' || r.day.startsWith(month)))
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
 }
 

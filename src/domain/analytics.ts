@@ -1,6 +1,5 @@
-import type { AppLimits, LogRow, LogType } from './types.ts';
+import type { LogRow, LogType } from './types.ts';
 import { dateISO } from './tz.ts';
-import { limFlag } from './limits.ts';
 
 /**
  * Pure analytics for the shift log. Everything here is derived from the same
@@ -93,50 +92,6 @@ export const HOUR_BUCKETS = [
   '20–22',
   '22–24',
 ];
-
-export interface QualityAlert {
-  id: string;
-  ts: number;
-  /** Cairo day of the reading (`YYYY-MM-DD`). */
-  day: string;
-  type: LogType;
-  label: string;
-  value: number;
-  /** e.g. `above max 300` — the configured limit the reading broke. */
-  flag: string;
-}
-
-/**
- * TDS readings (`pt`, `ft`, `rt`, `ls`) inside the inclusive window whose configured limits are
- * breached. Only types with at least one configured bound are counted in `checked`, so the panel
- * can say "0 of 0 readings" instead of implying everything is clean when no limits are set.
- * Newest first.
- */
-export function qualityAlerts(
-  items: LogRow[],
-  limits: AppLimits,
-  startDay: string,
-  endDay: string
-): { checked: number; alerts: QualityAlert[] } {
-  const types: LogType[] = ['pt', 'ft', 'rt', 'ls'];
-  let checked = 0;
-  const alerts: QualityAlert[] = [];
-  for (const e of items) {
-    if (!types.includes(e.type)) continue;
-    const day = dateISO(e.ts);
-    if (day < startDay || day > endDay) continue;
-    const l = limits[e.type];
-    if (!l || (l.min == null && l.max == null)) continue;
-    const v = e.f?.v;
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    checked++;
-    const flag = limFlag(limits, e);
-    if (!flag) continue;
-    alerts.push({ id: e.id, ts: e.ts, day, type: e.type, label: EVENT_LABELS[e.type] || e.type, value: v, flag });
-  }
-  alerts.sort((a, b) => b.ts - a.ts);
-  return { checked, alerts };
-}
 
 const num = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null;

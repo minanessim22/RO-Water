@@ -1,18 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { useProductionDays } from '../../store/useProductionDays.ts';
-import {
-  computeDashboard,
-  qualityAlerts,
-  shiftDay,
-  type AnalyticsRange,
-  type QualityAlert,
-} from '../../domain/analytics.ts';
-import { buildReports, summarizeReports, type DayReport } from '../../domain/production.ts';import { fmt } from '../../domain/tz.ts';
+import { computeDashboard, shiftDay, type AnalyticsRange } from '../../domain/analytics.ts';
+import { buildReports, summarizeReports, type DayReport } from '../../domain/production.ts';
+import { fmt } from '../../domain/tz.ts';
 import { AreaChart, BarChart, Heatmap, HBars, Sparkline } from '../charts/Charts.tsx';
 import { WastePanel } from './WastePanel.tsx';
 import { ProductionPanel } from './ProductionPanel.tsx';
-import { QualityAlerts } from './QualityAlerts.tsx';
 import { shortDay, thin } from './format.ts';
 
 const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
@@ -58,7 +52,7 @@ const tone = (v: number | null, goodWhen: 'up' | 'down'): 'good' | 'bad' | 'flat
 const sign = (v: number | null): string => (v == null ? '' : `${v > 0 ? '+' : ''}${v}%`);
 
 export const AnalyticsView: React.FC = () => {
-  const { items, setView, userEmail, limits, openLimitsModal } = useApp();
+  const { items, setView, userEmail } = useApp();
   const [range, setRange] = useState<AnalyticsRange>('14d');
 
   const data = useMemo(() => computeDashboard(items, range), [items, range]);
@@ -85,20 +79,6 @@ export const AnalyticsView: React.FC = () => {
       return r && r.status === 'ok' ? r.wastePct : null;
     });
   }, [windowReports, data.days]);
-
-  // TDS readings outside the configured limits (the limits dialog owns the values).
-  const quality = useMemo(() => {
-    if (!data.startDay || !data.endDay) return { checked: 0, alerts: [] as QualityAlert[] };
-    return qualityAlerts(items, limits, data.startDay, data.endDay);
-  }, [items, limits, data.startDay, data.endDay]);
-  const limitsConfigured = useMemo(
-    () =>
-      ['pt', 'ft', 'rt', 'ls'].some((t) => {
-        const l = limits[t];
-        return !!l && (l.min != null || l.max != null);
-      }),
-    [limits]
-  );
 
   if (!items.length) {
     return (
@@ -292,13 +272,6 @@ export const AnalyticsView: React.FC = () => {
         </section>
 
         <ProductionPanel reports={windowReports} />
-
-        <QualityAlerts
-          checked={quality.checked}
-          alerts={quality.alerts}
-          configured={limitsConfigured}
-          onOpenLimits={openLimitsModal}
-        />
 
         <section className="card an-panel">
           <div className="an-panel-head">

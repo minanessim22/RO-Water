@@ -2619,67 +2619,6 @@ dialog.modal-dialog::backdrop {
   min-width: 0;
 }
 
-/* ---- quality alerts (analytics) ---------------------------------------- */
-.an-alert-count {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.an-alert-count b {
-  color: var(--text-primary);
-  font-size: 1.6rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.an-alert-count span {
-  color: var(--text-tertiary);
-  font-size: 0.72rem;
-}
-.an-alert-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.an-alert-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 0.76rem;
-  min-width: 0;
-}
-.an-alert-row:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-.an-alert-day {
-  flex: none;
-  color: var(--text-tertiary);
-  font-size: 0.7rem;
-}
-.an-alert-type {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-secondary);
-}
-.an-alert-row b {
-  flex: none;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-.an-alert-row em {
-  flex: none;
-  color: var(--warn-text);
-  font-style: normal;
-  font-size: 0.7rem;
-  white-space: nowrap;
-}
-
 .hist-head {
   display: flex;
   align-items: flex-start;
@@ -2753,11 +2692,95 @@ dialog.modal-dialog::backdrop {
   padding-bottom: 0.3rem;
   text-align: right;
 }
+/* Keep the row actions reachable on narrow screens: the last column sticks to the right edge. */
+.hist-table thead th:last-child,
+.hist-table tbody td.is-actions,
+.hist-table tfoot td.is-actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface-2);
+  box-shadow: -7px 0 9px -7px rgba(0, 0, 0, 0.28);
+}
+.hist-table thead th:last-child,
+.hist-table tfoot .hist-total td.is-actions {
+  background: var(--surface-1);
+}
+.hist-action-group {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
 button.sec.hist-edit {
   min-height: 2rem;
   padding: 0.25rem 0.55rem;
   font-size: 0.72rem;
   white-space: nowrap;
+}
+button.sec.hist-edit.is-danger {
+  background: var(--bad-fill);
+  color: var(--bad-text);
+  border-color: color-mix(in srgb, var(--bad-dot) 45%, transparent);
+}
+.hist-months {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+button.sec.hist-step {
+  min-width: 2.2rem;
+  min-height: 2.5rem;
+  padding: 0 0.55rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+button.sec.hist-all.is-on {
+  background: var(--primary-btn);
+  border-color: transparent;
+  color: var(--text-on-primary);
+}
+.hist-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.hist-inline-input {
+  width: 5.5rem;
+  min-height: 2rem;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.78rem;
+}
+button.sec.hist-mini {
+  min-height: 1.9rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.7rem;
+}
+.hist-cartons-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  padding: 0.15rem 0.25rem;
+  border-radius: var(--r-xs);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.hist-cartons-btn:hover {
+  background: var(--surface-hi);
+}
+.hist-pen {
+  margin-left: 0.3rem;
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+.hist-table tfoot .hist-total th,
+.hist-table tfoot .hist-total td {
+  border-top: 2px solid var(--border-strong);
+  background: var(--surface-1);
+  font-weight: 700;
+}
+.hist-table tfoot .hist-total th {
+  text-align: left;
+  color: var(--text-primary);
 }
 .hist-tag {
   display: inline-block;

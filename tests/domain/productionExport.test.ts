@@ -86,6 +86,12 @@ test('savedMonthReports keeps only saved days of the chosen month, newest first'
   assert.deepEqual(savedMonthReports(all, saved, '2026-11').map(r => r.day), ['2026-11-30']);
   // A derived day without a saved report never appears.
   assert.deepEqual(savedMonthReports(all, ['2026-12-08'], '2026-12').map(r => r.day), ['2026-12-08']);
+  // 'all' keeps every saved day, still newest first.
+  assert.deepEqual(savedMonthReports(all, saved, 'all').map(r => r.day), [
+    '2026-12-09',
+    '2026-12-08',
+    '2026-11-30',
+  ]);
 });
 
 test('historyReportText writes a readable report with per-day lines and the period total', () => {

@@ -116,8 +116,6 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `pctChange(current, previous)` — percentage change rounded to one decimal, `null` for a missing or zero baseline [src/domain/analytics.ts:pctChange]
 - `dayRange(start, end)` / `shiftDay(day, n)` — inclusive `YYYY-MM-DD` day lists and day arithmetic that survive month and year boundaries [src/domain/analytics.ts:dayRange] [src/domain/analytics.ts:shiftDay]
 - `cairoHour(ts)` — hour of day in `Africa/Cairo` with `hourCycle: 'h23'`, independent of the host zone [src/domain/analytics.ts:cairoHour]
-- `QualityAlert` — one reading outside its configured limit: `{ id, ts, day, type, label, value, flag }` where `flag` reads like `above max 300` [src/domain/analytics.ts:QualityAlert]
-- `qualityAlerts(items, limits, startDay, endDay)` — `{ checked, alerts }` for the TDS readings (`pt`, `ft`, `rt`, `ls`) inside the inclusive window: `checked` counts only readings whose type has a configured bound, and `alerts` is newest first [src/domain/analytics.ts:qualityAlerts]
 - `computeDashboard(items, range, nowMs?)` — the single entry point: aggregates the window, the previous window, the per-day series, event counts, the hour matrix and the quality series into one `DashboardData` [src/domain/analytics.ts:computeDashboard]
 
 ### Production (`production.ts`)
@@ -210,8 +208,6 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Averages are rounded to one decimal and return `null` — not `0` — for an empty reading set, so the KPI card can show `—` and the sparkline can leave a gap [src/domain/analytics.ts:avg]
 - Hour bucketing uses the Cairo wall clock (`hourCycle: 'h23'`), and index `23` falls into the last bucket, so the matrix always has twelve columns per day [src/domain/analytics.ts:cairoHour]
 - `sortedRows` copies before sorting, so the store's `items` array is never reordered by rendering the dashboard [src/domain/analytics.ts:sortedRows]
-- `qualityAlerts` only checks the reading types that actually have a configured bound, and a reading without a finite `f.v` is skipped; with no limits at all it returns `checked: 0` so the panel can say "no limits" instead of implying a clean bill of health [src/domain/analytics.ts:qualityAlerts]
-- Alert flags come from the same `limFlag` used by the log screens, so the dashboard and the log cannot disagree about which reading broke a limit [src/domain/limits.ts:limFlag]
 
 ### Production
 
@@ -234,7 +230,7 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `parts(ts, opt)` allocates a fresh `Intl.DateTimeFormat` on every call that passes `opt`; no cache is applied to that path [src/domain/tz.ts:parts]
 - Wall-clock reads: `tankLevels(items)` defaults `now` to `Date.now()`, `nowHM()` and `curMonth()` call `Date.now()` directly, and `roNote` / `blendWarn` / `transferNote` each call `tankLevels(items)` without `now`, so they read the clock while rendering previews [src/domain/tanks.ts:tankLevels] [src/domain/tz.ts:nowHM] [src/domain/tz.ts:curMonth] [src/domain/tanks.ts:roNote] [src/domain/tanks.ts:blendWarn] [src/domain/tanks.ts:transferNote]
 - Environment-dependent global in `decodeJwt`: `atob` when it is a function, otherwise Node's `Buffer.from(..., 'base64')` [src/domain/jwt.ts:decodeJwt]
-- Dependency direction points inward only: `./tz.ts` is imported by `blendCalc.ts`, `buildMsg.ts`, `tanks.ts`, `analytics.ts` and `production.ts`; `./types.ts` by `buildMsg.ts`, `limits.ts`, `timesheetCalc.ts`, `tanks.ts`, `analytics.ts`, `production.ts` and `jwt.ts`; `./tanks.ts` by `buildMsg.ts`; and `analytics.ts` also imports `limits.ts` for the shared `limFlag`. `types.ts`, `tz.ts`, `arabicNum.ts`, `limits.ts` and `jwt.ts` have no package imports outside the domain, so none of these modules reaches the store, API, offline or component layers [src/domain/blendCalc.ts:import] [src/domain/buildMsg.ts:import] [src/domain/tanks.ts:import] [src/domain/analytics.ts:import]
+- Dependency direction points inward only: `./tz.ts` is imported by `blendCalc.ts`, `buildMsg.ts`, `tanks.ts`, `analytics.ts` and `production.ts`; `./types.ts` by `buildMsg.ts`, `limits.ts`, `timesheetCalc.ts`, `tanks.ts`, `analytics.ts`, `production.ts` and `jwt.ts`; `./tanks.ts` by `buildMsg.ts`. `types.ts`, `tz.ts`, `arabicNum.ts`, `limits.ts` and `jwt.ts` have no package imports outside the domain, so none of these modules reaches the store, API, offline or component layers [src/domain/blendCalc.ts:import] [src/domain/buildMsg.ts:import] [src/domain/tanks.ts:import] [src/domain/analytics.ts:import]
 - `production.ts` imports only `./tz.ts` (`dateISO`) and `./types.ts`, and has no clock reads: every function is a pure function of its arguments [src/domain/production.ts:import]
 
 ## Verification

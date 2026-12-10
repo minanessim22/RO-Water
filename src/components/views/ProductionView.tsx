@@ -25,7 +25,7 @@ const toStr = (n: number | null | undefined) => (n == null ? '' : String(n));
 const litres = (n: number | null) => (n == null ? '—' : `${fmt(Math.round(n * 10) / 10)} L`);
 
 export const ProductionView: React.FC = () => {
-  const { items, setView, canWrite, userEmail } = useApp();
+  const { items, setView, canWrite, userEmail, setSelectedDay } = useApp();
   const prod = useProductionDays(userEmail);
 
   const [day, setDay] = useState(() => dateISO(Date.now()));
@@ -153,6 +153,29 @@ export const ProductionView: React.FC = () => {
     });
   };
 
+  // History's row Log: switch the main screen to that day.
+  const openLogForDay = (d: string) => {
+    setSelectedDay(d);
+    setView('main');
+  };
+
+  // History's inline cartons editor: keep the legacy opening override that belonged to that day.
+  const saveCartonsForDay = (d: string, cartons: number) => {
+    const openingOverrideL = prod.inputs.find(i => i.day === d)?.openingOverrideL ?? null;
+    return prod.save({ day: d, cartons, openingOverrideL });
+  };
+
+  // History's row Delete: drop the saved report (and clear the form when it was the open day).
+  const deleteDay = async (d: string) => {
+    const res = await prod.remove(d);
+    if (d === day) {
+      dirty.current = false;
+      setCartons('');
+      setNote(null);
+    }
+    return res;
+  };
+
   return (
     <div id="prodView">
       <div className="card reveal-on-scroll">
@@ -172,7 +195,7 @@ export const ProductionView: React.FC = () => {
         )}
         {prod.pending > 0 && (
           <div className="msg tight">
-            {prod.pending} {prod.pending === 1 ? 'report is' : 'reports are'} waiting to sync.
+            {prod.pending} {prod.pending === 1 ? 'change is' : 'changes are'} waiting to sync.
           </div>
         )}
       </div>
@@ -251,7 +274,14 @@ export const ProductionView: React.FC = () => {
 
       <WasteReport reports={reports} month={month} onMonthChange={setMonth} />
 
-      <ProductionHistory reports={reports} savedDays={savedDays} onEditDay={editSavedDay} />
+      <ProductionHistory
+        reports={reports}
+        savedDays={savedDays}
+        onEditDay={editSavedDay}
+        onOpenLog={openLogForDay}
+        onSaveCartons={canWrite ? saveCartonsForDay : undefined}
+        onDeleteDay={canWrite ? deleteDay : undefined}
+      />
 
       <button type="button" className="main ghost" id="prodBack" onClick={() => setView('main')}>
         ← Back to log

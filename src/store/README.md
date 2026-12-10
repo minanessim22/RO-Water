@@ -23,7 +23,7 @@ production reports are the second exception: they live outside the context, in t
   `isBooting`, `loginError`, `loginRequired`, `pendingCount` plus modal state and
   actions [AppContext.tsx:AppContextType]
 - `ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'login'` [AppContext.tsx:ViewType]
-- `useProductionDays(userEmail): UseProductionDays` — hook (not part of the context) that loads, caches, queues and saves the daily production reports: `{ inputs, ready, status, pending, save, refresh }`. `status` is `'loading' | 'ok' | 'offline' | 'unavailable'` [useProductionDays.ts:useProductionDays]
+- `useProductionDays(userEmail): UseProductionDays` — hook (not part of the context) that loads, caches, queues and saves the daily production reports: `{ inputs, ready, status, pending, save, remove, refresh }`. `pending` counts queued reports **and** queued deletions; `status` is `'loading' | 'ok' | 'offline' | 'unavailable'` [useProductionDays.ts:useProductionDays]
 - `clearProductionCache()` — removes the cached production reports; called by `signOut` [useProductionDays.ts:clearProductionCache]
 - `ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm'` [AppContext.tsx:ActiveModal]
 - `ConfirmState` — `{ title, body, extra?, kindClass?, onConfirm }` [AppContext.tsx:ConfirmState]
@@ -92,7 +92,7 @@ production reports are the second exception: they live outside the context, in t
   no caller can clear only one of the two [AppContext.tsx:discardQueue — OfflineStorage.saveQueue([]) then setQueue([])]
 - `signOut` clears the cache, session, role, `hasTs`, rows, limits, `editingItem`
   and `loginRequired`, stops the poll, and sets `loginError` from its optional
-  message — but it does not clear `plantlog_queue`. It also removes the cached production reports (`plantlog_prodc`) and likewise leaves the production queue (`plantlog_prodq`) alone [AppContext.tsx:signOut — OfflineStorage.clearCache() and stopPoll()] [AppContext.tsx:clearProductionCache()]
+  message — but it does not clear `plantlog_queue`. It also removes the cached production reports (`plantlog_prodc`) and likewise leaves the production queue (`plantlog_prodq`) and queued deletions (`plantlog_prodd`) alone [AppContext.tsx:signOut — OfflineStorage.clearCache() and stopPoll()] [AppContext.tsx:clearProductionCache()]
 - The day-rollover timer runs every 30 000 ms and only updates the day while
   `viewToday` is true [AppContext.tsx:setInterval(..., 30000)]
 - `userName` falls back to the literal `User` and `userInitials` to `U` for an
@@ -123,8 +123,8 @@ production reports are the second exception: they live outside the context, in t
   `[role, hasTs]`), so the first reload triggered from `enterApp` can still
   persist `role: null`/`ts: false` before the new role state reaches it [AppContext.tsx:OfflineStorage.saveCache({ role, rows: newRows, limits: newLimits, ts: hasTs })]
 - Deletes `plantlog_cache` on sign-out [AppContext.tsx:OfflineStorage.clearCache()]
-- `useProductionDays`: `GET production_day?select=*&order=day.asc` on mount, every 15 s and on the `online` event; `POST production_day?on_conflict=day` with `resolution=merge-duplicates,return=minimal` on save and when flushing the queue [useProductionDays.ts:refresh] [useProductionDays.ts:upsert]
-- `useProductionDays` writes `localStorage` keys `plantlog_prodq` (reports saved offline) and `plantlog_prodc` (last server copy); only network errors queue a save, any other error is rethrown to the caller, and a server rejection while flushing leaves the report queued [useProductionDays.ts:QUEUE_KEY] [useProductionDays.ts:CACHE_KEY] [useProductionDays.ts:flush]
+- `useProductionDays`: `GET production_day?select=*&order=day.asc` on mount, every 15 s and on the `online` event; `POST production_day?on_conflict=day` with `resolution=merge-duplicates,return=minimal` on save and when flushing the queue; `DELETE production_day?day=eq.<day>` on remove [useProductionDays.ts:refresh] [useProductionDays.ts:upsert] [useProductionDays.ts:deleteRemote]
+- `useProductionDays` writes `localStorage` keys `plantlog_prodq` (reports saved offline), `plantlog_prodc` (last server copy) and `plantlog_prodd` (days deleted offline); only network errors queue a save/delete, any other error is rethrown to the caller, and a server rejection while flushing leaves the item queued. Deletions are flushed before queued saves, so a day saved and then deleted offline ends up deleted [useProductionDays.ts:QUEUE_KEY] [useProductionDays.ts:CACHE_KEY] [useProductionDays.ts:DELETE_KEY] [useProductionDays.ts:flush]
 - If `production_day` is missing or forbidden, `useProductionDays` only sets `status` to `'unavailable'`; it never touches `isOnline`, the log or the timesheet [useProductionDays.ts:refresh]
 - Logs boot failures to the console [AppContext.tsx:console.error('Boot failed', e)]
 - Flushes the timesheet queue during reload when the account has the timesheet

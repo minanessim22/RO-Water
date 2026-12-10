@@ -43,29 +43,29 @@ Upstream: [../README.md](../README.md).
 - `AnalyticsView` (`React.FC`, no props) — read-only dashboard: KPI cards, the
   `WastePanel` water-waste summary (gauge, trend vs the previous window, worst
   days, daily waste chart), daily transfer area chart, RO-runtime bars, event-flow
-  bars, the `ProductionPanel` cartons/waste-per-carton trend, the `QualityAlerts`
-  limit-breach list, TDS health sparklines and a 2-hour activity matrix. The
-  analytics half is computed from `items` by `computeDashboard(items, range)` with
-  a local `7D/14D/30D/ALL` switch
+  bars, the `ProductionPanel` cartons/waste-per-carton trend, TDS health sparklines
+  and a 2-hour activity matrix. The analytics half is computed from `items` by
+  `computeDashboard(items, range)` with a local `7D/14D/30D/ALL` switch
   `[src/components/views/AnalyticsView.tsx:computeDashboard]`
   `[src/domain/analytics.ts:computeDashboard]`; the production panels read the saved
-  daily reports, and `QualityAlerts` reads the configured limits. It also shows a
-  "Water waste" KPI for the same window, built from the saved daily production
-  reports `[src/components/views/AnalyticsView.tsx:wasteSeries]`.
+  daily reports. It also shows a "Water waste" KPI for the same window, built from
+  the saved daily production reports
+  `[src/components/views/AnalyticsView.tsx:wasteSeries]`.
 - `ProductionView` (`React.FC`, no props) — daily production report for one Cairo
   calendar day: opening FPT balance (derived, never typed), transfers from the log,
   ending FPT balance and cartons, derived consumption and waste, a Save button, a
   monthly `WasteReport` and the saved-only `ProductionHistory` table with its report
   copy and Excel download `[src/components/views/ProductionView.tsx:buildReports]`.
-- `ProductionHistory` (`React.FC<{ reports, savedDays, onEditDay? }>`) — the saved
-  daily reports of the selected month (a month switcher lives in the card), newest
-  first, with a Copy button that writes a readable text report (`historyReportText`)
-  and an Excel download. Each row's **Edit** button hands its `YYYY-MM-DD` back to
-  `ProductionView`, which reopens that day in the form above and focuses the cartons
-  field. Days with transfers but no saved report are **not** listed, and the rows
-  derive from the same `reports` array as the rest of the screen, so a corrected
-  Final Tank Level or a carton edit shows up immediately
-  `[src/components/views/ProductionHistory.tsx:savedMonthReports]`.
+- `ProductionHistory` (`React.FC<{ reports, savedDays, onEditDay?, onOpenLog?, onSaveCartons?, onDeleteDay? }>`)
+  — the saved daily reports of the selected month (‹/› month arrows, a month input
+  and an **All** toggle live in the card), newest first, with a month **total row**,
+  a Copy button that writes a readable text report (`historyReportText`) and an
+  Excel download. Each row can reopen its day in the form above (**Edit**), jump to
+  it in the log (**Log**), edit its cartons inline (click the cartons cell, save
+  with Enter/Save) or delete it with a two-tap confirmation. Days with transfers but
+  no saved report are **not** listed, and the rows derive from the same `reports`
+  array as the rest of the screen, so a corrected Final Tank Level or a carton edit
+  shows up immediately `[src/components/views/ProductionHistory.tsx:savedMonthReports]`.
 - `WastePanel` (`React.FC<{ reports, previousReports, onOpenDaily? }>`) — the
   analytics water-waste hero: waste-share gauge, litres, trend against the previous
   same-length window, empty-tank estimate count, worst days and a daily waste chart
@@ -74,10 +74,6 @@ Upstream: [../README.md](../README.md).
   and bottles, the water consumed by production, waste litres per carton and a
   cartons-per-day bar chart. Only days with a saved production report are charted
   `[src/components/views/ProductionPanel.tsx:summarizeReports]`.
-- `QualityAlerts` (`React.FC<{ checked, alerts, configured, onOpenLimits? }>`) — the
-  analytics limit-breach panel: how many TDS readings are outside the configured
-  limits, the five newest breaches, and an honest "no limits configured" state that
-  offers the limits dialog `[src/components/views/QualityAlerts.tsx:QualityAlerts]`.
 - `format.ts` — the shared `shortDay(day)` / `thin(labels, max)` helpers used by the
   analytics panels for axis labels `[src/components/views/format.ts:shortDay]`.
 - `WasteReport` (`React.FC<{ reports, month?, onMonthChange?, scopeLabel?, title? }>`) —
@@ -146,16 +142,14 @@ Upstream: [../README.md](../README.md).
 - `LoginView` surfaces `localErr` before the context `loginError`, and disables
   both inputs and the submit button while a sign-in is in flight
   `[src/components/views/LoginView.tsx:isLoading]`.
-- `AnalyticsView` never writes: it takes `items` and the saved TDS `limits` from the
-  context, keeps the selected range in component state, and recomputes with `useMemo`
-  on `[items, range, limits]`, so a poll that changes `items` refreshes the charts
-  without any extra request `[src/components/views/AnalyticsView.tsx:useMemo]`. The
-  only data it adds beyond `items` is the saved production reports from
-  `useProductionDays`, filtered to the dashboard window (`startDay`..`endDay`); days
-  without a complete report are `null` in the waste sparkline, never `0`
-  `[src/components/views/AnalyticsView.tsx:wasteSeries]`. It owns no limit values:
-  the "Set limits" button in `QualityAlerts` opens the same limits dialog as the log
-  `[src/components/views/AnalyticsView.tsx:openLimitsModal]`.
+- `AnalyticsView` never writes: it takes `items` from the context, keeps the selected
+  range in component state, and recomputes with `useMemo` on `[items, range]`, so a
+  poll that changes `items` refreshes the charts without any extra request
+  `[src/components/views/AnalyticsView.tsx:useMemo]`. The only data it adds beyond
+  `items` is the saved production reports from `useProductionDays`, filtered to the
+  dashboard window (`startDay`..`endDay`); days without a complete report are `null`
+  in the waste sparkline, never `0`
+  `[src/components/views/AnalyticsView.tsx:wasteSeries]`.
 - `ProductionView` derives every number with `buildReports(items, inputs)`, where
   `inputs` are the saved reports with the day being edited replaced by the live
   form values, so the preview recalculates as the user types. The opening balance is
@@ -165,11 +159,15 @@ Upstream: [../README.md](../README.md).
   entry is counted as ending with an empty tank (0 L) and the view says so on the
   Water and waste cards `[src/components/views/ProductionView.tsx:buildReports]`.
 - `ProductionHistory` renders only the days whose report was saved in the selected
-  month (a month switcher lives in the card), newest first, and stores nothing. Copy
-  writes a readable text report (`historyReportText`) instead of raw rows, while
-  Excel writes the full table. Its rows come from the same `reports` array as the
-  rest of the screen, so a corrected Final Tank Level or a carton edit shows up in
-  the export immediately `[src/components/views/ProductionHistory.tsx:savedMonthReports]`.
+  month or in **All** months, newest first, and stores nothing. The total row is
+  derived from the visible rows (`summarizeReports` + carton sum), so it always
+  matches the table and the export. Inline carton edits keep the day's legacy
+  opening override and reuse `useProductionDays.save`; deletes call
+  `useProductionDays.remove` (queued when offline) behind a two-tap confirmation.
+  The Edit and Log actions are read-only jumps: Edit opens the day in the form above,
+  Log switches the main screen to that day. Copy writes a readable text report
+  (`historyReportText`) instead of raw rows, while Excel writes the full table
+  `[src/components/views/ProductionHistory.tsx:savedMonthReports]`.
 - `WastePanel` is the Analytics water-waste summary: a gauge of the waste share, the
   litres wasted/available, the production litres, the trend against the previous
   same-length window, the worst days and a daily waste chart. It only reads its
@@ -179,9 +177,6 @@ Upstream: [../README.md](../README.md).
   unsaved day never appears as a zero bar; the waste-per-carton figure divides the
   waste of the same saved days by their cartons
   `[src/components/views/ProductionPanel.tsx:summarizeReports]`.
-- `QualityAlerts` reports `checked: 0` and offers the limits dialog when no bound is
-  configured, so a dashboard with no limits cannot look like a passing one
-  `[src/components/views/QualityAlerts.tsx:QualityAlerts]`.
 - `ProductionView` prefills the form from the saved report once per day and once when
   the first load finishes, and never again while the user has typed (`dirty`), so the
   15 s refresh cannot overwrite input
