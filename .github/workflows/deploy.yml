@@ -58,7 +58,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
 
@@ -138,7 +138,7 @@ jobs:
       # ---------------- target=legacy: publish the v33 app, no build ----------------
       - name: Checkout
         if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
 
