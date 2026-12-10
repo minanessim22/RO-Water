@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@rollup/wasm-node':
-        specifier: ^4.68.8
-        version: 4.68.8
+        specifier: ^4.70.0
+        version: 4.70.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -615,8 +615,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@rollup/wasm-node@4.68.8':
-    resolution: {integrity: sha512-39BR4/biVVB+lCsv0VAMkQUA3sc285ZhE5Eypd7Xu5f1VYMmlpPqbBNOI4XUtQATc4C6E3fXaVeE8l7DCe1TLA==}
+  '@rollup/wasm-node@4.70.0':
+    resolution: {integrity: sha512-BAyFWt1lFsQpQfKVYZAW7dkJOnzpBWmaXO2WcdgPsc57Hn7S7YPtTtAVdARL86RVZZfDv51sbFr6LZz/nUiKOA==}
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
@@ -634,6 +634,9 @@ packages:
 
   '@types/estree@1.0.10':
     resolution: {integrity: sha512-lTyOMnOcmRBzdCv6/4zUZCrEhV0xrqQiUZBZtVcbmLHBXKLnN8q89v/wKRF/Q0HbwVsqbIG3o5HDoFl9sduM+g==}
+
+  '@types/estree@1.0.11':
+    resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
   '@types/node@26.6.6':
     resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
@@ -1222,9 +1225,9 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.68.8': {}
 
-  '@rollup/wasm-node@4.68.8':
+  '@rollup/wasm-node@4.70.0':
     dependencies:
-      '@types/estree': 1.0.10
+      '@types/estree': 1.0.11
     optionalDependencies:
       '@napi-rs/lzma-linux-x64-gnu': 1.5.3
       fsevents: 2.3.3
@@ -1251,6 +1254,8 @@ snapshots:
       '@babel/types': 7.29.15
 
   '@types/estree@1.0.10': {}
+
+  '@types/estree@1.0.11': {}
 
   '@types/node@26.6.6':
     dependencies:
