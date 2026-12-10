@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { useProductionDays } from '../../store/useProductionDays.ts';
-import { computeDashboard, type AnalyticsRange } from '../../domain/analytics.ts';
-import { buildReports, summarizeReports } from '../../domain/production.ts';
+import { computeDashboard, shiftDay, type AnalyticsRange } from '../../domain/analytics.ts';
+import { buildReports, summarizeReports, type DayReport } from '../../domain/production.ts';
 import { fmt } from '../../domain/tz.ts';
 import { AreaChart, BarChart, Heatmap, HBars, Sparkline } from '../charts/Charts.tsx';
 import { WasteReport } from './WasteReport.tsx';
+import { WastePanel } from './WastePanel.tsx';
 
 const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
   { key: '7d', label: '7D' },
@@ -73,12 +74,18 @@ export const AnalyticsView: React.FC = () => {
 
   // Water waste (saved daily production reports), limited to the same window as the charts.
   const prod = useProductionDays(userEmail);
+  const allReports = useMemo(() => buildReports(items, prod.inputs), [items, prod.inputs]);
   const windowReports = useMemo(() => {
     const from = data.startDay;
     const to = data.endDay;
-    const all = buildReports(items, prod.inputs);
-    return from && to ? all.filter((r) => r.day >= from && r.day <= to) : all;
-  }, [items, prod.inputs, data.startDay, data.endDay]);
+    return from && to ? allReports.filter((r) => r.day >= from && r.day <= to) : allReports;
+  }, [allReports, data.startDay, data.endDay]);
+  const previousReports = useMemo(() => {
+    if (!data.startDay || data.days.length === 0) return [] as DayReport[];
+    const previousEnd = shiftDay(data.startDay, -1);
+    const previousStart = shiftDay(previousEnd, -(data.days.length - 1));
+    return allReports.filter((r) => r.day >= previousStart && r.day <= previousEnd);
+  }, [allReports, data.startDay, data.days.length]);
   const waste = useMemo(() => summarizeReports(windowReports), [windowReports]);
   const wasteSeries = useMemo(() => {
     const byDay = new Map(windowReports.map((r) => [r.day, r] as const));
@@ -210,6 +217,12 @@ export const AnalyticsView: React.FC = () => {
           series={wasteSeries}
         />
       </div>
+
+      <WastePanel
+        reports={windowReports}
+        previousReports={previousReports}
+        onOpenDaily={() => setView('prod')}
+      />
 
       <div className="an-grid">
         <section className="card an-panel an-span2">

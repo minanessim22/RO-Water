@@ -2502,6 +2502,220 @@ dialog.modal-dialog::backdrop {
   height: 1.4rem;
 }
 
+/* ---- water-waste panel + production history ---------------------------- */
+.gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.gauge svg {
+  position: absolute;
+  inset: 0;
+}
+.gauge-track {
+  stroke: color-mix(in srgb, var(--primary-accent) 16%, var(--surface-2));
+}
+.gauge-center {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+  max-width: 70%;
+  text-align: center;
+}
+.gauge-center b {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.gauge-center small {
+  color: var(--text-tertiary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.gauge-center span {
+  flex-basis: 100%;
+  color: var(--text-tertiary);
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.an-waste {
+  gap: 0.8rem;
+}
+.an-waste-head {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.an-waste-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.an-waste-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 0.9rem 1.2rem;
+  align-items: center;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.an-waste-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.an-waste-gauge-note {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+}
+.an-waste-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+}
+.an-waste-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.an-waste-stat span {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.an-waste-stat b {
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.an-waste-stat small {
+  color: var(--text-tertiary);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+.an-waste-worst {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.an-waste-sub {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hist-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+.hist-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.hist-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+}
+.hist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.hist-table th,
+.hist-table td {
+  padding: 0.5rem 0.6rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.hist-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-1);
+  color: var(--text-tertiary);
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hist-table thead th:first-child {
+  text-align: left;
+}
+.hist-table tbody th {
+  text-align: left;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.hist-table tbody tr:last-child th,
+.hist-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.hist-table tbody tr.is-negative {
+  background: var(--warn-fill);
+}
+.hist-table td.is-waste {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.hist-tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.02rem 0.35rem;
+  border-radius: var(--r-full);
+  background: var(--warn-fill);
+  color: var(--warn-text);
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+.hist-status.is-ok {
+  color: var(--ok-text);
+}
+.hist-status.is-warn {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .an-waste-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-waste-gauge {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.75rem;
+  }
+}
+@media (max-width: 560px) {
+  .an-waste-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-waste-tools {
+    justify-content: flex-start;
+  }
+}
+
 /* ---- login --------------------------------------------------------------- */
 .login,
 #loginView .card {

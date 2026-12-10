@@ -40,14 +40,13 @@ declare global {
 let xlsxPromise: Promise<XlsxGlobal> | null = null;
 
 /**
- * Lazily injects the xlsx CDN <script> on first export. Concurrent exports
- * share the same promise, so exactly one tag is ever appended. A blocked or
- * failed CDN load rejects with a clear Error (the export callers turn that
- * into their existing CSV fallback). On failure the memo and the tag are
- * cleared so a later export can retry; the CSP allows cdnjs, and no inline
- * script or eval is used anywhere.
+ * Lazily injects the xlsx CDN <script> on first export. Concurrent exports share the same promise,
+ * so exactly one tag is ever appended. A blocked or failed CDN load rejects with a clear Error (the
+ * export callers turn that into their existing CSV fallback). On failure the memo and the tag are
+ * cleared so a later export can retry; the CSP allows cdnjs, and no inline script or eval is used
+ * anywhere. Exported for the production-history export, which shares the same loader and fallback.
  */
-function loadXlsx(): Promise<XlsxGlobal> {
+export function loadXlsx(): Promise<XlsxGlobal> {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   if (xlsxPromise) return xlsxPromise;
 

@@ -128,13 +128,28 @@ test('correcting a previous day Final Tank Level changes the next day opening ba
   assert.equal(wed.wasteL, 3000);
 });
 
-test('a previous day with no activity and no logged level leaves the opening balance missing', () => {
-  const [wed] = buildReports([...WED, tl('2026-12-09T17:45', 3000)], [input('2026-12-09', { cartons: 500 })]);
-  assert.equal(wed.openingL, null);
-  assert.equal(wed.openingSource, 'missing');
-  assert.equal(wed.openingAssumed, false);
-  assert.equal(wed.status, 'missing-opening');
-  assert.equal(wed.wasteL, null);
+test('a day with no earlier data counts its opening balance as an empty tank', () => {
+  const [wed] = buildReports([...WED, tl('2026-12-09T17:45', 3000)], [input('2026-12-09', { cartons: 300 })]);
+  assert.equal(wed.openingL, 0);
+  assert.equal(wed.openingSource, 'assumed');
+  assert.equal(wed.openingAssumed, true);
+  assert.equal(wed.openingFromDay, null);
+  assert.equal(wed.status, 'ok');
+  assert.equal(wed.wasteL, 8000 - 3000 - 3600);
+});
+
+test('the opening balance carries across quiet days and is never a blocker', () => {
+  const items = [row('2026-12-08T10:00', 10000), tl('2026-12-08T17:45', 4500), row('2026-12-10T10:00', 9000)];
+  const reports = buildReports(items, [input('2026-12-08', { cartons: 100 }), input('2026-12-10', { cartons: 500 })]);
+  const dec10 = reports[1];
+  assert.equal(dec10.day, '2026-12-10');
+  assert.equal(dec10.openingL, 4500);
+  assert.equal(dec10.openingSource, 'carried');
+  assert.equal(dec10.openingFromDay, '2026-12-08');
+  assert.equal(dec10.openingAssumed, false);
+  assert.equal(dec10.endingL, 0);
+  assert.equal(dec10.endingAssumed, true);
+  assert.equal(dec10.wasteL, 4500 + 9000 - 6000);
 });
 
 test('manual opening override wins over the carried balance', () => {

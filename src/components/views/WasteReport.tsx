@@ -23,8 +23,6 @@ const rowNote = (r: DayReport): string => {
       return `${fmt(Math.round(r.wasteL as number))} L · ${pct(r.wastePct)}${assumed}`;
     case 'negative':
       return `Negative waste: check the inputs${assumed}`;
-    case 'missing-opening':
-      return 'Opening balance missing';
     case 'missing-cartons':
       return 'Cartons missing';
     default:

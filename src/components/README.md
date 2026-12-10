@@ -53,12 +53,14 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   anywhere: the tanks card was removed from the dashboard by request, and the
   tank-level entry flow therefore has no UI entry point.
 - Views subpackage: [views/README.md](./views/README.md) — `BlendCalcView`,
-  `LineSampleView`, `TimesheetView`, `AnalyticsView` and `ProductionView` (which embeds `WasteReport`) are selected by
+  `LineSampleView`, `TimesheetView`, `AnalyticsView` and `ProductionView` (which
+  embeds `WasteReport` and `ProductionHistory`, while `AnalyticsView` embeds
+  `WasteReport` and `WastePanel`) are selected by
   `currentView` `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
   `!session || loginRequired` branch instead `[src/App.tsx:LoginView]`.
 - Charts subpackage: [charts/README.md](./charts/README.md) — dependency-free SVG
-  primitives (`Sparkline`, `AreaChart`, `BarChart`, `Heatmap`, `HBars`) used by
-  the analytics view `[src/components/charts/Charts.tsx:AreaChart]`.
+  primitives (`Sparkline`, `AreaChart`, `BarChart`, `Heatmap`, `HBars`, `Gauge`)
+  used by the analytics view `[src/components/charts/Charts.tsx:AreaChart]`.
 
 ## Invariants
 

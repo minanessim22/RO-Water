@@ -21,6 +21,9 @@ beyond scaling a number into a coordinate; the numbers themselves stay in
   with per-cell `title` tooltips [src/components/charts/Charts.tsx:Heatmap]
 - `HBars` — `{ items, unit? }`; horizontal bars for categorical counts
   [src/components/charts/Charts.tsx:HBars]
+- `Gauge` — `{ value, size?, stroke?, tone?, label?, ariaLabel? }`; donut gauge for
+  one percentage (the water-waste share), painted with `stroke-dasharray` and the
+  theme's status colours [src/components/charts/Charts.tsx:Gauge]
 - Internal helper `l0(label)` — drops the empty axis labels the caller uses for
   thinning [src/components/charts/Charts.tsx:l0]
 

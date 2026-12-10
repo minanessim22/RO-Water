@@ -12,6 +12,7 @@ import {
   type ReportStatus,
 } from '../../domain/production.ts';
 import { WasteReport } from './WasteReport.tsx';
+import { ProductionHistory } from './ProductionHistory.tsx';
 
 /** Blank -> `null`; a number -> its value; anything else -> `bad`. */
 function optNum(s: string): { value: number | null; bad: boolean } {
@@ -30,7 +31,6 @@ export const ProductionView: React.FC = () => {
   const [day, setDay] = useState(() => dateISO(Date.now()));
   const [month, setMonth] = useState(() => dateISO(Date.now()).slice(0, 7));
   const [cartons, setCartons] = useState('');
-  const [override, setOverride] = useState('');
   const [note, setNote] = useState<{ text: string; err: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -46,22 +46,23 @@ export const ProductionView: React.FC = () => {
     if (dirty.current) return;
     const saved = prod.inputs.find(i => i.day === day);
     setCartons(toStr(saved?.cartons));
-    setOverride(toStr(saved?.openingOverrideL));
     setNote(null);
   }, [day, prod.ready, prod.inputs]);
 
   const c = optNum(cartons);
-  const o = optNum(override);
   const cartonsBad = c.bad || (c.value != null && !Number.isInteger(c.value));
-  const hasBad = o.bad || cartonsBad;
+  // The typed opening override is gone: the opening balance is derived from the previous ending
+  // balance (assumed empty when there is none). A value saved by an older build is preserved
+  // untouched so old corrections keep counting.
+  const savedOverrideL = prod.inputs.find(i => i.day === day)?.openingOverrideL ?? null;
 
   const live: ProductionInput = useMemo(
     () => ({
       day,
       cartons: c.value != null && Number.isInteger(c.value) ? c.value : null,
-      openingOverrideL: o.value,
+      openingOverrideL: savedOverrideL,
     }),
-    [day, c.value, o.value]
+    [day, c.value, savedOverrideL]
   );
 
   const reports = useMemo(
@@ -72,19 +73,14 @@ export const ProductionView: React.FC = () => {
 
   const statusText = (s: ReportStatus): { text: string; err: boolean } | null => {
     switch (s) {
-      case 'missing-opening':
-        return {
-          text: `No Final Tank Level was logged on ${dlabel(prevDay(day))}, so the opening balance is unknown. Enter it below.`,
-          err: true,
-        };
       case 'missing-cartons':
         return { text: 'Enter the cartons produced to calculate waste.', err: false };
       case 'no-report':
         return { text: 'No report saved for this day. Enter the cartons produced to calculate waste.', err: false };
       case 'negative':
         return {
-          text: `Waste is negative: the cartons and the ending balance add up to more water than was available. Check the opening balance, the transfers and the carton count${
-            r?.endingAssumed ? ', or log the real Final Tank Level if the tank was not empty' : ''
+          text: `Waste is negative: the cartons and the ending balance add up to more water than was available. Check the transfers and the carton count${
+            r?.endingAssumed ? ', and log the real Final Tank Level if the tank was not empty' : ''
           }.`,
           err: true,
         };
@@ -98,17 +94,17 @@ export const ProductionView: React.FC = () => {
     r?.openingSource === 'override'
       ? 'Entered manually'
       : r?.openingSource === 'carried'
-        ? `Carried from ${dlabel(prevDay(day))}${r.openingAssumed ? ' (tank assumed empty)' : ''}`
-        : 'Missing';
+        ? `Carried from ${dlabel(r.openingFromDay || prevDay(day))}${r.openingAssumed ? ' (tank assumed empty)' : ''}`
+        : 'Tank assumed empty';
 
   const onSave = async () => {
     if (!canWrite) return;
-    if (hasBad) {
-      setNote({ text: 'Check the highlighted values: use zero or positive numbers, and whole cartons.', err: true });
+    if (cartonsBad) {
+      setNote({ text: 'Check the cartons: use a whole, zero or positive number.', err: true });
       return;
     }
-    if (live.cartons == null && live.openingOverrideL == null) {
-      setNote({ text: 'Enter the cartons (or an opening balance) to save.', err: true });
+    if (live.cartons == null) {
+      setNote({ text: 'Enter the cartons produced to save the report.', err: true });
       return;
     }
     setSaving(true);
@@ -173,15 +169,12 @@ export const ProductionView: React.FC = () => {
         <div className="msg tight">
           Opening FPT Balance (L): <b id="pOpening">{litres(r ? r.openingL : null)}</b> · {openingLabel}
         </div>
-        <label htmlFor="pOverride">Opening FPT Balance override (L, optional)</label>
-        <input
-          id="pOverride"
-          inputMode="decimal"
-          value={override}
-          onChange={touch(setOverride)}
-          placeholder="Only if the previous day has no ending balance"
-          disabled={!canWrite}
-        />
+        {r?.openingAssumed && r.status !== 'no-report' && (
+          <div className="msg tight">
+            The opening balance is counted as empty because no earlier Final Tank Level is recorded. Log an ending
+            balance on an earlier day to carry it forward.
+          </div>
+        )}
         <div className="msg tight">
           Total Water Transferred (L): <b id="pTransferred">{litres(r ? r.transferredL : 0)}</b>
         </div>
@@ -244,6 +237,8 @@ export const ProductionView: React.FC = () => {
       </div>
 
       <WasteReport reports={reports} month={month} onMonthChange={setMonth} />
+
+      <ProductionHistory reports={reports} />
 
       <button type="button" className="main ghost" id="prodBack" onClick={() => setView('main')}>
         ← Back to log

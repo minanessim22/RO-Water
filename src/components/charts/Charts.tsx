@@ -291,6 +291,71 @@ export const Heatmap: React.FC<HeatmapProps> = ({ buckets, rows, max, formatDay 
   );
 };
 
+export interface GaugeProps {
+  /** Percentage 0–100; `null` renders an empty track. */
+  value: number | null;
+  size?: number;
+  stroke?: number;
+  tone?: 'good' | 'warn' | 'bad' | 'flat';
+  /** Small caption under the number. */
+  label?: string;
+  ariaLabel?: string;
+}
+
+/**
+ * Donut gauge for a single percentage. The ring is drawn with `stroke-dasharray`, so it needs no
+ * extra library and keeps the same theme tokens as the rest of the dashboard.
+ */
+export const Gauge: React.FC<GaugeProps> = ({
+  value,
+  size = 148,
+  stroke = 12,
+  tone = 'flat',
+  label = 'waste',
+  ariaLabel,
+}) => {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const clamped = value == null ? 0 : clamp(value, 0, 100);
+  const dash = (clamped / 100) * c;
+  const color =
+    tone === 'good'
+      ? 'var(--ok-dot)'
+      : tone === 'bad'
+        ? 'var(--bad-dot)'
+        : tone === 'warn'
+          ? 'var(--warn-dot)'
+          : 'var(--primary-accent)';
+  return (
+    <div
+      className="gauge"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={`${ariaLabel || label}: ${value == null ? 'no data' : `${value.toFixed(1)} %`}`}
+    >
+      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="gauge-track" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${dash} ${Math.max(0, c - dash)}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+      <div className="gauge-center">
+        <b>{value == null ? '—' : value.toFixed(1)}</b>
+        <small>%</small>
+        <span>{label}</span>
+      </div>
+    </div>
+  );
+};
+
 export interface HBarsProps {
   items: Array<{ key: string; label: string; value: number; hint?: string }>;
   unit?: string;

@@ -40,19 +40,27 @@ Upstream: [../README.md](../README.md).
 - `TimesheetView` (`React.FC`, no props) — per-day check-in/check-out and shift
   editing with a month table, live `tsCalc` breakdown, and Excel export
   `[src/components/views/TimesheetView.tsx:tsCalc]`.
-- `AnalyticsView` (`React.FC`, no props) — read-only dashboard: KPI cards, daily
-  transfer area chart, RO-runtime bars, event-flow bars, a 2-hour activity
-  matrix and TDS health sparklines, all computed from `items` by
-  `computeDashboard(items, range)` with a local `7D/14D/30D/ALL` switch
+- `AnalyticsView` (`React.FC`, no props) — read-only dashboard: KPI cards, the
+  `WastePanel` water-waste summary (gauge, trend vs the previous window, worst
+  days, daily waste chart), daily transfer area chart, RO-runtime bars, event-flow
+  bars, a 2-hour activity matrix and TDS health sparklines, all computed from
+  `items` by `computeDashboard(items, range)` with a local `7D/14D/30D/ALL` switch
   `[src/components/views/AnalyticsView.tsx:computeDashboard]`
   `[src/domain/analytics.ts:computeDashboard]`. It also shows a "Water waste" KPI and
   a per-day waste report for the same window, built from the saved daily
   production reports `[src/components/views/AnalyticsView.tsx:WasteReport]`.
 - `ProductionView` (`React.FC`, no props) — daily production report for one Cairo
-  calendar day: opening FPT balance (carried or typed), transfers from the log,
-  ending FPT balance and cartons as inputs, derived consumption and waste, a Save
-  button, and a monthly `WasteReport`
-  `[src/components/views/ProductionView.tsx:buildReports]`.
+  calendar day: opening FPT balance (derived, never typed), transfers from the log,
+  ending FPT balance and cartons, derived consumption and waste, a Save button, a
+  monthly `WasteReport` and the `ProductionHistory` table with its copy/Excel
+  exports `[src/components/views/ProductionView.tsx:buildReports]`.
+- `ProductionHistory` (`React.FC<{ reports }>`) — newest-first table of the derived
+  daily reports with Copy (TSV) and Excel buttons
+  `[src/components/views/ProductionHistory.tsx:historyRows]`.
+- `WastePanel` (`React.FC<{ reports, previousReports, onOpenDaily? }>`) — the
+  analytics water-waste hero: waste-share gauge, litres, trend against the previous
+  same-length window, empty-tank estimate count, worst days and a daily waste chart
+  `[src/components/views/WastePanel.tsx:summarizeReports]`.
 - `WasteReport` (`React.FC<{ reports, month?, onMonthChange?, scopeLabel?, title? }>`) —
   presentational waste summary and per-day list over `DayReport[]`, used by
   `ProductionView` and `AnalyticsView`
@@ -131,10 +139,21 @@ Upstream: [../README.md](../README.md).
 - `ProductionView` derives every number with `buildReports(items, inputs)`, where
   `inputs` are the saved reports with the day being edited replaced by the live
   form values, so the preview recalculates as the user types. The opening balance is
-  never stored: it is the typed override or the previous day's saved ending balance.
-  A day with production activity and no Final Tank Level entry is counted as ending
-  with an empty tank (0 L) and the view says so; only a truly unknown opening balance
-  is shown as a warning `[src/components/views/ProductionView.tsx:buildReports]`.
+  never stored and never typed: it is carried from the most recent earlier ending
+  balance, or counted as an empty tank when there is none, so the screen has no
+  opening-override field. A day with production activity and no Final Tank Level
+  entry is counted as ending with an empty tank (0 L) and the view says so on the
+  Water and waste cards `[src/components/views/ProductionView.tsx:buildReports]`.
+- `ProductionHistory` renders the derived daily reports as a newest-first table (it
+  stores nothing) with a Copy button (tab-separated text for Excel/Sheets/messages)
+  and an Excel download. Its rows come from the same `reports` array as the rest of
+  the screen, so a corrected Final Tank Level or a carton edit shows up in the
+  export immediately `[src/components/views/ProductionHistory.tsx:historyRows]`.
+- `WastePanel` is the Analytics water-waste summary: a gauge of the waste share, the
+  litres wasted/available, the production litres, the trend against the previous
+  same-length window, the worst days and a daily waste chart. It only reads
+  `windowReports`/`previousReports` and calls no network or storage API
+  `[src/components/views/WastePanel.tsx:summarizeReports]`.
 - `ProductionView` prefills the form from the saved report once per day and once when
   the first load finishes, and never again while the user has typed (`dirty`), so the
   15 s refresh cannot overwrite input
