@@ -73,4 +73,6 @@ callers can tell a network failure from an HTTP rejection.
 
 ## Verification
 
-- Run: `pnpm test`
+- Run: `pnpm typecheck` and `pnpm test` — no dedicated unit tests cover this
+  module; the API client is exercised indirectly by the app and is kept
+  type-checked by the build gate.

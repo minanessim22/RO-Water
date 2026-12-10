@@ -1,12 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { useProductionDays } from '../../store/useProductionDays.ts';
-import { computeDashboard, shiftDay, type AnalyticsRange } from '../../domain/analytics.ts';
-import { buildReports, summarizeReports, type DayReport } from '../../domain/production.ts';
-import { fmt } from '../../domain/tz.ts';
+import {
+  computeDashboard,
+  qualityAlerts,
+  shiftDay,
+  type AnalyticsRange,
+  type QualityAlert,
+} from '../../domain/analytics.ts';
+import { buildReports, summarizeReports, type DayReport } from '../../domain/production.ts';import { fmt } from '../../domain/tz.ts';
 import { AreaChart, BarChart, Heatmap, HBars, Sparkline } from '../charts/Charts.tsx';
-import { WasteReport } from './WasteReport.tsx';
 import { WastePanel } from './WastePanel.tsx';
+import { ProductionPanel } from './ProductionPanel.tsx';
+import { QualityAlerts } from './QualityAlerts.tsx';
+import { shortDay, thin } from './format.ts';
 
 const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
   { key: '7d', label: '7D' },
@@ -14,22 +21,6 @@ const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
   { key: '30d', label: '30D' },
   { key: 'all', label: 'ALL' },
 ];
-
-const shortDay = (day: string): string => {
-  const t = Date.parse(day + 'T12:00:00Z');
-  if (!Number.isFinite(t)) return day;
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'Africa/Cairo',
-  }).format(new Date(t));
-};
-
-/** Keeps roughly `max` axis labels; empty strings keep the flex layout aligned. */
-const thin = (labels: string[], max = 9): string[] => {
-  const step = Math.max(1, Math.ceil(labels.length / max));
-  return labels.map((l, i) => (i % step === 0 || i === labels.length - 1 ? l : ''));
-};
 
 const num = (v: number | null, digits = 1): string =>
   v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -67,7 +58,7 @@ const tone = (v: number | null, goodWhen: 'up' | 'down'): 'good' | 'bad' | 'flat
 const sign = (v: number | null): string => (v == null ? '' : `${v > 0 ? '+' : ''}${v}%`);
 
 export const AnalyticsView: React.FC = () => {
-  const { items, setView, userEmail } = useApp();
+  const { items, setView, userEmail, limits, openLimitsModal } = useApp();
   const [range, setRange] = useState<AnalyticsRange>('14d');
 
   const data = useMemo(() => computeDashboard(items, range), [items, range]);
@@ -94,6 +85,20 @@ export const AnalyticsView: React.FC = () => {
       return r && r.status === 'ok' ? r.wastePct : null;
     });
   }, [windowReports, data.days]);
+
+  // TDS readings outside the configured limits (the limits dialog owns the values).
+  const quality = useMemo(() => {
+    if (!data.startDay || !data.endDay) return { checked: 0, alerts: [] as QualityAlert[] };
+    return qualityAlerts(items, limits, data.startDay, data.endDay);
+  }, [items, limits, data.startDay, data.endDay]);
+  const limitsConfigured = useMemo(
+    () =>
+      ['pt', 'ft', 'rt', 'ls'].some((t) => {
+        const l = limits[t];
+        return !!l && (l.min != null || l.max != null);
+      }),
+    [limits]
+  );
 
   if (!items.length) {
     return (
@@ -129,7 +134,7 @@ export const AnalyticsView: React.FC = () => {
           <small className="an-eyebrow">Operations › Analytics</small>
           <h2 className="an-title">Analytics</h2>
           <p className="an-sub">
-            Water transfer, RO runtime and TDS health across{' '}
+            Water transfer, RO runtime, quality, production and waste across{' '}
             <b>{data.days.length}</b> days <span className="an-dot">·</span> {span}
           </p>
         </div>
@@ -286,22 +291,16 @@ export const AnalyticsView: React.FC = () => {
           />
         </section>
 
-        <section className="card an-panel an-span2">
-          <div className="an-panel-head">
-            <div>
-              <small>Daily activity matrix</small>
-              <b>events per 2-hour block (Cairo time)</b>
-            </div>
-          </div>
-          <Heatmap
-            buckets={data.hourMatrix.buckets}
-            rows={data.hourMatrix.rows}
-            max={data.hourMatrix.max}
-            formatDay={shortDay}
-          />
-        </section>
+        <ProductionPanel reports={windowReports} />
 
-        <section className="card an-panel an-span2">
+        <QualityAlerts
+          checked={quality.checked}
+          alerts={quality.alerts}
+          configured={limitsConfigured}
+          onOpenLimits={openLimitsModal}
+        />
+
+        <section className="card an-panel">
           <div className="an-panel-head">
             <div>
               <small>Water quality &amp; health</small>
@@ -325,9 +324,22 @@ export const AnalyticsView: React.FC = () => {
             HTDS and LTDS come from RO start readings; Prep TDS from preparation tank measurements.
           </p>
         </section>
-      </div>
 
-      <WasteReport reports={windowReports} scopeLabel={span || 'this range'} title="Water waste by day" />
+        <section className="card an-panel an-span2">
+          <div className="an-panel-head">
+            <div>
+              <small>Daily activity matrix</small>
+              <b>events per 2-hour block (Cairo time)</b>
+            </div>
+          </div>
+          <Heatmap
+            buckets={data.hourMatrix.buckets}
+            rows={data.hourMatrix.rows}
+            max={data.hourMatrix.max}
+            formatDay={shortDay}
+          />
+        </section>
+      </div>
 
       <p className="an-foot">
         Computed on this device from {fmt(items.length)} log entries · updates with every sync

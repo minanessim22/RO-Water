@@ -6,10 +6,10 @@ Turns in-app data into downloadable files. The module has two layers:
 `xlsxExport.ts` builds spreadsheets with a spreadsheet library that is fetched
 from a CDN only on first use, and `canvasExport.ts` draws a fixed-width PNG
 summary of line samples. `productionExport.ts` adds the daily production history
-table (Excel download plus clipboard-ready tab-separated text). Every spreadsheet
-export falls back to a UTF-8 CSV when the library cannot be loaded, so a
-non-empty export always produces a file. An empty selection writes nothing and
-resolves. `saveFile` is the single download primitive shared by both layers.
+(Excel download plus the clipboard-ready text report). Every spreadsheet export
+falls back to a UTF-8 CSV when the library cannot be loaded, so a non-empty export
+always produces a file. An empty selection writes nothing and resolves.
+`saveFile` is the single download primitive shared by all three exporters.
 
 ## Interface
 
@@ -20,7 +20,7 @@ resolves. `saveFile` is the single download primitive shared by both layers.
 - `loadXlsx(): Promise<XlsxGlobal>` — lazy CDN loader, exported so `productionExport.ts` shares the same single-flight load and CSV fallback [xlsxExport.ts:loadXlsx]
 - `exportSampPng(rows, hasStatus, summary, month, limits): void` — canvas PNG of line samples [canvasExport.ts:exportSampPng]
 - Production history: `historyRow(report)`, `historyRows(reports)` (newest first), `savedMonthReports(reports, savedDays, month)` (only saved reports of a month, newest first), `historyTsv(rows)` (tab-separated table), `historyReportText(reports, label)` (the readable text report copied by the History card) and `exportHistoryXlsx(reports)` — the daily report table as an Excel download (`production-history-<first>_to_<last>.xlsx`, CSV fallback) [productionExport.ts:exportHistoryXlsx]
-- `HISTORY_COLUMNS`, `HISTORY_STATUS_LABEL` — the exported column order and the status labels shared by the table and the export [productionExport.ts:HISTORY_COLUMNS]
+- `HISTORY_COLUMNS`, `HISTORY_STATUS_LABEL`, `HistoryColumn`, `HistoryRow` — the exported column order, the status labels shared by the table and the export, and the typed row shape [productionExport.ts:HISTORY_COLUMNS]
 - Internal `EVENT_NAMES: Record<string, string>` — module-private log type code to display label map (`ts`, `te`, `rs`, `rp`, `pt`, `ft`, `rt`, `ls`, `tl`, `nt`); it is not exported [xlsxExport.ts:EVENT_NAMES]
 - Consumers: `ExcelModal` imports `exportLogXlsx`, `LineSampleView` imports `exportSampXlsx` and `exportSampPng`, `TimesheetView` imports `exportTsXlsx`, and `ProductionHistory` imports the production-history helpers [xlsxExport.ts:exportLogXlsx] [canvasExport.ts:import { saveFile } from './xlsxExport.ts']
 
@@ -74,4 +74,8 @@ resolves. `saveFile` is the single download primitive shared by both layers.
 
 ## Verification
 
-- Run: `pnpm test`
+- Run: `pnpm typecheck` and `pnpm test` — the export shapes are covered by
+  `tests/domain/productionExport.test.ts` for the production history; the
+  browser-only download paths have no unit tests and are verified by manual use.
+- `tests/domain/productionExport.test.ts` checks `savedMonthReports`, `historyRows`,
+  `historyTsv` and `historyReportText` without touching the DOM.

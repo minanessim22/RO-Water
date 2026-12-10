@@ -60,7 +60,9 @@ queue.
   timesheet view is open (legacy T7 parity) [timesheetSync.ts:Legacy parity (T7)] [AppContext.tsx:T7: legacy flush of the private timesheet queue]
 - `syncTimesheetQueue` returns without any request when the queue is empty [timesheetSync.ts:if (!days.length) return queue]
 - `connText` wording is user-facing and derived from `online` plus queue size
-  (`Live`, `Live — N not synced yet`, `Offline — showing saved data…`) [syncEngine.ts:connText]
+  (`Live`, `Live — N not synced yet`, `Offline — showing saved data`, and the
+  offline text gains `, N waiting to sync` when the queue is not empty)
+  [syncEngine.ts:connText]
 
 ## Side Effects
 
@@ -73,4 +75,6 @@ queue.
 
 ## Verification
 
-- Run: `pnpm test`
+- Run: `pnpm test` — `tests/storageCompat.test.mjs` covers the storage formats,
+  the queue merge and the single-flight sync against the real v33 shapes;
+  `tests/differential.test.mjs` covers the queue/message parity with `legacy/app.js`.

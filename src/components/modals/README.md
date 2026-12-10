@@ -3,15 +3,17 @@
 ## Overview
 
 Dialog layer of the shift log. `ModalDialog` is the single wrapper around the
-native `<dialog>` element; the five concrete dialogs (`ConfirmModal`,
-`TankLevelModal`, `HistoryModal`, `LimitsModal`, `ExcelModal`) render their
-content inside it and are all mounted once by the app shell
-`[src/App.tsx:ConfirmModal]`.
+native `<dialog>` element; four concrete dialogs (`ConfirmModal`,
+`HistoryModal`, `LimitsModal`, `ExcelModal`) render their content inside it and
+are mounted once by the app shell `[src/App.tsx:ConfirmModal]`. A fifth,
+`TankLevelModal`, is kept in the tree but is **not mounted** anywhere: the tanks
+card was removed from the dashboard by request, so no component calls
+`openTankModal` and the tank-level flow has no UI entry point
 
 Selection is a single global key. `activeModal` in
 `src/store/AppContext.tsx` holds one of `'none' | 'confirm' | 'tank' |
 'history' | 'limits' | 'excel'`, each dialog returns `null` unless the key is
-its own, so at most one dialog is ever in the DOM and every dialog can be
+its own, so at most one dialog is ever in the DOM and the mounted dialogs can be
 mounted unconditionally
 `[src/components/modals/HistoryModal.tsx:activeModal]`.
 
@@ -28,7 +30,9 @@ Upstream: [../README.md](../README.md).
   `[src/components/modals/ConfirmModal.tsx:confirmState]`.
 - `TankLevelModal` (`React.FC`, no props) — numeric level editor for the tank
   named by `activeTankKey`, seeded from `tankLevels(items)` and capped by
-  `TCAPS` `[src/components/modals/TankLevelModal.tsx:activeTankKey]`.
+  `TCAPS` `[src/components/modals/TankLevelModal.tsx:activeTankKey]`. Kept in the
+  tree but not mounted: no component calls `openTankModal`, so this flow is
+  currently unreachable.
 - `HistoryModal` (`React.FC`, no props) — day picker that sets the global
   `selectedDay` filter `[src/components/modals/HistoryModal.tsx:handleSelectDay]`.
 - `LimitsModal` (`React.FC`, no props) — min/max TDS editor for `pt`, `ft`,
@@ -86,8 +90,9 @@ Upstream: [../README.md](../README.md).
 - `ConfirmModal` invokes the caller-supplied `confirmState.onConfirm()` without
   awaiting it; the save itself is the caller's async work
   `[src/components/modals/ConfirmModal.tsx:handleConfirm]`.
-- `TankLevelModal` calls `saveTankLevel(key, value)`, which appends a `tl` log
-  entry through `addEntry` in the app context
+- `TankLevelModal` would call `saveTankLevel(key, value)`, which appends a `tl`
+  log entry through `addEntry` in the app context; because nothing mounts it and
+  nothing calls `openTankModal`, this write is currently unreachable
   `[src/store/AppContext.tsx:saveTankLevel]`.
 - `LimitsModal` calls `saveLimits(...)`, a network write whose failure message
   names the Supabase settings table

@@ -26,8 +26,9 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 
 ## Interface
 
-- `ThemeToggle` (`{ compact }`) — dark/light switch; the stored choice wins and
-  the system preference is followed live when nothing is stored
+- `ThemeToggle` (`{ compact }`) — dark/light switch; light is the product default
+  for everyone, the stored choice under `plantlog_theme` wins, and the OS
+  preference is never consulted (there is no `matchMedia` in `theme.ts`)
   `[src/components/ThemeToggle.tsx:ThemeToggle]`.
 - `Header` (`{ navOpen, onToggleNav }`) — phone-only top bar: hamburger, brand
   lockup and the scroll-away behaviour; it renders no navigation of its own
@@ -51,11 +52,13 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   renders it `[src/components/modals/ModalDialog.tsx:ModalDialog]`.
   `TankMap` and `TankLevelModal` are kept in the tree but are **not mounted**
   anywhere: the tanks card was removed from the dashboard by request, and the
-  tank-level entry flow therefore has no UI entry point.
+  tank-level entry flow therefore has no UI entry point
+  `[src/components/TankMap.tsx:TankMap]`
+  `[src/components/modals/TankLevelModal.tsx:TankLevelModal]`.
 - Views subpackage: [views/README.md](./views/README.md) — `BlendCalcView`,
-  `LineSampleView`, `TimesheetView`, `AnalyticsView` and `ProductionView` (which
-  embeds `WasteReport` and `ProductionHistory`, while `AnalyticsView` embeds
-  `WasteReport` and `WastePanel`) are selected by
+  `LineSampleView`, `TimesheetView`, `AnalyticsView` and `ProductionView`. The
+  production screen embeds `WasteReport` and `ProductionHistory`; the analytics screen
+  embeds `WastePanel`, `ProductionPanel` and `QualityAlerts`. All are selected by
   `currentView` `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
   `!session || loginRequired` branch instead `[src/App.tsx:LoginView]`.
 - Charts subpackage: [charts/README.md](./charts/README.md) — dependency-free SVG
@@ -87,11 +90,12 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 - Every timer and DOM listener created in an effect is torn down in that
   effect's cleanup, so re-renders and unmounts cannot stack intervals
   `[src/components/EntryForm.tsx:setInterval]`,
-  `[src/components/Header.tsx:logoutTimerRef]`.
+  `[src/components/Sidebar.tsx:timerRef]`.
 - Destructive actions use a two-tap confirmation that self-resets on a timer
-  rather than a blocking prompt: 3 s for delete, 4 s for logout
-  `[src/components/LogList.tsx:handleDelete]`,
-  `[src/components/Header.tsx:handleLogout]`.
+  rather than a blocking prompt: 3 s for delete, and 4 s for logout **only when
+  there are unsynced entries** (`pendingCount > 0`); with nothing pending, logout
+  is immediate `[src/components/LogList.tsx:handleDelete]`,
+  `[src/components/Sidebar.tsx:handleLogout]`.
 - Writes from this directory always go through context actions — `addEntry`,
   `updateEntry`, `deleteEntry`, `startEditing`, `cancelEditing`,
   `openConfirmModal` — never through storage or HTTP clients directly

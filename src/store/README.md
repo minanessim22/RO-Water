@@ -132,4 +132,6 @@ production reports are the second exception: they live outside the context, in t
 
 ## Verification
 
-- Run: `pnpm test`
+- Run: `pnpm typecheck` and `pnpm test` — the store itself has no dedicated unit
+  tests; `tests/storageCompat.test.mjs` covers the storage keys it owns and the
+  type-checked build gates its contract.

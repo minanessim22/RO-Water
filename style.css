@@ -2578,33 +2578,39 @@ dialog.modal-dialog::backdrop {
   color: var(--text-tertiary);
   font-size: 0.66rem;
 }
-.an-waste-stats {
+.an-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: 0.65rem 1rem;
 }
-.an-waste-stat {
+.an-stat {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
   min-width: 0;
 }
-.an-waste-stat span {
+.an-stat span {
   color: var(--text-tertiary);
   font-size: 0.66rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.an-waste-stat b {
+.an-stat b {
   color: var(--text-primary);
   font-size: 1.05rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.an-waste-stat small {
+.an-stat small {
   color: var(--text-tertiary);
   font-size: 0.68rem;
   line-height: 1.35;
+}
+.an-subhead {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .an-waste-worst {
   display: flex;
@@ -2612,11 +2618,66 @@ dialog.modal-dialog::backdrop {
   gap: 0.45rem;
   min-width: 0;
 }
-.an-waste-sub {
+
+/* ---- quality alerts (analytics) ---------------------------------------- */
+.an-alert-count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.an-alert-count b {
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.an-alert-count span {
   color: var(--text-tertiary);
-  font-size: 0.66rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.72rem;
+}
+.an-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.an-alert-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  min-width: 0;
+}
+.an-alert-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.an-alert-day {
+  flex: none;
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+}
+.an-alert-type {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.an-alert-row b {
+  flex: none;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.an-alert-row em {
+  flex: none;
+  color: var(--warn-text);
+  font-style: normal;
+  font-size: 0.7rem;
+  white-space: nowrap;
 }
 
 .hist-head {
@@ -2716,7 +2777,7 @@ dialog.modal-dialog::backdrop {
   }
 }
 @media (max-width: 560px) {
-  .an-waste-stats {
+  .an-stats {
     grid-template-columns: minmax(0, 1fr);
   }
   .an-waste-tools {

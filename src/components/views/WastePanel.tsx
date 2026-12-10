@@ -3,6 +3,7 @@ import { pctChange } from '../../domain/analytics.ts';
 import { summarizeReports, type DayReport } from '../../domain/production.ts';
 import { fmt } from '../../domain/tz.ts';
 import { AreaChart, Gauge, HBars } from '../charts/Charts.tsx';
+import { shortDay, thin } from './format.ts';
 
 interface Props {
   /** Reports of the analytics window. */
@@ -12,20 +13,6 @@ interface Props {
   /** Opens the daily production report screen. */
   onOpenDaily?: () => void;
 }
-
-const shortDay = (day: string): string => {
-  const t = Date.parse(day + 'T12:00:00Z');
-  if (!Number.isFinite(t)) return day;
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'Africa/Cairo' }).format(
-    new Date(t)
-  );
-};
-
-/** Keeps roughly `max` axis labels; empty strings keep the flex layout aligned. */
-const thin = (labels: string[], max = 9): string[] => {
-  const step = Math.max(1, Math.ceil(labels.length / max));
-  return labels.map((l, i) => (i % step === 0 || i === labels.length - 1 ? l : ''));
-};
 
 const pctText = (v: number | null): string => (v == null ? '—' : `${v.toFixed(1)} %`);
 const litres = (v: number | null): string => (v == null ? '—' : `${fmt(Math.round(v))} L`);
@@ -106,20 +93,20 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
           <small className="an-waste-gauge-note">vs the previous window</small>
         </div>
 
-        <div className="an-waste-stats">
-          <div className="an-waste-stat">
+        <div className="an-stats">
+          <div className="an-stat">
             <span>Wasted</span>
             <b>{litres(summary.days ? summary.wasteL : null)}</b>
             <small>out of {litres(summary.days ? summary.availableL : null)} available</small>
           </div>
-          <div className="an-waste-stat">
+          <div className="an-stat">
             <span>Bottled production</span>
             <b>{litres(summary.days ? consumptionL : null)}</b>
             <small>
               {summary.days ? fmt(cartons) : '—'} cartons · {summary.days} {summary.days === 1 ? 'day' : 'days'}
             </small>
           </div>
-          <div className="an-waste-stat">
+          <div className="an-stat">
             <span>Change</span>
             <b>
               {deltaWasteL == null
@@ -128,7 +115,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
             </b>
             <small>{previous.days > 0 ? `previous window: ${litres(previous.wasteL)}` : 'no earlier window'}</small>
           </div>
-          <div className="an-waste-stat">
+          <div className="an-stat">
             <span>Empty-tank estimates</span>
             <b>{assumedDays}</b>
             <small>
@@ -140,7 +127,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
         </div>
 
         <div className="an-waste-worst">
-          <span className="an-waste-sub">Worst days</span>
+          <span className="an-subhead">Worst days</span>
           {worst.length > 0 ? (
             <HBars items={worst} unit="L" />
           ) : (
@@ -171,3 +158,4 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
     </section>
   );
 };
+

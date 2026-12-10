@@ -3,11 +3,11 @@
 ## Overview
 
 Composition root of the RO-Water plant-log single-page app. `main.tsx` is the
-browser entry: it imports the phone bootstrap module, installs a clickjacking
-guard, mounts React into `#root` under `AppProvider`, and registers the service
-worker. `App.tsx` holds the root view switch, which renders the boot skeleton,
-the login screen, or one of six authenticated views, and keeps all five modals
-mounted outside the view tree.
+browser entry: it imports the theme and phone bootstrap modules, installs a
+clickjacking guard, mounts React into `#root` under `AppProvider`, and registers
+the service worker. `App.tsx` holds the root view switch, which renders the boot
+skeleton, the login screen, or one of six authenticated views, and keeps the
+four mounted modals outside the view tree.
 
 ## Interface
 
@@ -69,4 +69,6 @@ mounted outside the view tree.
 
 ## Verification
 
-- Run: `pnpm test`
+- Run: `pnpm typecheck`, `pnpm test` and `pnpm build` — the entry points are not
+  mounted by the test runner; the type-checked production build is what exercises
+  the boot imports and the root view switch.

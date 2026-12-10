@@ -3,12 +3,13 @@ import {
   computeDashboard,
   dayRange,
   pctChange,
+  qualityAlerts,
   roRuntimeMin,
   shiftDay,
   sortedRows,
   cairoHour,
 } from '../../src/domain/analytics.ts';
-import type { LogRow } from '../../src/domain/types.ts';
+import type { AppLimits, LogRow } from '../../src/domain/types.ts';
 
 // Cairo is UTC+2 in November, so 07:00Z is 09:00 local.
 const at = (day: number, hourUtc: number, minute = 0): number =>
@@ -179,5 +180,38 @@ describe('analytics - helpers', () => {
     expect(d.eventCounts).toEqual([]);
     expect(d.quality.every((q) => q.value === null)).toBe(true);
     expect(d.bestDay).toBeNull();
+  });
+});
+
+describe('analytics - quality alerts', () => {
+  const limits: AppLimits = { pt: { min: 100, max: 130 }, ls: { min: null, max: 300 } };
+
+  it('flags readings outside the configured limits, newest first', () => {
+    const items = [
+      row(at(20, 8, 0), 'pt', { v: 90 }), // below min 100
+      row(at(20, 9, 0), 'pt', { v: 120 }), // inside
+      row(at(20, 10, 0), 'ls', { v: 310 }), // above max 300
+      row(at(20, 11, 0), 'ft', { v: 880 }), // no limits configured -> not checked
+    ];
+    const r = qualityAlerts(items, limits, '2026-11-20', '2026-11-20');
+    expect(r.checked).toBe(3);
+    expect(r.alerts.map((a) => [a.type, a.value, a.flag])).toEqual([
+      ['ls', 310, 'above max 300'],
+      ['pt', 90, 'below min 100'],
+    ]);
+    expect(r.alerts[0].label).toBe('Line Sample');
+  });
+
+  it('ignores readings outside the window and types without limits', () => {
+    const items = [row(at(19, 8, 0), 'pt', { v: 50 }), row(at(21, 8, 0), 'pt', { v: 500 })];
+    const r = qualityAlerts(items, limits, '2026-11-20', '2026-11-20');
+    expect(r.checked).toBe(0);
+    expect(r.alerts).toEqual([]);
+  });
+
+  it('reports nothing checked when no limits are configured', () => {
+    const r = qualityAlerts(FIXTURE, {}, '2026-11-01', '2026-11-30');
+    expect(r.checked).toBe(0);
+    expect(r.alerts).toEqual([]);
   });
 });

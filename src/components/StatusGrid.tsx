@@ -34,7 +34,7 @@ export const StatusGrid: React.FC = () => {
 
     const ls = (t: string, e?: LogRow) => {
       const r = e ? lim(limits, t, Number(e.f.v)) : null;
-      return r ? (r.k === 'high' ? ' Â· above max' : ' Â· below min') : '';
+      return r ? (r.k === 'high' ? ' · above max' : ' · below min') : '';
     };
 
     // Explicit limit-state chip: the text carries the meaning, the colour only
@@ -53,10 +53,10 @@ export const StatusGrid: React.FC = () => {
     return [
       {
         h: 'RO system',
-        v: ro ? (roOn ? 'Running' : 'Stopped') : 'â€”',
+        v: ro ? (roOn ? 'Running' : 'Stopped') : '—',
         cls: roOn ? 'on' : 'offc',
         s: ro
-          ? `since ${tOf(ro.ts)}${roOn && ro.f.l != null ? ` Â· LTDS ${ro.f.l}` : ''}`
+          ? `since ${tOf(ro.ts)}${roOn && ro.f.l != null ? ` · LTDS ${ro.f.l}` : ''}`
           : 'no data',
         badge: ro
           ? { text: roOn ? 'Running' : 'Stopped', cls: roOn ? 'ok' : 'neutral' }
@@ -65,10 +65,10 @@ export const StatusGrid: React.FC = () => {
       },
       {
         h: 'Transfer',
-        v: tr ? (trOn ? 'In progress' : 'Idle') : 'â€”',
+        v: tr ? (trOn ? 'In progress' : 'Idle') : '—',
         cls: trOn ? 'on' : 'offc',
         s: tr
-          ? `since ${tOf(tr.ts)}${trOn && tr.f.vol ? ` Â· ${fmt(tr.f.vol)} L` : ''}`
+          ? `since ${tOf(tr.ts)}${trOn && tr.f.vol ? ` · ${fmt(tr.f.vol)} L` : ''}`
           : 'no data',
         badge: tr
           ? { text: trOn ? 'Transfer' : 'Idle', cls: trOn ? 'ok' : 'neutral' }
@@ -77,7 +77,7 @@ export const StatusGrid: React.FC = () => {
       },
       {
         h: 'Prep tank',
-        v: pt ? `${pt.f.v} ppm` : 'â€”',
+        v: pt ? `${pt.f.v} ppm` : '—',
         cls: lc('pt', pt),
         s: pt ? `measured ${tOf(pt.ts)}${ls('pt', pt)}` : 'no data',
         badge: limBadge('pt', pt),
@@ -85,7 +85,7 @@ export const StatusGrid: React.FC = () => {
       },
       {
         h: 'Feed tank',
-        v: ft ? `${ft.f.v} ppm` : 'â€”',
+        v: ft ? `${ft.f.v} ppm` : '—',
         cls: lc('ft', ft),
         s: ft ? `measured ${tOf(ft.ts)}${ls('ft', ft)}` : 'no data',
         badge: limBadge('ft', ft),
@@ -93,7 +93,7 @@ export const StatusGrid: React.FC = () => {
       },
       {
         h: 'RO tank',
-        v: rt ? `${rt.f.v} ppm` : 'â€”',
+        v: rt ? `${rt.f.v} ppm` : '—',
         cls: lc('rt', rt),
         s: rt ? `measured ${tOf(rt.ts)}${ls('rt', rt)}` : 'no data',
         badge: limBadge('rt', rt),
@@ -101,7 +101,7 @@ export const StatusGrid: React.FC = () => {
       },
       {
         h: 'Last update',
-        v: any ? tOf(any.ts) : 'â€”',
+        v: any ? tOf(any.ts) : '—',
         cls: '',
         s: any ? dayOf(any.ts) : 'no data',
         badge: any ? { text: 'Latest', cls: 'neutral' } : { text: 'No data', cls: 'neutral' },
