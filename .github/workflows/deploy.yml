@@ -3,32 +3,23 @@ name: Test and deploy to GitHub Pages
 # Publishing is automatic on every push to main, but only when the test job
 # passes: the deploy job declares `needs: test`, so a failing typecheck, build or
 # test suite blocks the deployment. workflow_dispatch stays available for manual
-# runs and for the v33 rollback path.
+# runs from any branch, tag or commit — the rollback path is to dispatch an
+# earlier release/tag (for example `v34.1.1`) through the `ref` input.
 #
 # This workflow publishes through the official Pages actions
 # (upload-pages-artifact + deploy-pages), so it requires
 # Settings → Pages → Source = "GitHub Actions". Never switch that back to
 # "Deploy from a branch": the repository root is the Vite source, not a build.
 #
-#   push to main    → build dist/, publish it
-#   dispatch new    → same as a push, from the selected ref
-#   dispatch legacy → assemble the v33 app from legacy/ + public/ and publish it
-#                     (rollback), no build and no test gate, because rolling back
-#                     must work even when the tree is broken
+#   push to main → build dist/, publish it
+#   dispatch     → same checks, deploying the requested ref (default: the commit
+#                  the run was started from)
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
-      target:
-        description: 'new = build and deploy the React app · legacy = deploy the v33 app from legacy/ (rollback)'
-        required: true
-        type: choice
-        options:
-          - new
-          - legacy
-        default: new
       ref:
         description: 'Branch, tag or commit to deploy (defaults to the commit the run was started from)'
         required: false
@@ -52,7 +43,6 @@ jobs:
   # ---------------------------------------------------------------------------
   test:
     name: Test and build
-    if: github.event_name == 'push' || inputs.target != 'legacy'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -119,103 +109,16 @@ jobs:
           path: dist
 
   # ---------------------------------------------------------------------------
-  # Publish: only after the gate passed (or for an explicit legacy rollback).
+  # Publish: only after the gate passed.
   # ---------------------------------------------------------------------------
   deploy:
-    name: Deploy (${{ github.event_name == 'workflow_dispatch' && inputs.target || 'new' }})
+    name: Deploy
     needs: test
-    if: |
-      always() && (
-        needs.test.result == 'success' ||
-        (github.event_name == 'workflow_dispatch' && inputs.target == 'legacy')
-      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
       id-token: write
     steps:
-      # ---------------- target=legacy: publish the v33 app, no build ----------------
-      - name: Checkout
-        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-
-      - name: Assemble legacy site
-        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
-        run: |
-          set -euo pipefail
-          rm -rf _site
-          mkdir -p _site
-          cp legacy/index.html _site/index.html
-          cp legacy/app.js _site/app.js
-          cp legacy/style.css _site/style.css
-          cp legacy/sw.js _site/sw.js
-          cp public/manifest.webmanifest _site/manifest.webmanifest
-          cp public/icon-192.png _site/icon-192.png
-          cp public/icon-512.png _site/icon-512.png
-          cp public/CNAME _site/CNAME
-          echo "Assembled _site/ from legacy/ and public/."
-          ls -la _site
-
-      - name: Verify legacy site (every precached file present + CNAME)
-        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
-        run: |
-          set -euo pipefail
-          expected="panorama.qd.je"
-          if [ ! -f _site/CNAME ]; then
-            echo "::error::_site/CNAME is missing"
-            exit 1
-          fi
-          actual="$(cat _site/CNAME)"
-          if [ "$actual" != "$expected" ]; then
-            echo "::error::_site/CNAME is '$actual' but must be '$expected'"
-            exit 1
-          fi
-          if [ "$(wc -c < _site/CNAME | tr -d ' ')" != "14" ]; then
-            echo "::error::_site/CNAME must be exactly 14 bytes (no trailing newline)"
-            exit 1
-          fi
-
-          # Every URL listed in legacy/sw.js's precache array must exist in _site.
-          grep -oE '"/[^"]*"' legacy/sw.js | tr -d '"' > /tmp/sw-files.txt
-          if [ ! -s /tmp/sw-files.txt ]; then
-            echo "::error::could not read the FILES list from legacy/sw.js"
-            exit 1
-          fi
-          missing=0
-          while IFS= read -r entry; do
-            path="${entry%%\?*}"
-            if [ "$path" = "/" ]; then path="/index.html"; fi
-            if [ ! -f "_site${path}" ]; then
-              echo "::error::_site${path} is missing (referenced by legacy/sw.js as '${entry}')"
-              missing=1
-            fi
-          done < /tmp/sw-files.txt
-          if [ "$missing" -ne 0 ]; then
-            echo "::error::the legacy site is incomplete"
-            exit 1
-          fi
-          echo "Every file referenced by legacy/sw.js exists in _site/."
-
-      - name: Verify legacy index.html has no /src/main.tsx
-        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
-        run: |
-          set -euo pipefail
-          html="_site/index.html"
-          test -f "$html" || { echo "::error::$html is missing"; exit 1; }
-          if grep -q '/src/main.tsx' "$html"; then
-            echo "::error::$html references /src/main.tsx — that is the Vite dev entry, not a deployable build"
-            exit 1
-          fi
-          echo "$html does not reference /src/main.tsx."
-
-      - name: Upload Pages artifact (legacy)
-        if: github.event_name == 'workflow_dispatch' && inputs.target == 'legacy'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
-
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v5

@@ -223,6 +223,6 @@ Upstream: [../README.md](../README.md).
 
 - Run: `pnpm test`
 - The configured suite covers `tests/domain/*.test.ts`, `tests/sw.test.mjs`,
-  `tests/differential.test.mjs`, and `tests/storageCompat.test.mjs`; these views
+  and `tests/storageCompat.test.mjs`; these views
   are not mounted by it, so their behaviour is verified by inspection and manual
   use.

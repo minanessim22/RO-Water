@@ -29,7 +29,7 @@ account and clear it afterwards.
 | `pnpm dev` | Vite dev server |
 | `pnpm typecheck` | `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` → `vite build` → `generate-sw.mjs` → `verify-dist.mjs` |
-| `pnpm test` | Domain + service-worker + differential + storage-compat tests |
+| `pnpm test` | Domain + service-worker + storage-compat tests |
 | `pnpm preview` | Serve the built `dist/` locally |
 
 `pnpm test` includes `tests/sw.test.mjs`, which reads `dist/sw.js`; run a build

@@ -28,8 +28,8 @@ always produces a file. An empty selection writes nothing and resolves.
 
 - The spreadsheet library is deliberately not an npm dependency; it is loaded
   from cdnjs at version 0.18.5 with a pinned SRI hash [xlsxExport.ts:XLSX_CDN_URL] [xlsxExport.ts:XLSX_SRI]
-- The URL and the integrity hash must stay in sync with the legacy page; the
-  comment states this explicitly [xlsxExport.ts:Keep these values in sync with legacy/index.html]
+- The URL and the integrity hash belong to the same CDN file and must be updated
+  together; the comment states this explicitly [xlsxExport.ts:Keep these values in sync with the pinned CDN version and SRI hash]
 - Loading is single-flight: concurrent exports share one `xlsxPromise`, so at
   most one `<script>` tag is appended per attempt — a failed attempt removes its
   tag and clears the memo, so a later export appends a fresh one [xlsxExport.ts:xlsxPromise] [xlsxExport.ts:script.remove(); xlsxPromise = null]

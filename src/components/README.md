@@ -108,8 +108,7 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   `[src/components/Header.tsx:id="appHeader"]`,
   `[src/components/StatusGrid.tsx:id="status"]`,
   `[src/components/EntryForm.tsx:id="formCard"]`,
-  `[src/components/LogList.tsx:id="log"]`,
-  `[legacy/index.html:id="appHeader"]`.
+  `[src/components/LogList.tsx:id="log"]`.
 - `Sidebar` is the only navigation surface: destinations are grouped by task and
   gated by permission — "My timesheet" requires `hasTs`, while "Blend calculator"
   and "TDS limits" require `canWrite` `[src/components/Sidebar.tsx:hasTs]`
@@ -163,7 +162,7 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
 
 - Run: `pnpm test`
 - The configured script runs `node --experimental-strip-types --test` over
-  `tests/domain/*.test.ts`, `tests/sw.test.mjs`, `tests/differential.test.mjs`,
+  `tests/domain/*.test.ts`, `tests/sw.test.mjs`,
   and `tests/storageCompat.test.mjs`; it exercises the domain and offline modules
   these components depend on, not the components themselves
   `[package.json:scripts.test]`.

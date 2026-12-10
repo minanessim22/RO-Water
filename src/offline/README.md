@@ -76,5 +76,5 @@ queue.
 ## Verification
 
 - Run: `pnpm test` — `tests/storageCompat.test.mjs` covers the storage formats,
-  the queue merge and the single-flight sync against the real v33 shapes;
-  `tests/differential.test.mjs` covers the queue/message parity with `legacy/app.js`.
+  the queue merge and the single-flight sync against the real v33 shapes that
+  devices may still hold.

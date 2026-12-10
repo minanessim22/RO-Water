@@ -4,6 +4,11 @@ Reference documents for the Panorama Factory Station shift log. The **code and t
 package `README.md` contracts are the current source of truth**; the audits below
 are snapshots kept for history and traceability.
 
+> **Historical note (v34.2.0):** the archived v33 sources (`legacy/`) and the
+> `v33-live-backup` tag were removed in v34.2.0. Documents that cite paths under
+> `legacy/` remain as historical snapshots; the code they reference is available
+> in git history and in the `v34.1.1` release.
+
 | Document | What it covers |
 | --- | --- |
 | [PARITY_AUDIT.md](./PARITY_AUDIT.md) | Historical parity audit of 95 behaviours between the legacy v33 app and the React implementation (status per item with evidence). |

@@ -236,4 +236,4 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 ## Verification
 
 - Run: `pnpm test`
-- The root script executes `tests/domain/*.test.ts` alongside the service-worker, differential and storage-compat suites [package.json:scripts.test]
+- The root script executes `tests/domain/*.test.ts` alongside the service-worker and storage-compat suites [package.json:scripts.test]

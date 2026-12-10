@@ -18,8 +18,9 @@
 
 The `main` branch is the official **Vite 6 + React 18 + TypeScript (strict)** app.
 Every push to `main` runs typecheck, the production build and the test suite, then
-publishes `dist/` to GitHub Pages. The legacy vanilla-JS v33 app is preserved in
-`legacy/` (and the `v33-live-backup` tag) for the rollback path.
+publishes `dist/` to GitHub Pages. The archived v33 app is no longer shipped in the
+tree; its code remains in git history and in the `v34.1.1` release, which is the
+rollback target.
 
 ## ✨ Highlights
 
@@ -29,7 +30,7 @@ publishes `dist/` to GitHub Pages. The legacy vanilla-JS v33 app is preserved in
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
 - **Analytics** — transfer volume, RO runtime, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days).
 - **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
-- **Engineered for the field** — strict TypeScript, 93 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
+- **Engineered for the field** — strict TypeScript, 92 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -63,9 +64,8 @@ RO-Water/
 │   ├── App.tsx          # Root component and screen routing
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 93 tests: domain unit tests in 11 files + SW + differential + storageCompat
+├── tests/               # 92 tests: domain unit tests in 11 files + SW + storageCompat
 ├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
-├── legacy/              # The only original v33 copy (app.js · index.html · style.css · sw.js)
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
 ├── CHANGELOG.md         # Release history (Keep a Changelog)
@@ -77,7 +77,7 @@ RO-Water/
 └── index.html           # Vite entry point (not a directly deployable page)
 ```
 
-`dist/sw.js` is the Service Worker `plantlog-v34-<hash>`, generated at build time by `scripts/generate-sw.mjs`. **There is no `sw.js` or `app.js` in the repository root:** the v33 version lives only in `legacy/`, and the served assets (CNAME, icons, manifest) live in `public/`, which Vite copies into `dist/`.
+`dist/sw.js` is the Service Worker `plantlog-v34-<hash>`, generated at build time by `scripts/generate-sw.mjs`. **There is no `sw.js` or `app.js` in the repository root:** the build serves `dist/sw.js` only, and the static assets (CNAME, icons, manifest, fonts) live in `public/`, which Vite copies into `dist/`.
 
 ---
 
@@ -117,11 +117,10 @@ flowchart LR
 ### Subdirectories & System Boundaries
 - `src`: [./src/README.md](./src/README.md) — application source: UI components, store, API client, offline queue, domain logic, exports.
 - `scripts`: [./scripts/README.md](./scripts/README.md) — build-time generators and verifiers (service worker, dist checks, Android patch, local static server).
-- `tests` — test-only (`tests/domain/*`, `differential`, `storageCompat`, `sw`); no runtime contract.
+- `tests` — test-only (`tests/domain/*`, `storageCompat`, `sw`); no runtime contract.
 - `docs` — parity audit, verification log, design alignment records; no code.
-- `legacy` — archived v33 app (`app.js`, `index.html`, `style.css`, `sw.js`) used only by the `target=legacy` rollback; excluded from the build.
-- `public` — served assets (`CNAME`, `manifest.webmanifest`, icons) copied verbatim into `dist/`.
-- `.github/workflows/deploy.yml` — Pages deployment on every push to `main` plus manual `workflow_dispatch`. Job `test` (install → typecheck → build → test → CNAME and `/src/main.tsx` checks → upload `dist/`) gates job `deploy` through `needs: test`; `target=legacy` publishes `legacy/`+`public/` without a build for rollback ([.github/workflows/deploy.yml:Verify published index.html has no /src/main.tsx]).
+- `public` — served assets (`CNAME`, `manifest.webmanifest`, icons, fonts) copied verbatim into `dist/`.
+- `.github/workflows/deploy.yml` — Pages deployment on every push to `main` plus manual `workflow_dispatch`. Job `test` (install → typecheck → build → test → CNAME and `/src/main.tsx` checks → upload `dist/`) gates job `deploy` through `needs: test`; a manual run can deploy any branch/tag/commit through the `ref` input ([.github/workflows/deploy.yml:Verify published index.html has no /src/main.tsx]).
 
 ### Global Invariants
 - Storage keys are a compatibility contract: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus the production-report keys `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd` and the theme key `plantlog_theme` ([src/offline/storage.ts:OfflineStorage], [src/store/useProductionDays.ts:QUEUE_KEY], [src/boot/theme.ts:KEY], [src/api/supabase.ts:setSession]).
@@ -174,11 +173,10 @@ pnpm install --node-linker=hoisted --shamefully-hoist
 | `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
 | `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
-| `pnpm test` | Full test suite (currently 93 tests: domain unit tests in 11 files + SW + differential + storageCompat) |
+| `pnpm test` | Full test suite (currently 92 tests: domain unit tests in 11 files + SW + storageCompat) |
 | `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
 > `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.
-> `tests/differential.test.mjs` compares against `legacy/app.js`: according to `docs/VERIFICATION.md`, it used to print 5 differences and exit with code 0; it was later changed to fail on any **disallowed** difference (the 5 are now recorded as allowed differences). If you run the tests today, treat any failure in this file as a real signal.
 
 ---
 
@@ -234,7 +232,7 @@ As of November 23, 2026, according to [`docs/VERIFICATION.md`](docs/VERIFICATION
 | Document | What it contains |
 |---|---|
 | [`docs/README.md`](docs/README.md) | Index of every reference document in this repository. |
-| [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | Historical parity audit of 95 items between `legacy/app.js` (v33) and the React version (61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED), with evidence and line numbers. |
+| [`docs/PARITY_AUDIT.md`](docs/PARITY_AUDIT.md) | Historical parity audit of 95 items between the archived v33 app and the React version (61 OK · 29 GAP · 4 IMPROVED · 1 UNVERIFIED), with evidence and line numbers. The v33 sources it cites were removed from the tree in v34.2.0 and remain in git history / the `v34.1.1` release. |
 | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | Round-by-round verification log: typecheck, tests, build + verify-dist, screenshots, Playwright checks, service-worker upgrade, CI simulation, and what was **not** executed. |
 | [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) | The v33 → Vite + React + TypeScript migration record: scope, decisions, known risks and rollback. |
 | [`docs/DRIFT_REPORT_2026-11-24.md`](docs/DRIFT_REPORT_2026-11-24.md) | EGM documentation-drift audit generated on 2026-11-24 (documentation defects, not code regressions). |
@@ -253,14 +251,13 @@ The workflow `.github/workflows/deploy.yml` has **two triggers**: `push` on `mai
 Pull requests and pushes to other branches run `.github/workflows/ci.yml` instead: the same typecheck, production build and full test suite, without publishing anything.
 
 **Jobs:**
-1. `test` (manual entry point label: "Test and build") — install, typecheck, build, all tests, output checks; it uploads `dist/` as the Pages artifact.
-2. `deploy` — `needs: test`; publishes the artifact with `actions/deploy-pages`. When dispatched with `target=legacy` it deliberately skips the test gate, so the rollback works even when the tree is broken.
+1. `test` ("Test and build") — install, typecheck, build, all tests, output checks; it uploads `dist/` as the Pages artifact.
+2. `deploy` — `needs: test`; publishes the artifact with `actions/deploy-pages` only after the gate passed.
 
 Inputs (manual runs only):
-- `target`: `new` (the default) = build and publish the React version · `legacy` = publish v33 from `legacy/` and `public/` **without a build** (the rollback path).
-- `ref` (optional): a branch / tag / commit to build from; the default is the commit the run was started from.
+- `ref` (optional): a branch / tag / commit to build from; the default is the commit the run was started from. Dispatching an earlier release/tag (for example `v34.1.1`) is the rollback path.
 
-### Job `test` — the quality gate (`target=new`, or any push)
+### Job `test` — the quality gate (any push or dispatch)
 
 In order:
 1. `actions/checkout` (at `ref` if provided) → `pnpm/action-setup` (pnpm 9) → `actions/setup-node` (Node 22, cache: pnpm).
@@ -273,13 +270,7 @@ In order:
 
 ### Job `deploy` — publish
 
-- `target=new` (or any push): `actions/deploy-pages` on the artifact uploaded by `test`.
-- `target=legacy`: assemble `_site/` from
-  `legacy/{index.html,app.js,style.css,sw.js}` + `public/{manifest.webmanifest,icon-192.png,icon-512.png,CNAME}`, then verify:
-  - Every URL listed in the `FILES` array inside `legacy/sw.js` actually exists in `_site/` (after stripping `?v=33` and mapping `/` to `/index.html`).
-  - `_site/CNAME` = `panorama.qd.je` and is 14 bytes long.
-  - `_site/index.html` does not contain `/src/main.tsx`.
-  then `actions/upload-pages-artifact` from `_site/` → `actions/deploy-pages`.
+`actions/deploy-pages` publishes the artifact uploaded by `test`. There is no separate rollback mode any more: to roll back, dispatch this workflow from an earlier tag or commit (the same build + test gate applies, so a broken tree cannot be published).
 
 ### Permissions and concurrency
 
@@ -295,13 +286,13 @@ This workflow deploys through Pages Actions, so it works only if **Settings → 
 
 ## ↩️ Manual Rollback Procedure
 
-Rollback here = restoring the site to the **v33** version that was served before the migration.
+Rollback = redeploying an earlier commit or release of the React app.
 
-1. **Fastest rollback:** Actions → "Test and deploy to GitHub Pages" → Run workflow → `target=legacy` → Run. It assembles `_site/` from `legacy/` + `public/` and publishes it via `deploy-pages`. Afterward, check `https://panorama.qd.je` to confirm the old shift log works.
-2. **Without running the workflow:** Actions → the last healthy `new` deployment → **Re-run jobs**.
+1. **Fastest rollback:** Actions → "Test and deploy to GitHub Pages" → Run workflow → set `ref` to an earlier tag such as `v34.1.1` → Run. The same test gate runs, then `deploy-pages` publishes that build. Check `https://panorama.qd.je` afterwards.
+2. **Without running the workflow:** Actions → the last healthy deployment → **Re-run jobs**.
 3. **Reverting code:** `git revert` the offending commit on `main` and push — the automatic run rebuilds and redeploys only if the tests pass.
-4. **Installed PWA devices:** The client stays on the cached App Shell until the new SW installs and activates. v33 is in the `plantlog-v33` cache and the new version is in `plantlog-v34-<hash>`. After a rollback/update: close **all** app tabs and reopen the app once or twice; if it stays stuck: DevTools → Application → Storage → **Clear site data**, or reinstall the PWA.
-5. **Document the incident:** the date, the reason, and who did what in [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md).
+4. **Installed PWA devices:** The client stays on the cached App Shell until the new service worker installs and activates. After a rollback/update: close **all** app tabs and reopen the app once or twice; if it stays stuck: DevTools → Application → Storage → **Clear site data**, or reinstall the PWA.
+5. **Document the incident:** the date, the reason and who did what in the commit message, and in `CHANGELOG.md` when the behaviour changes.
 
 ---
 
@@ -310,8 +301,8 @@ Rollback here = restoring the site to the **v33** version that was served before
 - **Supabase**: the same tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`) and the same columns and queries; no intentional change to the schema or RLS. The RLS permissions described in [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) are **required assumptions** that have not been verified against the real Supabase project.
 - **Local Storage**: the same keys: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd` (production reports and pending deletions) and `plantlog_theme` (theme choice). At audit time, the `storageCompat` test used a mismatched schema (limits as `{prepMin,…}` instead of `{pt:{min,max}}`, and `tsq` as an array instead of an object keyed by day); it was **rewritten afterward** to use the real v33 formats. Still outstanding: there is no test using actual v33 data from the production database, and `plantlog_sched` writes `undefined` instead of `null` (T12, no functional impact).
 - **PWA Cache**: the SW `plantlog-v34-<hash>` deletes other caches on activation; the manifest/icons are served **stale-while-revalidate** (`/assets/*` cache-first, navigation network-first). The v33→v34 upgrade was tested end-to-end in Chromium (5/5) and was not tested on a real device/Safari/Firefox.
-- **Frame protection**: matches legacy `app.js:3` — hide `documentElement`, then attempt to break out of the frame inside a `try/catch` (no crash when the parent is cross-origin). Covered by a Playwright check (C7).
-- **Excel export**: `xlsx@0.18.5` is **not an npm dependency**; it is loaded at export time only from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`) with a `<script integrity=… crossorigin="anonymous">` tag and SRI matching legacy. This fixes the contract drift, but leaves a **third-party trust boundary**: the CSP allows `cdnjs`, and if the CDN is blocked or the SRI check fails, the result is a fallback to CSV (the library is never loaded without SRI). This loading path was **not tested in a browser** in the verification environment.
+- **Frame protection**: same guard as the pre-migration app — hide `documentElement`, then attempt to break out of the frame inside a `try/catch` (no crash when the parent is cross-origin). Covered by a Playwright check (C7).
+- **Excel export**: `xlsx@0.18.5` is **not an npm dependency**; it is loaded at export time only from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`) with a `<script integrity=… crossorigin="anonymous">` tag and the SRI hash pinned to that CDN file. This fixes the contract drift, but leaves a **third-party trust boundary**: the CSP allows `cdnjs`, and if the CDN is blocked or the SRI check fails, the result is a fallback to CSV (the library is never loaded without SRI). This loading path was **not tested in a browser** in the verification environment.
 
 ---
 
@@ -338,7 +329,7 @@ This is not a complete list — the reference is [`docs/PARITY_AUDIT.md`](docs/P
 - Ownership of the offline queue on shared devices at logout is not yet settled.
 - `xlsx@0.18.5` is loaded from a third-party CDN (cdnjs) at export time only; Excel export depends on the device being able to reach that CDN.
 - The SW upgrade and the real phone experience have not been tested.
-- Deployment is automatic on every push to `main` once the `test` job passes; the v33 rollback path is the manual `target=legacy` workflow dispatch described above.
+- Deployment is automatic on every push to `main` once the `test` job passes; a manual rollback is a workflow dispatch from an earlier release/tag (for example `v34.1.1`).
 
 ---
 
@@ -368,6 +359,6 @@ permission of the copyright holder.
 ## 🙌 Acknowledgements
 
 Built with React, Vite, TypeScript, Supabase and the "Obsidian Telemetry" /
-Clean-Light design system. The legacy v33 app is preserved in `legacy/` for
-rollback and as the parity reference for the test suite.
+Clean-Light design system. The v33 app was the parity reference during the
+migration and now lives only in git history and the `v34.1.1` release.
 

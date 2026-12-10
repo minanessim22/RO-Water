@@ -6,6 +6,26 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [34.2.0] — 2026-12-11
+
+### Removed
+
+- The archived v33 sources (`legacy/`) and the `v33-live-backup` tag. Git history
+  is untouched: the old tree stays reachable in earlier commits and in the
+  `v34.1.1` release/tag, which remains available as the rollback target.
+- The differential test that executed `legacy/app.js`
+  (`tests/differential.test.mjs`); the suite is now **92 tests**. The remaining
+  storage-compatibility test still uses real v33 data formats as fixtures.
+- The `target=legacy` deployment input and its steps. Rollback is now a normal
+  `workflow_dispatch` from an earlier release/tag through the `ref` input, so it
+  passes the same test gate as any release.
+
+### Changed
+
+- README, SECURITY and the package READMEs describe the new rollback path and no
+  longer reference the removed archive; the deployment workflow documentation
+  covers the `ref`-only dispatch.
+
 ## [34.1.1] — 2026-12-11
 
 ### Changed
@@ -25,8 +45,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
-- The stale `design/*` branches and the `legacy/v33-backup` branch. v33 stays in
-  `legacy/` and the `v33-live-backup` tag for rollback.
+- The stale `design/*` branches and the `legacy/v33-backup` branch. v33 stayed in
+  `legacy/` and the `v33-live-backup` tag for rollback at that release; both were
+  removed in v34.2.0 (the code remains in git history and the v34.1.1 release).
 
 ## [34.1.0] — 2026-12-10
 
@@ -103,5 +124,6 @@ on top of the migration.
 ## [33.0.0] — legacy
 
 The original vanilla JS/HTML PWA (`app.js`, `index.html`, `style.css`, `sw.js`).
-It is preserved in `legacy/` (and the `v33-live-backup` tag) only for the
-rollback path of the deployment workflow.
+It was archived in `legacy/` (and the `v33-live-backup` tag) for the rollback path
+until v34.2.0; both were removed then, and the tree now lives only in git history
+and the `v34.1.1` release.

@@ -5,7 +5,6 @@
 | Version | Supported |
 |---|---|
 | `34.x` (current `main`, deployed) | ✅ |
-| `legacy/` (v33 archive, rollback only) | ⚠️ best effort |
 
 Only the version published from `main` to <https://panorama.qd.je> receives
 security fixes.

@@ -16,7 +16,7 @@ global.localStorage = {
 
 console.log('=== STORAGE COMPATIBILITY (REAL v33 FORMATS) ===\n');
 
-// 2. Fixtures written exactly the way legacy/app.js v33 wrote them.
+// 2. Fixtures written exactly the way the v33 app wrote them.
 //    Sources: app.js:20 (session), :30 (queue), :38 (cache), :534 (tsq),
 //    :600-605 (timesheet save + schedule), :604 (rec shape), :580-586 (cache use).
 const legacySession = {

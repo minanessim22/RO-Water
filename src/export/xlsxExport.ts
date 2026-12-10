@@ -7,7 +7,7 @@ import { tsCalc, hm } from '../domain/timesheetCalc.ts';
 
 // xlsx is intentionally NOT an npm dependency: the migration contract requires
 // it to be loaded lazily from cdnjs (v0.18.5, with this exact SRI hash) only
-// when the user actually exports. Keep these values in sync with legacy/index.html.
+// when the user actually exports. Keep these values in sync with the pinned CDN version and SRI hash.
 const XLSX_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 const XLSX_SRI =
   'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';

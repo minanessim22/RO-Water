@@ -1,7 +1,7 @@
 {
   "name": "ro-water-log",
   "private": true,
-  "version": "34.1.1",
+  "version": "34.2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -11,7 +11,7 @@
     "build": "node node_modules/typescript/lib/tsc.js && node node_modules/vite/bin/vite.js build && node scripts/generate-sw.mjs && node scripts/verify-dist.mjs",
     "preview": "node node_modules/vite/bin/vite.js preview",
     "preview:local": "node scripts/test-server.mjs",
-    "test": "node --experimental-strip-types --test tests/domain/*.test.ts tests/sw.test.mjs tests/differential.test.mjs tests/storageCompat.test.mjs",
+    "test": "node --experimental-strip-types --test tests/domain/*.test.ts tests/sw.test.mjs tests/storageCompat.test.mjs",
     "typecheck": "node node_modules/typescript/lib/tsc.js --noEmit",
     "postinstall": "node scripts/patch-android.mjs"
   },
