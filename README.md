@@ -353,8 +353,8 @@ CI runs.
 Report vulnerabilities **privately** through
 [GitHub security advisories](https://github.com/minanessim22/RO-Water-/security/advisories/new),
 never as a public issue. Supported versions, scope, hardening (CSP, SRI, strict
-TypeScript, Dependabot, vulnerability alerts) and the public-by-design publishable
-Supabase key are documented in [`SECURITY.md`](SECURITY.md).
+TypeScript, Dependabot, vulnerability alerts, CodeQL) and the public-by-design
+publishable Supabase key are documented in [`SECURITY.md`](SECURITY.md).
 
 ## 📄 License
 

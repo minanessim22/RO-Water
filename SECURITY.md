@@ -58,6 +58,11 @@ Out of scope:
   cross-origin traffic.
 - Dependabot and vulnerability alerts are enabled; dependency PRs run the same CI
   gate as code changes.
+- CodeQL code scanning runs with the default query suite for JavaScript/TypeScript
+  and GitHub Actions.
+- `pnpm audit` reports no known vulnerabilities for the committed lockfile; the
+  build toolchain (Vite 6.4) has the launch-editor, optimized-deps path-traversal
+  and esbuild dev-server advisories fixed.
 
 ## Things that are public by design
 
