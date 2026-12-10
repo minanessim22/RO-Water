@@ -9,7 +9,6 @@ const CACHE_KEY = 'plantlog_prodc';
 
 interface DbRow {
   day: string;
-  ending_fpt_l: number | string | null;
   cartons: number | string | null;
   opening_override_l: number | string | null;
 }
@@ -62,14 +61,12 @@ const numOrNull = (v: number | string | null | undefined): number | null => {
 
 const fromDb = (r: DbRow): ProductionInput => ({
   day: r.day,
-  endingL: numOrNull(r.ending_fpt_l),
   cartons: numOrNull(r.cartons),
   openingOverrideL: numOrNull(r.opening_override_l),
 });
 
 const toDb = (rec: ProductionInput, email: string) => ({
   day: rec.day,
-  ending_fpt_l: rec.endingL,
   cartons: rec.cartons,
   opening_override_l: rec.openingOverrideL,
   updated_at: new Date().toISOString(),
