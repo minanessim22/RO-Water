@@ -10,6 +10,7 @@ const GROUPS: Array<[string, LogType[]]> = [
   ['Transfer', ['ts', 'te']],
   ['RO system', ['rs', 'rp']],
   ['Measurements', ['pt', 'ft', 'rt', 'ls']],
+  ['End of day', ['tl']],
   ['Other', ['nt']],
 ];
 
@@ -66,7 +67,7 @@ const TYPES: Record<
       ['sn', 'Sample point / note (optional)', 'text'],
     ],
   },
-  tl: { label: 'Tank Level', f: [['l', 'Level (L)', 'number']] },
+  tl: { label: 'Final Tank Level', f: [['l', 'Level (L)', 'number']] },
   nt: { label: 'Note', f: [['txt', 'Note', 'text']] },
 };
 
@@ -123,6 +124,13 @@ export const EntryForm: React.FC = () => {
   }, [editingItem]);
 
   if (!canWrite) return null;
+
+  // 'tl' entries created from this form are always for the Final Product Tank ('fp'). An older
+  // 'tl' entry of another tank (set from the tank dialog) keeps the generic label while editing.
+  const labelOf = (k: LogType): string =>
+    k === 'tl' && editingItem && editingItem.f?.t && editingItem.f.t !== 'fp'
+      ? 'Tank Level'
+      : TYPES[k].label;
 
   const handleFieldChange = (id: string, val: string) => {
     setFields((prev) => ({ ...prev, [id]: val }));
@@ -199,7 +207,8 @@ export const EntryForm: React.FC = () => {
       }
     }
     if (cur === 'tl') {
-      const tankKey = editingItem?.f?.t || 'ft';
+      const tankKey = editingItem?.f?.t || 'fp';
+      if (!editingItem) f.t = 'fp';
       const cap = TCAPS[tankKey as keyof typeof TCAPS] || 5000;
       if (!(f.l >= 0 && f.l <= cap)) {
         setFormErr(`Level must be between 0 and ${cap.toLocaleString('en-US')} L`);
@@ -292,7 +301,7 @@ export const EntryForm: React.FC = () => {
                     className={`chip ${KIND[k]}${k === cur ? ' sel' : ''}`}
                     onClick={() => handleTypeSelect(k)}
                   >
-                    {TYPES[k].label}
+                    {labelOf(k)}
                   </button>
                 ))}
               </div>
@@ -317,6 +326,13 @@ export const EntryForm: React.FC = () => {
             </div>
           ))}
         </div>
+
+        {cur === 'tl' && (!editingItem || editingItem.f?.t === 'fp') && (
+          <div className="msg tight" id="tlHint">
+            Enter the water left in the Final Product Tank at the end of the working day. Daily production uses the
+            last entry of the day.
+          </div>
+        )}
 
         <label htmlFor="when">Time (Cairo)</label>
         <input
