@@ -33,7 +33,7 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   lockup and the scroll-away behaviour; it renders no navigation of its own
   `[src/components/Header.tsx:Header]`.
 - `Sidebar` (`{ open, onClose }`) — navigation rail: brand, grouped destinations
-  (Operations, Measurements, Reports, Work) and the account block pinned to the
+  (Operations incl. Analytics and Daily production, Measurements, Reports, Work) and the account block pinned to the
   bottom with the role badge and log out
   `[src/components/Sidebar.tsx:Sidebar]`.
 - `StatusGrid` (`React.FC`, no props) — six live status tiles derived from the
@@ -53,7 +53,7 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   anywhere: the tanks card was removed from the dashboard by request, and the
   tank-level entry flow therefore has no UI entry point.
 - Views subpackage: [views/README.md](./views/README.md) — `BlendCalcView`,
-  `LineSampleView`, `TimesheetView` and `AnalyticsView` are selected by
+  `LineSampleView`, `TimesheetView`, `AnalyticsView` and `ProductionView` (which embeds `WasteReport`) are selected by
   `currentView` `[src/App.tsx:currentView]`, while `LoginView` is rendered by the
   `!session || loginRequired` branch instead `[src/App.tsx:LoginView]`.
 - Charts subpackage: [charts/README.md](./charts/README.md) — dependency-free SVG
@@ -108,6 +108,9 @@ table, or lazy boundary `[src/App.tsx:AppContent]`.
   gated by permission — "My timesheet" requires `hasTs`, while "Blend calculator"
   and "TDS limits" require `canWrite` `[src/components/Sidebar.tsx:hasTs]`
   `[src/components/Sidebar.tsx:canWrite]`.
+- "Daily production" (`currentView === 'prod'`) needs only a signed-in session to view; saving a report is gated by `canWrite`. `ProductionView` derives every number with `buildReports` and persists only the operator's inputs through `useProductionDays` (Supabase `production_day`, offline queue `plantlog_prodq`, cache `plantlog_prodc`); if that table is missing or forbidden the view shows a message and the rest of the app is unaffected
+  `[src/components/Sidebar.tsx:navProdBtn]` `[src/components/views/ProductionView.tsx:useProductionDays]`.
+- `WasteReport` is a presentational view over `DayReport[]` and can be embedded elsewhere (for example Analytics) `[src/components/views/WasteReport.tsx:WasteReport]`.
 - The active destination is derived from `currentView` and marked with
   `aria-current="page"`, so the rail and the screen cannot disagree
   `[src/components/Sidebar.tsx:NavItem]`.
