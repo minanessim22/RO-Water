@@ -29,7 +29,6 @@ export const ProductionView: React.FC = () => {
 
   const [day, setDay] = useState(() => dateISO(Date.now()));
   const [month, setMonth] = useState(() => dateISO(Date.now()).slice(0, 7));
-  const [ending, setEnding] = useState('');
   const [cartons, setCartons] = useState('');
   const [override, setOverride] = useState('');
   const [note, setNote] = useState<{ text: string; err: boolean } | null>(null);
@@ -46,26 +45,23 @@ export const ProductionView: React.FC = () => {
     filledKey.current = key;
     if (dirty.current) return;
     const saved = prod.inputs.find(i => i.day === day);
-    setEnding(toStr(saved?.endingL));
     setCartons(toStr(saved?.cartons));
     setOverride(toStr(saved?.openingOverrideL));
     setNote(null);
   }, [day, prod.ready, prod.inputs]);
 
-  const e = optNum(ending);
   const c = optNum(cartons);
   const o = optNum(override);
   const cartonsBad = c.bad || (c.value != null && !Number.isInteger(c.value));
-  const hasBad = e.bad || o.bad || cartonsBad;
+  const hasBad = o.bad || cartonsBad;
 
   const live: ProductionInput = useMemo(
     () => ({
       day,
-      endingL: e.value,
       cartons: c.value != null && Number.isInteger(c.value) ? c.value : null,
       openingOverrideL: o.value,
     }),
-    [day, e.value, c.value, o.value]
+    [day, c.value, o.value]
   );
 
   const reports = useMemo(
@@ -82,11 +78,14 @@ export const ProductionView: React.FC = () => {
           err: true,
         };
       case 'missing-ending':
-        return { text: 'Enter the ending FPT balance to calculate waste.', err: false };
+        return {
+          text: 'No Final Tank Level has been logged for this day. Use the Final Tank Level button on the log screen.',
+          err: false,
+        };
       case 'missing-cartons':
         return { text: 'Enter the cartons produced to calculate waste.', err: false };
       case 'no-report':
-        return { text: 'Enter the ending FPT balance and the cartons to calculate waste.', err: false };
+        return { text: 'Log the Final Tank Level and enter the cartons to calculate waste.', err: false };
       case 'negative':
         return {
           text: 'Waste is negative: the cartons and the ending balance add up to more water than was available. Check the opening balance, the transfers, the ending balance and the carton count.',
@@ -111,8 +110,8 @@ export const ProductionView: React.FC = () => {
       setNote({ text: 'Check the highlighted values: use zero or positive numbers, and whole cartons.', err: true });
       return;
     }
-    if (live.endingL == null && live.cartons == null && live.openingOverrideL == null) {
-      setNote({ text: 'Enter at least one value to save.', err: true });
+    if (live.cartons == null && live.openingOverrideL == null) {
+      setNote({ text: 'Enter the cartons (or an opening balance) to save.', err: true });
       return;
     }
     setSaving(true);
@@ -192,17 +191,12 @@ export const ProductionView: React.FC = () => {
         <div className="msg tight">
           Total Available Water (L): <b id="pAvailable">{litres(r ? r.availableL : null)}</b>
         </div>
-        <label htmlFor="pEnding">Ending FPT Balance (L)</label>
-        <input
-          id="pEnding"
-          inputMode="decimal"
-          value={ending}
-          onChange={touch(setEnding)}
-          placeholder="e.g. 5000"
-          disabled={!canWrite}
-        />
-        <div className={`msg tight${e.bad ? ' err' : ''}`}>
-          Enter the amount of water remaining in the Final Product Tank at the end of the working day. Zero is allowed.
+        <div className="msg tight">
+          Ending FPT Balance (L): <b id="pEnding">{litres(r ? r.endingL : null)}</b>
+        </div>
+        <div className="msg tight">
+          Taken from the last Final Tank Level entry of this day in the log (End of day, Final Tank Level). It is not
+          typed here, and a missing entry is never counted as 0.
         </div>
       </div>
 

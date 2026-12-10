@@ -25,7 +25,7 @@ const rowNote = (r: DayReport): string => {
     case 'missing-opening':
       return 'Opening balance missing';
     case 'missing-ending':
-      return 'Ending FPT balance missing';
+      return 'Final Tank Level not logged';
     case 'missing-cartons':
       return 'Cartons missing';
     default:
