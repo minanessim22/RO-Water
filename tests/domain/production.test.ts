@@ -128,10 +128,11 @@ test('correcting a previous day Final Tank Level changes the next day opening ba
   assert.equal(wed.wasteL, 3000);
 });
 
-test('a missing previous ending balance is never assumed to be 0', () => {
+test('a previous day with no activity and no logged level leaves the opening balance missing', () => {
   const [wed] = buildReports([...WED, tl('2026-12-09T17:45', 3000)], [input('2026-12-09', { cartons: 500 })]);
   assert.equal(wed.openingL, null);
   assert.equal(wed.openingSource, 'missing');
+  assert.equal(wed.openingAssumed, false);
   assert.equal(wed.status, 'missing-opening');
   assert.equal(wed.wasteL, null);
 });
@@ -144,11 +145,50 @@ test('manual opening override wins over the carried balance', () => {
   assert.equal(wed.wasteL, 4800 + 8000 - 3000 - 6000);
 });
 
-test('cartons entered but no Final Tank Level logged -> missing-ending, not 0', () => {
+test('cartons entered and no Final Tank Level logged -> the tank counts as empty', () => {
   const [d] = buildReports(WED, [input('2026-12-09', { cartons: 500, openingOverrideL: 5000 })]);
-  assert.equal(d.status, 'missing-ending');
+  assert.equal(d.status, 'ok');
+  assert.equal(d.endingL, 0);
+  assert.equal(d.endingAssumed, true);
+  assert.equal(d.wasteL, 5000 + 8000 - 6000);
+  assert.equal(d.wastePct, (7000 / 13000) * 100);
+});
+
+test('a logged Final Tank Level always wins over the empty assumption', () => {
+  const [d] = buildReports([...WED, tl('2026-12-09T17:45', 3000)], [input('2026-12-09', { cartons: 500, openingOverrideL: 5000 })]);
+  assert.equal(d.status, 'ok');
+  assert.equal(d.endingL, 3000);
+  assert.equal(d.endingAssumed, false);
+  assert.equal(d.wasteL, 5000 + 8000 - 3000 - 6000);
+});
+
+test('an unlogged day with transfers is assumed empty and becomes the next opening balance', () => {
+  const items = [...TUE, ...WED, tl('2026-12-09T17:45', 3000)];
+  const [tue, wed] = buildReports(items, [
+    input('2026-12-08', { cartons: 500, openingOverrideL: 0 }),
+    input('2026-12-09', { cartons: 300 }),
+  ]);
+  assert.equal(tue.endingL, 0);
+  assert.equal(tue.endingAssumed, true);
+  assert.equal(wed.openingL, 0);
+  assert.equal(wed.openingSource, 'carried');
+  assert.equal(wed.openingAssumed, true);
+  assert.equal(wed.endingAssumed, false);
+  assert.equal(wed.wasteL, 8000 - 3000 - 3600);
+});
+
+test('a saved report without transfers still counts the tank as empty at the end of the day', () => {
+  const [d] = buildReports([tl('2026-12-09T17:45', 0)], [input('2026-12-09', { cartons: 0, openingOverrideL: 0 })]);
+  assert.equal(d.endingL, 0);
+  assert.equal(d.endingAssumed, false); // logged level, not the assumption
+  assert.equal(d.wasteL, 0);
+});
+
+test('a saved input with no values does not open a report and has no ending balance', () => {
+  const [d] = buildReports([], [input('2026-12-09')]);
+  assert.equal(d.status, 'no-report');
   assert.equal(d.endingL, null);
-  assert.equal(d.wasteL, null);
+  assert.equal(d.endingAssumed, false);
 });
 
 test('Final Tank Level logged but no cartons -> missing-cartons', () => {

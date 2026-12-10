@@ -74,21 +74,18 @@ export const ProductionView: React.FC = () => {
     switch (s) {
       case 'missing-opening':
         return {
-          text: `No saved ending balance for ${dlabel(prevDay(day))}. Enter the opening balance below.`,
+          text: `No Final Tank Level was logged on ${dlabel(prevDay(day))}, so the opening balance is unknown. Enter it below.`,
           err: true,
-        };
-      case 'missing-ending':
-        return {
-          text: 'No Final Tank Level has been logged for this day. Use the Final Tank Level button on the log screen.',
-          err: false,
         };
       case 'missing-cartons':
         return { text: 'Enter the cartons produced to calculate waste.', err: false };
       case 'no-report':
-        return { text: 'Log the Final Tank Level and enter the cartons to calculate waste.', err: false };
+        return { text: 'No report saved for this day. Enter the cartons produced to calculate waste.', err: false };
       case 'negative':
         return {
-          text: 'Waste is negative: the cartons and the ending balance add up to more water than was available. Check the opening balance, the transfers, the ending balance and the carton count.',
+          text: `Waste is negative: the cartons and the ending balance add up to more water than was available. Check the opening balance, the transfers and the carton count${
+            r?.endingAssumed ? ', or log the real Final Tank Level if the tank was not empty' : ''
+          }.`,
           err: true,
         };
       default:
@@ -101,7 +98,7 @@ export const ProductionView: React.FC = () => {
     r?.openingSource === 'override'
       ? 'Entered manually'
       : r?.openingSource === 'carried'
-        ? `Carried from ${dlabel(prevDay(day))}`
+        ? `Carried from ${dlabel(prevDay(day))}${r.openingAssumed ? ' (tank assumed empty)' : ''}`
         : 'Missing';
 
   const onSave = async () => {
@@ -193,10 +190,11 @@ export const ProductionView: React.FC = () => {
         </div>
         <div className="msg tight">
           Ending FPT Balance (L): <b id="pEnding">{litres(r ? r.endingL : null)}</b>
+          {r?.endingAssumed ? ' · not logged, counted as empty' : ''}
         </div>
         <div className="msg tight">
-          Taken from the last Final Tank Level entry of this day in the log (End of day, Final Tank Level). It is not
-          typed here, and a missing entry is never counted as 0.
+          Taken from the last Final Tank Level entry of this day in the log (End of day, Final Tank Level). Logging it
+          is optional: a day with no entry is counted as ending with an empty tank (0 L).
         </div>
       </div>
 
@@ -231,6 +229,12 @@ export const ProductionView: React.FC = () => {
               ? st.text
               : ''}
         </div>
+        {r?.endingAssumed && r.wasteL != null && (
+          <div className="msg tight">
+            Counted with an empty Final Product Tank because no Final Tank Level was logged today. If water was left in
+            the tank, log its level and the waste recalculates.
+          </div>
+        )}
         {r && r.status === 'negative' && st && <div className="msg err">{st.text}</div>}
         <button type="button" className="main" id="prodSave" onClick={onSave} disabled={!canWrite || saving}>
           {saving ? 'Saving…' : 'Save report'}

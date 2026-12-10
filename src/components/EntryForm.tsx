@@ -329,8 +329,8 @@ export const EntryForm: React.FC = () => {
 
         {cur === 'tl' && (!editingItem || editingItem.f?.t === 'fp') && (
           <div className="msg tight" id="tlHint">
-            Enter the water left in the Final Product Tank at the end of the working day. Daily production uses the
-            last entry of the day.
+            Optional. Enter the water left in the Final Product Tank at the end of the working day. If you add no
+            Final Tank Level entry, the production report counts the tank as empty (0 L).
           </div>
         )}
 

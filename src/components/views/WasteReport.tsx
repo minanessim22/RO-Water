@@ -17,15 +17,14 @@ interface Props {
 const pct = (n: number | null) => (n == null ? '—' : `${n.toFixed(1)} %`);
 
 const rowNote = (r: DayReport): string => {
+  const assumed = r.endingAssumed && r.status !== 'no-report' ? ' · assumed empty' : '';
   switch (r.status) {
     case 'ok':
-      return `${fmt(Math.round(r.wasteL as number))} L · ${pct(r.wastePct)}`;
+      return `${fmt(Math.round(r.wasteL as number))} L · ${pct(r.wastePct)}${assumed}`;
     case 'negative':
-      return 'Negative waste: check the inputs';
+      return `Negative waste: check the inputs${assumed}`;
     case 'missing-opening':
       return 'Opening balance missing';
-    case 'missing-ending':
-      return 'Final Tank Level not logged';
     case 'missing-cartons':
       return 'Cartons missing';
     default:
@@ -40,6 +39,10 @@ export const WasteReport: React.FC<Props> = ({ reports, month, onMonthChange, sc
   const label = month ? mlabel(month) : scopeLabel || 'this period';
   const maxPct = useMemo(
     () => days.reduce((m, r) => (r.status === 'ok' && r.wastePct != null && r.wastePct > m ? r.wastePct : m), 0),
+    [days]
+  );
+  const assumedDays = useMemo(
+    () => days.filter(r => r.endingAssumed && (r.status === 'ok' || r.status === 'negative')).length,
     [days]
   );
 
@@ -65,6 +68,12 @@ export const WasteReport: React.FC<Props> = ({ reports, month, onMonthChange, sc
           ? `${fmt(Math.round(summary.wasteL))} L wasted out of ${fmt(Math.round(summary.availableL))} L available in ${label} (${summary.days} complete ${summary.days === 1 ? 'day' : 'days'}).`
           : `No complete daily report in ${label} yet.`}
       </div>
+      {assumedDays > 0 && (
+        <div className="msg tight">
+          {assumedDays} {assumedDays === 1 ? 'day was' : 'days were'} counted with an empty Final Product Tank because
+          no Final Tank Level was logged.
+        </div>
+      )}
       {summary.best && summary.worst && summary.days > 1 && (
         <div className="msg tight">
           Best day: {dlabel(summary.best.day)} ({pct(summary.best.wastePct)}) · Worst day: {dlabel(summary.worst.day)} (

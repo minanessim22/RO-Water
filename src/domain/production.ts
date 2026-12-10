@@ -11,7 +11,8 @@ export const LITERS_PER_CARTON = (BOTTLES_PER_CARTON * BOTTLE_ML) / 1000;
 /**
  * What the operator types for one day in the production screen. Everything derived is computed,
  * never stored. The ending Final Tank balance is not an input here: it comes from the log
- * (`'tl'` entries for the final product tank `'fp'`, made with the "Final Tank Level" button).
+ * (`'tl'` entries for the final product tank `'fp'`, made with the "Final Tank Level" button), and
+ * a day with production activity but no such entry is counted as ending with an empty tank (0 L).
  */
 export interface ProductionInput {
   /** Cairo calendar day, `YYYY-MM-DD`. */
@@ -28,7 +29,6 @@ export type ReportStatus =
   | 'ok'
   | 'negative'
   | 'missing-opening'
-  | 'missing-ending'
   | 'missing-cartons'
   | 'no-report';
 
@@ -36,10 +36,17 @@ export interface DayReport {
   day: string;
   openingL: number | null;
   openingSource: OpeningSource;
+  /** `true` when the opening balance is an assumed-empty tank, not a logged ending balance. */
+  openingAssumed: boolean;
   transferredL: number;
   /** opening + transferred; `null` while the opening balance is unknown. */
   availableL: number | null;
   endingL: number | null;
+  /**
+   * `true` when `endingL` is the empty-tank assumption for a day with activity and no
+   * Final Tank Level entry, rather than a level the operator actually logged.
+   */
+  endingAssumed: boolean;
   cartons: number | null;
   consumptionL: number | null;
   wasteL: number | null;
@@ -123,6 +130,11 @@ export function calcWaste(a: WasteArgs) {
  * balance is derived here (manual override, else the previous calendar day's ending balance from
  * the log), never stored, so correcting an old day's Final Tank Level automatically corrects
  * every day after it.
+ *
+ * The operator does not have to log the Final Tank Level at the end of the day: a day with
+ * production activity and no `'tl'` entry is counted as ending with an empty tank (0 L). A logged
+ * level always wins, and `endingAssumed` / `openingAssumed` let the UI say which figures came from
+ * the assumption instead of presenting them as measured values.
  */
 export function buildReports(items: LogRow[], inputs: ProductionInput[]): DayReport[] {
   const transfers = transferredByDay(items);
@@ -130,34 +142,54 @@ export function buildReports(items: LogRow[], inputs: ProductionInput[]): DayRep
   const byDay = new Map(inputs.map(i => [i.day, i] as const));
   const days = [...new Set([...Object.keys(transfers), ...Object.keys(endings), ...byDay.keys()])].sort();
 
+  /** True when something happened that day: water moved, a report was saved or a level logged. */
+  const active = (day: string): boolean => {
+    const input = byDay.get(day);
+    const saved = !!input && (input.cartons != null || input.openingOverrideL != null);
+    return saved || (transfers[day] || 0) > 0 || endings[day] !== undefined;
+  };
+
+  /** Ending balance of a day: the logged level, else 0 when the tank was not logged that day. */
+  const endingOf = (day: string): { l: number; assumed: boolean } | null => {
+    if (endings[day] !== undefined) return { l: endings[day], assumed: false };
+    return active(day) ? { l: 0, assumed: true } : null;
+  };
+
   return days.map((day): DayReport => {
     const input = byDay.get(day);
-    const prevEnding = endings[prevDay(day)];
+    const prevEnding = endingOf(prevDay(day));
     const transferredL = transfers[day] || 0;
+    const savedValues = !!input && (input.cartons != null || input.openingOverrideL != null);
 
     let openingL: number | null = null;
     let openingSource: OpeningSource = 'missing';
+    let openingAssumed = false;
     if (input && input.openingOverrideL != null) {
       openingL = input.openingOverrideL;
       openingSource = 'override';
-    } else if (prevEnding !== undefined) {
-      openingL = prevEnding;
+    } else if (prevEnding) {
+      openingL = prevEnding.l;
       openingSource = 'carried';
+      openingAssumed = prevEnding.assumed;
     }
 
-    const endingL = endings[day] !== undefined ? endings[day] : null;
+    const dayEnding = endingOf(day);
+    const endingL = dayEnding ? dayEnding.l : null;
+    const endingAssumed = !!dayEnding && dayEnding.assumed;
     const cartons = input ? input.cartons : null;
-    const entered =
-      endingL != null || (!!input && (input.cartons != null || input.openingOverrideL != null));
+    // A logged ending alone opens the report; the empty assumption alone does not.
+    const entered = (dayEnding !== null && !dayEnding.assumed) || savedValues;
     const availableL = openingL == null ? null : openingL + transferredL;
 
     const base = {
       day,
       openingL,
       openingSource,
+      openingAssumed,
       transferredL,
       availableL,
       endingL,
+      endingAssumed,
       cartons,
       consumptionL: cartons == null ? null : cartons * LITERS_PER_CARTON,
       wasteL: null,
@@ -166,8 +198,9 @@ export function buildReports(items: LogRow[], inputs: ProductionInput[]): DayRep
 
     if (!entered) return { ...base, status: 'no-report' };
     if (openingL == null) return { ...base, status: 'missing-opening' };
-    if (endingL == null) return { ...base, status: 'missing-ending' };
-    if (cartons == null) return { ...base, status: 'missing-cartons' };
+    // `entered` guarantees an ending balance (logged or assumed), so the second check only
+    // narrows the type for `calcWaste`.
+    if (cartons == null || endingL == null) return { ...base, status: 'missing-cartons' };
 
     const w = calcWaste({ openingL, transferredL, endingL, cartons });
     return {

@@ -131,9 +131,10 @@ Upstream: [../README.md](../README.md).
 - `ProductionView` derives every number with `buildReports(items, inputs)`, where
   `inputs` are the saved reports with the day being edited replaced by the live
   form values, so the preview recalculates as the user types. The opening balance is
-  never stored: it is the typed override or the previous day's saved ending balance,
-  and a missing one is shown as a warning, not assumed to be 0
-  `[src/components/views/ProductionView.tsx:buildReports]`.
+  never stored: it is the typed override or the previous day's saved ending balance.
+  A day with production activity and no Final Tank Level entry is counted as ending
+  with an empty tank (0 L) and the view says so; only a truly unknown opening balance
+  is shown as a warning `[src/components/views/ProductionView.tsx:buildReports]`.
 - `ProductionView` prefills the form from the saved report once per day and once when
   the first load finishes, and never again while the user has typed (`dirty`), so the
   15 s refresh cannot overwrite input

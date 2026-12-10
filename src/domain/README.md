@@ -120,8 +120,8 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 ### Production (`production.ts`)
 
 - `BOTTLES_PER_CARTON` (20), `BOTTLE_ML` (600), `BOTTLE_L` (0.6) and `LITERS_PER_CARTON` (12) [src/domain/production.ts:LITERS_PER_CARTON]
-- `ProductionInput` — what the operator types for one day: `{ day, endingL, cartons, openingOverrideL }`, each value `number | null` [src/domain/production.ts:ProductionInput]
-- `DayReport` / `ReportStatus` / `OpeningSource` — one derived report per day with `openingL`, `transferredL`, `availableL`, `endingL`, `cartons`, `consumptionL`, `wasteL`, `wastePct` and a status of `'ok' | 'negative' | 'missing-opening' | 'missing-ending' | 'missing-cartons' | 'no-report'` [src/domain/production.ts:DayReport]
+- `ProductionInput` — what the operator types for one day: `{ day, cartons, openingOverrideL }`, each value `number | null` [src/domain/production.ts:ProductionInput]
+- `DayReport` / `ReportStatus` / `OpeningSource` — one derived report per day with `openingL`, `openingAssumed`, `transferredL`, `availableL`, `endingL`, `endingAssumed`, `cartons`, `consumptionL`, `wasteL`, `wastePct` and a status of `'ok' | 'negative' | 'missing-opening' | 'missing-cartons' | 'no-report'` [src/domain/production.ts:DayReport]
 - `dayKey(ts)` — the Cairo calendar day (`YYYY-MM-DD`, midnight to midnight) a timestamp belongs to [src/domain/production.ts:dayKey]
 - `prevDay(day)` — the calendar day before `day`, pure date arithmetic [src/domain/production.ts:prevDay]
 - `transferredByDay(items)` — litres moved to the final tank per calendar day: the sum of `f.vol` over `'ts'` rows [src/domain/production.ts:transferredByDay]
@@ -213,10 +213,11 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Only `'ts'` rows with a finite `f.vol > 0` count as transfers; `'te'` rows and other types are ignored [src/domain/production.ts:transferredByDay]
 - Waste is `opening + transferred − ending − cartons × 12`; the ending balance is subtracted exactly once and the opening balance is never counted as a transfer [src/domain/production.ts:calcWaste]
 - `wastePct` is relative to the total available water (`opening + transferred`) and is `null` when that total is `0` [src/domain/production.ts:calcWaste]
-- The opening balance is derived, never stored: the manual override if present, else the previous calendar day's ending balance, else missing. A missing balance is never assumed to be 0 and the report gets `'missing-opening'` instead of a waste figure [src/domain/production.ts:buildReports]
+- The opening balance is derived, never stored: the manual override if present, else the previous calendar day's ending balance, else missing. The opening is missing only when the previous day had no activity and no logged level; it gets `'missing-opening'` instead of a waste figure rather than being assumed to be 0 [src/domain/production.ts:buildReports]
 - Editing a day's ending balance changes the next day's opening balance and waste on the next `buildReports` call, because nothing derived is persisted [src/domain/production.ts:buildReports]
+- A day with production activity and no Final Tank Level entry is counted as ending with an empty tank (`0 L`), flagged by `endingAssumed`, so the operator never has to log a level for a tank that ran dry; a logged level always wins and the assumption propagates into the next day's opening balance, flagged by `openingAssumed` [src/domain/production.ts:buildReports]
 - A negative waste is returned as is with status `'negative'`, never clamped to zero [src/domain/production.ts:buildReports]
-- A day with transfers (or an input with no values) and nothing entered is `'no-report'`; incomplete inputs get `'missing-ending'` or `'missing-cartons'` [src/domain/production.ts:buildReports]
+- A day with transfers (or an input with no values) and nothing entered is `'no-report'`; incomplete inputs get `'missing-cartons'` [src/domain/production.ts:buildReports]
 - `summarizeReports` (and `summarizeMonth` on top of it) counts only `'ok'` days, sums litres first and divides once, so the monthly percentage is volume-weighted rather than an average of daily percentages; negative days are counted in `flagged` only [src/domain/production.ts:summarizeReports]
 
 ## Side Effects
