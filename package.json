@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@rollup/rollup-win32-x64-msvc": "4.68.8",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.7.0",
