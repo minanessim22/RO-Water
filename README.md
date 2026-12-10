@@ -19,7 +19,7 @@
 The `main` branch is the official **Vite 6 + React 18 + TypeScript (strict)** app.
 Every push to `main` runs typecheck, the production build and the test suite, then
 publishes `dist/` to GitHub Pages. The legacy vanilla-JS v33 app is preserved in
-`legacy/` (and the `legacy/v33-backup` branch) for the rollback path.
+`legacy/` (and the `v33-live-backup` tag) for the rollback path.
 
 ## ✨ Highlights
 
@@ -72,6 +72,7 @@ RO-Water/
 ├── CONTRIBUTING.md      # Setup, scripts, rules and PR process
 ├── SECURITY.md          # Private vulnerability-reporting policy
 ├── CODE_OF_CONDUCT.md   # Contributor Covenant
+├── LICENSE              # Proprietary — all rights reserved
 ├── style.css            # "Obsidian Telemetry" design system (see docs/DESIGN_ALIGNMENT.md)
 └── index.html           # Vite entry point (not a directly deployable page)
 ```
@@ -237,6 +238,7 @@ As of November 23, 2026, according to [`docs/VERIFICATION.md`](docs/VERIFICATION
 | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | Round-by-round verification log: typecheck, tests, build + verify-dist, screenshots, Playwright checks, service-worker upgrade, CI simulation, and what was **not** executed. |
 | [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) | The v33 → Vite + React + TypeScript migration record: scope, decisions, known risks and rollback. |
 | [`docs/DRIFT_REPORT_2026-11-24.md`](docs/DRIFT_REPORT_2026-11-24.md) | EGM documentation-drift audit generated on 2026-11-24 (documentation defects, not code regressions). |
+| [`docs/social-preview.png`](docs/social-preview.png) | Repository social-preview/banner image (upload it in **Settings → Social preview**). |
 | [`docs/DESIGN_ALIGNMENT.md`](docs/DESIGN_ALIGNMENT.md) | How the "Obsidian Telemetry" design system was applied to the React version, the intentional deviations, and what behavior did not change. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history in Keep a Changelog format. |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development setup, scripts, the rules that must not be broken, commit style and PR process. |
@@ -358,9 +360,10 @@ publishable Supabase key are documented in [`SECURITY.md`](SECURITY.md).
 
 ## 📄 License
 
-No license has been chosen for this repository yet, so all rights are reserved.
-The source is public for reference; do not reuse or redistribute it until the
-maintainer adds a `LICENSE` file.
+**Proprietary — all rights reserved.** See [`LICENSE`](LICENSE). No permission
+is granted to use, copy, modify, merge, publish, distribute, sublicense or sell
+copies of the software, in whole or in part, without the prior written
+permission of the copyright holder.
 
 ## 🙌 Acknowledgements
 

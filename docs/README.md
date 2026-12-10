@@ -14,6 +14,7 @@ are snapshots kept for history and traceability.
 | [DESIGN_CALM_UI.md](./DESIGN_CALM_UI.md) | Calm-UI redesign round notes. |
 | [DESIGN_CLEAN_LIGHT.md](./DESIGN_CLEAN_LIGHT.md) | Clean-Light palette round notes. |
 | [palette.html](./palette.html) | Interactive palette preview (open in a browser). |
+| [social-preview.png](./social-preview.png) | Repository banner used for the GitHub social preview (upload it in **Settings → Social preview**). |
 
 The top-level [README](../README.md) holds the architecture overview, the
 deployment/rollback guide and the compatibility contracts. Day-to-day contributor

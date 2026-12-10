@@ -1,7 +1,7 @@
 {
   "name": "ro-water-log",
   "private": true,
-  "version": "34.1.0",
+  "version": "34.1.1",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -16,19 +16,19 @@
     "postinstall": "node scripts/patch-android.mjs"
   },
   "dependencies": {
-    "@rollup/wasm-node": "^4.68.8",
+    "@rollup/wasm-node": "^4.70.0",
     "esbuild": "^0.28.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@rollup/rollup-win32-x64-msvc": "4.68.8",
-    "@types/node": "^26.6.6",
+    "@rollup/rollup-win32-x64-msvc": "4.70.0",
+    "@types/node": "^26.6.11",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.7.0",
+    "@vitejs/plugin-react": "^5.2.0",
     "postcss": "^8.5.33",
-    "rollup": "4.68.8",
+    "rollup": "4.70.0",
     "typescript": "^5.6.3",
     "vite": "^6.4.6"
   }

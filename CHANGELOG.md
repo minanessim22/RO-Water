@@ -6,6 +6,28 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [34.1.1] — 2026-12-11
+
+### Changed
+
+- Dependency batch, each pull request reviewed before applying: `rollup` 4.70.0
+  (with the matching `@rollup/wasm-node` and `@rollup/rollup-win32-x64-msvc`
+  binaries), `@types/node` 26.6.11 and `@vitejs/plugin-react` 5.2.0.
+- GitHub Actions majors: `actions/checkout` v7, `actions/setup-node` v7,
+  `pnpm/action-setup` v6, `actions/upload-pages-artifact` v5 and
+  `actions/deploy-pages` v5. The CI and deploy workflows were re-verified after
+  the upgrade.
+
+### Added
+
+- Proprietary [`LICENSE`](./LICENSE) (all rights reserved).
+- `docs/social-preview.png`, the repository social-preview/banner image.
+
+### Removed
+
+- The stale `design/*` branches and the `legacy/v33-backup` branch. v33 stays in
+  `legacy/` and the `v33-live-backup` tag for rollback.
+
 ## [34.1.0] — 2026-12-10
 
 ### Changed
@@ -81,5 +103,5 @@ on top of the migration.
 ## [33.0.0] — legacy
 
 The original vanilla JS/HTML PWA (`app.js`, `index.html`, `style.css`, `sw.js`).
-It is preserved in `legacy/` (and the `legacy/v33-backup` branch) only for the
+It is preserved in `legacy/` (and the `v33-live-backup` tag) only for the
 rollback path of the deployment workflow.
