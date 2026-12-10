@@ -6,6 +6,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [34.1.0] — 2026-12-10
+
+### Changed
+
+- Build toolchain upgraded from Vite 5 to **Vite 6.4** (fixes the launch-editor,
+  optimized-deps path-traversal and esbuild dev-server advisories).
+- Removed the unused `zod` and `vitest` dependencies and the leftover Vitest
+  config; the suite runs on the Node test runner. `pnpm audit` is clean.
+
+### Added
+
+- Repository health: CI workflow for pull requests and feature branches,
+  CONTRIBUTING/SECURITY/CODE_OF_CONDUCT, CHANGELOG, issue forms, PR template,
+  CODEOWNERS, Dependabot, editor/line-ending configuration, GitHub About
+  description/topics/homepage and Open Graph meta tags.
+
 ## [34.0.0] — 2026-12-10
 
 The React/Vite rewrite is the official project and the live site is deployed from

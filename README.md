@@ -9,14 +9,14 @@
 [![CI](https://github.com/minanessim22/RO-Water-/actions/workflows/ci.yml/badge.svg)](https://github.com/minanessim22/RO-Water-/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-offline--first-5A0FC8?style=flat-square)
 
 **[Live app](https://panorama.qd.je)** · [Docs](./docs/README.md) · [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md)
 
 </div>
 
-The `main` branch is the official **Vite 5 + React 18 + TypeScript (strict)** app.
+The `main` branch is the official **Vite 6 + React 18 + TypeScript (strict)** app.
 Every push to `main` runs typecheck, the production build and the test suite, then
 publishes `dist/` to GitHub Pages. The legacy vanilla-JS v33 app is preserved in
 `legacy/` (and the `legacy/v33-backup` branch) for the rollback path.

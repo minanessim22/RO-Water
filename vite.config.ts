@@ -1,4 +1,3 @@
-/// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -16,10 +15,6 @@ export default defineConfig({
           'rollup/parseAst': path.resolve('node_modules/@rollup/wasm-node/dist/wasm-node/rollup.js'),
         }
       : {},
-  },
-  test: {
-    globals: true,
-    environment: 'node',
   },
   build: {
     target: 'esnext',
