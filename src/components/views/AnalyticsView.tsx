@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
+import { useProductionDays } from '../../store/useProductionDays.ts';
 import { computeDashboard, type AnalyticsRange } from '../../domain/analytics.ts';
+import { buildReports, summarizeReports } from '../../domain/production.ts';
 import { fmt } from '../../domain/tz.ts';
 import { AreaChart, BarChart, Heatmap, HBars, Sparkline } from '../charts/Charts.tsx';
+import { WasteReport } from './WasteReport.tsx';
 
 const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
   { key: '7d', label: '7D' },
@@ -63,10 +66,27 @@ const tone = (v: number | null, goodWhen: 'up' | 'down'): 'good' | 'bad' | 'flat
 const sign = (v: number | null): string => (v == null ? '' : `${v > 0 ? '+' : ''}${v}%`);
 
 export const AnalyticsView: React.FC = () => {
-  const { items, setView } = useApp();
+  const { items, setView, userEmail } = useApp();
   const [range, setRange] = useState<AnalyticsRange>('14d');
 
   const data = useMemo(() => computeDashboard(items, range), [items, range]);
+
+  // Water waste (saved daily production reports), limited to the same window as the charts.
+  const prod = useProductionDays(userEmail);
+  const windowReports = useMemo(() => {
+    const from = data.startDay;
+    const to = data.endDay;
+    const all = buildReports(items, prod.inputs);
+    return from && to ? all.filter((r) => r.day >= from && r.day <= to) : all;
+  }, [items, prod.inputs, data.startDay, data.endDay]);
+  const waste = useMemo(() => summarizeReports(windowReports), [windowReports]);
+  const wasteSeries = useMemo(() => {
+    const byDay = new Map(windowReports.map((r) => [r.day, r] as const));
+    return data.days.map((d) => {
+      const r = byDay.get(d.day);
+      return r && r.status === 'ok' ? r.wastePct : null;
+    });
+  }, [windowReports, data.days]);
 
   if (!items.length) {
     return (
@@ -178,6 +198,17 @@ export const AnalyticsView: React.FC = () => {
           }`}
           series={eventSeries}
         />
+        <Kpi
+          label="Water waste"
+          value={num(waste.wastePct)}
+          unit="%"
+          sub={
+            waste.days > 0
+              ? `${fmt(Math.round(waste.wasteL))} L of ${fmt(Math.round(waste.availableL))} L · ${waste.days} ${waste.days === 1 ? 'day' : 'days'}`
+              : 'no complete reports in range'
+          }
+          series={wasteSeries}
+        />
       </div>
 
       <div className="an-grid">
@@ -282,6 +313,8 @@ export const AnalyticsView: React.FC = () => {
           </p>
         </section>
       </div>
+
+      <WasteReport reports={windowReports} scopeLabel={span || 'this range'} title="Water waste by day" />
 
       <p className="an-foot">
         Computed on this device from {fmt(items.length)} log entries · updates with every sync

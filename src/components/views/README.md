@@ -3,14 +3,18 @@
 ## Overview
 
 Alternate full-screen screens of the shift log. `LoginView` replaces the entire
-main content area while unauthenticated; `BlendCalcView`, `LineSampleView`, and
-`TimesheetView` replace the main screen while `currentView` is `'calc'`,
-`'samp'`, or `'time'` respectively, all switched by the app shell at
-`[src/App.tsx:currentView]`.
+main content area while unauthenticated; `BlendCalcView`, `LineSampleView`,
+`TimesheetView`, `AnalyticsView` and `ProductionView` replace the main screen
+while `currentView` is `'calc'`, `'samp'`, `'time'`, `'stats'` or `'prod'`
+respectively, all switched by the app shell at `[src/App.tsx:currentView]`.
 
-Only `TimesheetView` talks to persistence layers directly: it owns its month
+`TimesheetView` talks to persistence layers directly: it owns its month
 fetch, its offline queue, and its Supabase writes
-`[src/components/views/TimesheetView.tsx:loadMonth]`. `LineSampleView` delegates
+`[src/components/views/TimesheetView.tsx:loadMonth]`. `ProductionView` and
+`AnalyticsView` read (and, for `ProductionView`, save) the daily production
+reports through the `useProductionDays` hook rather than calling Supabase
+themselves `[src/components/views/ProductionView.tsx:useProductionDays]`
+`[src/components/views/AnalyticsView.tsx:useProductionDays]`. `LineSampleView` delegates
 saving to the context `addEntry` action
 `[src/components/views/LineSampleView.tsx:addEntry]`, and `BlendCalcView` and
 `LoginView` likewise go through context actions only
@@ -41,7 +45,18 @@ Upstream: [../README.md](../README.md).
   matrix and TDS health sparklines, all computed from `items` by
   `computeDashboard(items, range)` with a local `7D/14D/30D/ALL` switch
   `[src/components/views/AnalyticsView.tsx:computeDashboard]`
-  `[src/domain/analytics.ts:computeDashboard]`.
+  `[src/domain/analytics.ts:computeDashboard]`. It also shows a "Water waste" KPI and
+  a per-day waste report for the same window, built from the saved daily
+  production reports `[src/components/views/AnalyticsView.tsx:WasteReport]`.
+- `ProductionView` (`React.FC`, no props) — daily production report for one Cairo
+  calendar day: opening FPT balance (carried or typed), transfers from the log,
+  ending FPT balance and cartons as inputs, derived consumption and waste, a Save
+  button, and a monthly `WasteReport`
+  `[src/components/views/ProductionView.tsx:buildReports]`.
+- `WasteReport` (`React.FC<{ reports, month?, onMonthChange?, scopeLabel?, title? }>`) —
+  presentational waste summary and per-day list over `DayReport[]`, used by
+  `ProductionView` and `AnalyticsView`
+  `[src/components/views/WasteReport.tsx:WasteReport]`.
 
 ## Invariants
 
@@ -108,7 +123,25 @@ Upstream: [../README.md](../README.md).
 - `AnalyticsView` never writes: it takes `items` from the context, keeps the
   selected range in component state, and recomputes with `useMemo` on
   `[items, range]`, so a poll that changes `items` refreshes the charts without
-  any extra request `[src/components/views/AnalyticsView.tsx:useMemo]`.
+  any extra request `[src/components/views/AnalyticsView.tsx:useMemo]`. The only
+  data it adds beyond `items` is the saved production reports from
+  `useProductionDays`, filtered to the dashboard window (`startDay`..`endDay`); days
+  without a complete report are `null` in the waste sparkline, never `0`
+  `[src/components/views/AnalyticsView.tsx:wasteSeries]`.
+- `ProductionView` derives every number with `buildReports(items, inputs)`, where
+  `inputs` are the saved reports with the day being edited replaced by the live
+  form values, so the preview recalculates as the user types. The opening balance is
+  never stored: it is the typed override or the previous day's saved ending balance,
+  and a missing one is shown as a warning, not assumed to be 0
+  `[src/components/views/ProductionView.tsx:buildReports]`.
+- `ProductionView` prefills the form from the saved report once per day and once when
+  the first load finishes, and never again while the user has typed (`dirty`), so the
+  15 s refresh cannot overwrite input
+  `[src/components/views/ProductionView.tsx:filledKey]`.
+- Saving is gated by `canWrite`; blank fields are saved as `null`, negative or
+  non-numeric values and fractional cartons are rejected before saving, and a
+  `404`, `401` or `403` from the table shows a specific message instead of breaking
+  the screen `[src/components/views/ProductionView.tsx:onSave]`.
 
 ## Side Effects
 
@@ -136,6 +169,9 @@ Upstream: [../README.md](../README.md).
   the visible connection message comes from the context `loginError`
   `[src/components/views/LoginView.tsx:handleSubmit]`
   `[src/store/AppContext.tsx:setLoginError('No connection. Try again.')]`.
+- `ProductionView` and `AnalyticsView` each mount a `useProductionDays` instance,
+  which polls `production_day` every 15 s while the view is open
+  `[src/store/useProductionDays.ts:useProductionDays]`.
 - Timers: a 15 s clock interval in `LineSampleView`, a 4 s success-message
   timeout, and 3 s delete-confirmation resets
   `[src/components/views/LineSampleView.tsx:setInterval]`.
