@@ -7,6 +7,7 @@ import {
   mergeInputs,
   prevDay,
   summarizeMonth,
+  summarizeReports,
   transferredByDay,
   type ProductionInput,
 } from '../../src/domain/production.ts';
@@ -158,4 +159,15 @@ test('summarizeMonth sums litres first, then one percentage; skips incomplete an
   assert.equal(s.best?.day, '2026-12-09');
   assert.equal(s.worst?.day, '2026-12-08');
   assert.equal(s.flagged, 1);
+});
+
+test('summarizeReports works on any slice of days, not only a month', () => {
+  const items = [row('2026-12-08T10:00', 10000), row('2026-12-09T10:00', 2000)];
+  const reports = buildReports(items, [
+    input('2026-12-08', { openingOverrideL: 0, endingL: 0, cartons: 500 }),
+    input('2026-12-09', { endingL: 0, cartons: 150 }),
+  ]);
+  const s = summarizeReports(reports.filter(r => r.day >= '2026-12-09'));
+  assert.equal(s.days, 1);
+  assert.equal(s.wastePct, 10);
 });
