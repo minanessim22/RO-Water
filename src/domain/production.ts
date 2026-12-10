@@ -1,12 +1,60 @@
 import type { LogRow } from './types.ts';
 import { dateISO } from './tz.ts';
 
+export const BOTTLES_PER_CARTON = 20;
+export const BOTTLE_ML = 600;
+/** Volume of one bottle in litres (0.6 L). */
+export const BOTTLE_L = BOTTLE_ML / 1000;
 /** One carton = 20 bottles x 600 mL = 12 L. */
-export const LITERS_PER_CARTON = (20 * 600) / 1000;
+export const LITERS_PER_CARTON = (BOTTLES_PER_CARTON * BOTTLE_ML) / 1000;
 
-/** Calendar day (YYYY-MM-DD, Cairo time, midnight to midnight) that a timestamp belongs to. */
+/** What the operator types for one day. Everything derived is computed, never stored. */
+export interface ProductionInput {
+  /** Cairo calendar day, `YYYY-MM-DD`. */
+  day: string;
+  /** Water left in the Final Product Tank at the end of the day (L). `null` = not entered. */
+  endingL: number | null;
+  /** Cartons produced that day. `null` = not entered. */
+  cartons: number | null;
+  /** Manual opening balance (L). Only needed when the previous day has no ending balance. */
+  openingOverrideL: number | null;
+}
+
+export type OpeningSource = 'override' | 'carried' | 'missing';
+
+export type ReportStatus =
+  | 'ok'
+  | 'negative'
+  | 'missing-opening'
+  | 'missing-ending'
+  | 'missing-cartons'
+  | 'no-report';
+
+export interface DayReport {
+  day: string;
+  openingL: number | null;
+  openingSource: OpeningSource;
+  transferredL: number;
+  /** opening + transferred; `null` while the opening balance is unknown. */
+  availableL: number | null;
+  endingL: number | null;
+  cartons: number | null;
+  consumptionL: number | null;
+  wasteL: number | null;
+  /** Waste as a percentage of the total available water. */
+  wastePct: number | null;
+  status: ReportStatus;
+}
+
+/** Calendar day (YYYY-MM-DD, Cairo time, midnight to midnight) a timestamp belongs to. */
 export function dayKey(ts: number): string {
   return dateISO(ts);
+}
+
+/** The calendar day before `day` (pure date arithmetic, no time zone involved). */
+export function prevDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
 /** Litres transferred to the final tank (`ts` events, `f.vol`) per calendar day. */
@@ -22,25 +70,125 @@ export function transferredByDay(items: LogRow[]): Record<string, number> {
   return out;
 }
 
-/** Total litres transferred over one calendar month (`YYYY-MM`). */
-export function transferredForMonth(items: LogRow[], month: string): number {
-  return Object.entries(transferredByDay(items))
-    .filter(([d]) => d.startsWith(month))
-    .reduce((s, [, v]) => s + v, 0);
+/** Merge saved inputs; entries in `overlay` replace the same day in `base`. Sorted by day. */
+export function mergeInputs(base: ProductionInput[], overlay: ProductionInput[]): ProductionInput[] {
+  const map = new Map<string, ProductionInput>();
+  for (const i of base) map.set(i.day, i);
+  for (const i of overlay) map.set(i.day, i);
+  return [...map.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
-export interface ProductionResult {
+export interface WasteArgs {
+  openingL: number;
   transferredL: number;
-  producedL: number;
-  wasteL: number;
-  wastePct: number;
-  /** true when cartons x 12 L exceeds what was transferred (input mistake). */
-  invalid: boolean;
+  endingL: number;
+  cartons: number;
 }
 
-export function calcProduction(transferredL: number, cartons: number): ProductionResult {
-  const producedL = cartons * LITERS_PER_CARTON;
-  const wasteL = transferredL - producedL;
-  const wastePct = transferredL > 0 ? (wasteL / transferredL) * 100 : 0;
-  return { transferredL, producedL, wasteL, wastePct, invalid: wasteL < 0 };
+/**
+ * Waste = opening + transferred - ending - cartons x 12.
+ * The ending balance is subtracted exactly once; a negative result is returned as is.
+ */
+export function calcWaste(a: WasteArgs) {
+  const availableL = a.openingL + a.transferredL;
+  const consumptionL = a.cartons * LITERS_PER_CARTON;
+  const wasteL = availableL - a.endingL - consumptionL;
+  const wastePct = availableL > 0 ? (wasteL / availableL) * 100 : null;
+  return { availableL, consumptionL, wasteL, wastePct };
+}
+
+/**
+ * One report per day that has transfers or a saved input. The opening balance is derived here
+ * (manual override, else the previous calendar day's ending balance), never stored, so editing
+ * an old day automatically corrects every day after it.
+ */
+export function buildReports(items: LogRow[], inputs: ProductionInput[]): DayReport[] {
+  const transfers = transferredByDay(items);
+  const byDay = new Map(inputs.map(i => [i.day, i] as const));
+  const days = [...new Set([...Object.keys(transfers), ...byDay.keys()])].sort();
+
+  return days.map((day): DayReport => {
+    const input = byDay.get(day);
+    const prev = byDay.get(prevDay(day));
+    const transferredL = transfers[day] || 0;
+
+    let openingL: number | null = null;
+    let openingSource: OpeningSource = 'missing';
+    if (input && input.openingOverrideL != null) {
+      openingL = input.openingOverrideL;
+      openingSource = 'override';
+    } else if (prev && prev.endingL != null) {
+      openingL = prev.endingL;
+      openingSource = 'carried';
+    }
+
+    const endingL = input ? input.endingL : null;
+    const cartons = input ? input.cartons : null;
+    const entered =
+      !!input && (input.endingL != null || input.cartons != null || input.openingOverrideL != null);
+    const availableL = openingL == null ? null : openingL + transferredL;
+
+    const base = {
+      day,
+      openingL,
+      openingSource,
+      transferredL,
+      availableL,
+      endingL,
+      cartons,
+      consumptionL: cartons == null ? null : cartons * LITERS_PER_CARTON,
+      wasteL: null,
+      wastePct: null,
+    };
+
+    if (!entered) return { ...base, status: 'no-report' };
+    if (openingL == null) return { ...base, status: 'missing-opening' };
+    if (endingL == null) return { ...base, status: 'missing-ending' };
+    if (cartons == null) return { ...base, status: 'missing-cartons' };
+
+    const w = calcWaste({ openingL, transferredL, endingL, cartons });
+    return {
+      ...base,
+      availableL: w.availableL,
+      consumptionL: w.consumptionL,
+      wasteL: w.wasteL,
+      wastePct: w.wastePct,
+      status: w.wasteL < 0 ? 'negative' : 'ok',
+    };
+  });
+}
+
+export interface MonthSummary {
+  /** Days with a complete, non-negative report. */
+  days: number;
+  availableL: number;
+  wasteL: number;
+  /** Volume-weighted: total waste / total available, not an average of daily percentages. */
+  wastePct: number | null;
+  best: DayReport | null;
+  worst: DayReport | null;
+  /** Days in the month whose waste came out negative (input errors). */
+  flagged: number;
+}
+
+export function summarizeMonth(reports: DayReport[], month: string): MonthSummary {
+  const inMonth = reports.filter(r => r.day.startsWith(month));
+  const ok = inMonth.filter(r => r.status === 'ok' && r.wastePct != null);
+  const availableL = ok.reduce((s, r) => s + (r.availableL || 0), 0);
+  const wasteL = ok.reduce((s, r) => s + (r.wasteL || 0), 0);
+  let best: DayReport | null = null;
+  let worst: DayReport | null = null;
+  for (const r of ok) {
+    if (!best || (r.wastePct as number) < (best.wastePct as number)) best = r;
+    if (!worst || (r.wastePct as number) > (worst.wastePct as number)) worst = r;
+  }
+  return {
+    days: ok.length,
+    availableL,
+    wasteL,
+    wastePct: availableL > 0 ? (wasteL / availableL) * 100 : null,
+    best,
+    worst,
+    flagged: inMonth.filter(r => r.status === 'negative').length,
+  };
 }
