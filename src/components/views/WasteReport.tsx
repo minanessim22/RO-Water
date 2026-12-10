@@ -1,12 +1,17 @@
 import React, { useMemo } from 'react';
 import { dlabel, fmt, mlabel } from '../../domain/tz.ts';
-import { summarizeMonth, type DayReport } from '../../domain/production.ts';
+import { summarizeReports, type DayReport } from '../../domain/production.ts';
 
 interface Props {
+  /** Reports to show. With `month` set they are filtered to that month; otherwise all are used. */
   reports: DayReport[];
-  /** `YYYY-MM` */
-  month: string;
+  /** `YYYY-MM`. Optional: omit to summarise exactly the reports passed in. */
+  month?: string;
+  /** Shows a month picker when given together with `month`. */
   onMonthChange?: (month: string) => void;
+  /** Name of the period when no `month` is set, e.g. `Nov 25 – Dec 9`. */
+  scopeLabel?: string;
+  title?: string;
 }
 
 const pct = (n: number | null) => (n == null ? '—' : `${n.toFixed(1)} %`);
@@ -28,10 +33,11 @@ const rowNote = (r: DayReport): string => {
   }
 };
 
-/** Daily and monthly water waste. Pure view over the reports built by `buildReports`. */
-export const WasteReport: React.FC<Props> = ({ reports, month, onMonthChange }) => {
-  const summary = useMemo(() => summarizeMonth(reports, month), [reports, month]);
-  const days = useMemo(() => reports.filter(r => r.day.startsWith(month)), [reports, month]);
+/** Daily and period water waste. Pure view over the reports built by `buildReports`. */
+export const WasteReport: React.FC<Props> = ({ reports, month, onMonthChange, scopeLabel, title }) => {
+  const days = useMemo(() => (month ? reports.filter(r => r.day.startsWith(month)) : reports), [reports, month]);
+  const summary = useMemo(() => summarizeReports(days), [days]);
+  const label = month ? mlabel(month) : scopeLabel || 'this period';
   const maxPct = useMemo(
     () => days.reduce((m, r) => (r.status === 'ok' && r.wastePct != null && r.wastePct > m ? r.wastePct : m), 0),
     [days]
@@ -39,8 +45,8 @@ export const WasteReport: React.FC<Props> = ({ reports, month, onMonthChange }) 
 
   return (
     <div className="card reveal-on-scroll" id="wasteReport">
-      <b>Water waste report</b>
-      {onMonthChange && (
+      <b>{title || 'Water waste report'}</b>
+      {month && onMonthChange && (
         <>
           <label htmlFor="wrMonth">Month</label>
           <input
@@ -56,8 +62,8 @@ export const WasteReport: React.FC<Props> = ({ reports, month, onMonthChange }) 
       </div>
       <div className="msg" id="wrSub">
         {summary.days > 0
-          ? `${fmt(Math.round(summary.wasteL))} L wasted out of ${fmt(Math.round(summary.availableL))} L available in ${mlabel(month)} (${summary.days} complete ${summary.days === 1 ? 'day' : 'days'}).`
-          : `No complete daily report in ${mlabel(month)} yet.`}
+          ? `${fmt(Math.round(summary.wasteL))} L wasted out of ${fmt(Math.round(summary.availableL))} L available in ${label} (${summary.days} complete ${summary.days === 1 ? 'day' : 'days'}).`
+          : `No complete daily report in ${label} yet.`}
       </div>
       {summary.best && summary.worst && summary.days > 1 && (
         <div className="msg tight">
