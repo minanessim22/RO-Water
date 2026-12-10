@@ -1,10 +1,12 @@
 import type { DayReport } from '../domain/production.ts';
+import { summarizeReports } from '../domain/production.ts';
+import { dateISO, dlabel, fmt, tOf } from '../domain/tz.ts';
 import { loadXlsx, saveFile } from './xlsxExport.ts';
 
 /**
  * Export the daily production history (the table on the production screen) as a spreadsheet or as
- * tab-separated text for the clipboard. Pure row building stays separate from the browser calls so
- * the shape is testable, and the numbers are exported exactly as the report shows them.
+ * a plain-text report for the clipboard. Pure builders stay separate from the browser calls so the
+ * shape is testable, and the numbers are exported exactly as the report shows them.
  */
 
 export const HISTORY_COLUMNS = [
@@ -56,6 +58,74 @@ export function historyRows(reports: DayReport[]): HistoryRow[] {
   return [...reports]
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
     .map(historyRow);
+}
+
+/**
+ * The rows the History card shows: only days whose production report was actually saved in the
+ * chosen month, newest first. A day with transfers but no saved report stays out of the table until
+ * the operator saves it.
+ */
+export function savedMonthReports(reports: DayReport[], savedDays: string[], month: string): DayReport[] {
+  const saved = new Set(savedDays);
+  return reports
+    .filter(r => saved.has(r.day) && r.day.startsWith(month))
+    .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+}
+
+const litresText = (n: number | null | undefined): string => (n == null ? '—' : `${fmt(Math.round(n * 10) / 10)} L`);
+
+/**
+ * The text copied by the History Copy button: a readable report (one block per saved day plus the
+ * period total), not the raw table. The Excel button keeps the full tabular export.
+ */
+export function historyReportText(reports: DayReport[], label: string): string {
+  const list = [...reports].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const summary = summarizeReports(list);
+  const assumed = list.filter(r => r.endingAssumed && r.status !== 'no-report').length;
+  const now = Date.now();
+  const lines: string[] = [
+    'Water waste report',
+    `Panorama Factory Station · ${label}`,
+    `${list.length} saved ${list.length === 1 ? 'day' : 'days'} · generated ${dateISO(now)} ${tOf(now)} (Cairo)`,
+    '',
+  ];
+
+  for (const r of list) {
+    lines.push(dlabel(r.day));
+    lines.push(
+      `  Available ${litresText(r.availableL)} · ${
+        r.cartons == null ? 'cartons missing' : `cartons ${fmt(r.cartons)} (${litresText(r.consumptionL)})`
+      } · ending ${litresText(r.endingL)}${r.endingAssumed ? ' (estimated empty)' : ''}`
+    );
+    lines.push(
+      `  Waste ${r.wasteL == null ? '—' : litresText(r.wasteL)}${
+        r.wastePct != null ? ` · ${r.wastePct.toFixed(1)} % of available` : ''
+      }${r.status === 'negative' ? ' · NEGATIVE — check the inputs' : ''}`
+    );
+    lines.push('');
+  }
+
+  if (summary.days > 0) {
+    lines.push(
+      `Total (${summary.days} complete ${summary.days === 1 ? 'day' : 'days'}): ${litresText(
+        summary.wasteL
+      )} wasted of ${litresText(summary.availableL)} available${
+        summary.wastePct != null ? ` (${summary.wastePct.toFixed(1)} %)` : ''
+      }`
+    );
+  } else {
+    lines.push('No complete day to total yet.');
+  }
+  if (summary.flagged > 0) {
+    lines.push(`${summary.flagged} ${summary.flagged === 1 ? 'day' : 'days'} with negative waste not counted.`);
+  }
+  if (assumed > 0) {
+    lines.push(
+      `${assumed} ${assumed === 1 ? 'day' : 'days'} counted with an empty final tank (no Final Tank Level logged).`
+    );
+  }
+
+  return lines.join('\n').trim() + '\n';
 }
 
 /** Tab-separated text, ready for the clipboard and a spreadsheet paste. */

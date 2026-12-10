@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import type { DayReport } from '../../domain/production.ts';
-import { dlabel, fmt } from '../../domain/tz.ts';
+import { dateISO, dlabel, fmt, mlabel } from '../../domain/tz.ts';
 import {
   exportHistoryXlsx,
   HISTORY_STATUS_LABEL,
-  historyRows,
-  historyTsv,
+  historyReportText,
+  savedMonthReports,
 } from '../../export/productionExport.ts';
 
 interface Props {
-  /** Every day the daily report knows about; newest first is applied here. */
+  /** Every day the daily report knows about; only saved days reach the table. */
   reports: DayReport[];
+  /** Days with a saved production report (server + offline queue), `YYYY-MM-DD`. */
+  savedDays: string[];
 }
 
 const litres = (n: number | null | undefined): string => (n == null ? '—' : `${fmt(Math.round(n * 10) / 10)} L`);
@@ -33,26 +35,21 @@ const endingTitle = (r: DayReport): string =>
     : 'Final Tank Level logged for this day';
 
 /**
- * The production screen's history table: one row per saved/computed day with the copy and Excel
- * exports. Rows are derived from `buildReports` and never stored, so a corrected Final Tank Level
- * or a new carton count updates the history on the next render.
+ * The production screen's history card: the saved daily reports of one month, newest first. Rows are
+ * derived from `buildReports` and never stored, so a corrected Final Tank Level shows up here
+ * immediately. Copy writes a readable report; Excel writes the full table.
  */
-export const ProductionHistory: React.FC<Props> = ({ reports }) => {
-  const days = useMemo(
-    () =>
-      reports
-        .filter(r => r.status !== 'no-report')
-        .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)),
-    [reports]
-  );
-  const rows = useMemo(() => historyRows(days), [days]);
+export const ProductionHistory: React.FC<Props> = ({ reports, savedDays }) => {
+  const [month, setMonth] = useState(() => dateISO(Date.now()).slice(0, 7));
+  const days = useMemo(() => savedMonthReports(reports, savedDays, month), [reports, savedDays, month]);
+  const hasAssumed = days.some(r => r.endingAssumed);
   const [note, setNote] = useState<{ text: string; err: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const copy = async () => {
     if (!days.length) return;
     setNote(null);
-    const text = historyTsv(rows);
+    const text = historyReportText(days, mlabel(month));
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
@@ -66,7 +63,7 @@ export const ProductionHistory: React.FC<Props> = ({ reports }) => {
         document.execCommand('copy');
         ta.remove();
       }
-      setNote({ text: 'Copied — paste it into Excel, Sheets or a message.', err: false });
+      setNote({ text: 'Report copied — paste it into WhatsApp, an email or a document.', err: false });
     } catch {
       setNote({ text: 'The browser blocked copying. Use Excel instead.', err: true });
     }
@@ -92,11 +89,17 @@ export const ProductionHistory: React.FC<Props> = ({ reports }) => {
         <div>
           <b>History</b>
           <div className="msg tight">
-            {days.length} {days.length === 1 ? 'day' : 'days'} · newest first · “est. empty” means no Final Tank Level
-            was logged.
+            {days.length} saved {days.length === 1 ? 'day' : 'days'} · {mlabel(month)} · newest first
           </div>
         </div>
         <div className="hist-actions">
+          <input
+            type="month"
+            className="hist-month"
+            aria-label="History month"
+            value={month}
+            onChange={e => e.target.value && setMonth(e.target.value)}
+          />
           <button type="button" className="sec" onClick={copy} disabled={!days.length}>
             ⧉ Copy
           </button>
@@ -107,7 +110,7 @@ export const ProductionHistory: React.FC<Props> = ({ reports }) => {
       </div>
 
       {days.length === 0 ? (
-        <p className="msg">No saved daily reports yet. Enter the cartons and save the report.</p>
+        <p className="msg">No saved reports in {mlabel(month)} yet. Enter the cartons and press “Save report”.</p>
       ) : (
         <div className="hist-scroll">
           <table className="hist-table">
@@ -151,6 +154,11 @@ export const ProductionHistory: React.FC<Props> = ({ reports }) => {
         </div>
       )}
 
+      {hasAssumed && (
+        <div className="msg tight">
+          “est. empty” means no Final Tank Level was logged for that day, so the tank is counted as empty (0 L).
+        </div>
+      )}
       {note && <div className={`msg${note.err ? ' err' : ''}`}>{note.text}</div>}
     </div>
   );

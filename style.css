@@ -2629,8 +2629,16 @@ dialog.modal-dialog::backdrop {
 }
 .hist-actions {
   display: flex;
+  align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
+}
+.hist-month {
+  width: 11rem;
+  flex: 0 0 auto;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.84rem;
 }
 .hist-scroll {
   overflow-x: auto;

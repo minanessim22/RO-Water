@@ -6,9 +6,11 @@ import type { LogRow } from '../../src/domain/types.ts';
 import {
   HISTORY_COLUMNS,
   HISTORY_STATUS_LABEL,
+  historyReportText,
   historyRow,
   historyRows,
   historyTsv,
+  savedMonthReports,
 } from '../../src/export/productionExport.ts';
 
 const transfer = (at: string, vol: number): LogRow =>
@@ -73,4 +75,31 @@ test('historyTsv puts the headers first and one line per day', () => {
   assert.equal(lines[0], HISTORY_COLUMNS.join('\t'));
   assert.equal(lines[0].split('\t').length, HISTORY_COLUMNS.length);
   assert.ok(lines[1].startsWith('2026-12-10\t'));
+});
+
+test('savedMonthReports keeps only saved days of the chosen month, newest first', () => {
+  const november = buildReports([transfer('2026-11-30T10:00', 8000)], [input('2026-11-30', { cartons: 100 })]);
+  const all = [...reports, ...november];
+  const saved = ['2026-12-08', '2026-12-09', '2026-11-30'];
+
+  assert.deepEqual(savedMonthReports(all, saved, '2026-12').map(r => r.day), ['2026-12-09', '2026-12-08']);
+  assert.deepEqual(savedMonthReports(all, saved, '2026-11').map(r => r.day), ['2026-11-30']);
+  // A derived day without a saved report never appears.
+  assert.deepEqual(savedMonthReports(all, ['2026-12-08'], '2026-12').map(r => r.day), ['2026-12-08']);
+});
+
+test('historyReportText writes a readable report with per-day lines and the period total', () => {
+  const saved = reports.filter(r => r.day !== '2026-12-10');
+  const text = historyReportText(saved, 'December 2026');
+
+  assert.match(text, /^Water waste report\n/);
+  assert.match(text, /Panorama Factory Station · December 2026/);
+  assert.match(text, /2 saved days · generated \d{4}-\d{2}-\d{2} /);
+  assert.match(text, /Available 7,000 L · cartons 200 \(2,400 L\) · ending 0 L \(estimated empty\)/);
+  assert.match(text, /Waste 4,600 L · 65\.7 % of available/);
+  assert.match(text, /Waste 1,200 L · 15\.0 % of available/);
+  assert.match(text, /Total \(2 complete days\): 5,800 L wasted of 15,000 L available \(38\.7 %\)/);
+  assert.match(text, /1 day counted with an empty final tank/);
+  // The report is not the tab-separated table.
+  assert.equal(text.includes('\t'), false);
 });

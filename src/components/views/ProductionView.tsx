@@ -69,6 +69,7 @@ export const ProductionView: React.FC = () => {
     () => buildReports(items, [...prod.inputs.filter(i => i.day !== day), live]),
     [items, prod.inputs, day, live]
   );
+  const savedDays = useMemo(() => prod.inputs.map(i => i.day), [prod.inputs]);
   const r = reports.find(x => x.day === day);
 
   const statusText = (s: ReportStatus): { text: string; err: boolean } | null => {
@@ -238,7 +239,7 @@ export const ProductionView: React.FC = () => {
 
       <WasteReport reports={reports} month={month} onMonthChange={setMonth} />
 
-      <ProductionHistory reports={reports} />
+      <ProductionHistory reports={reports} savedDays={savedDays} />
 
       <button type="button" className="main ghost" id="prodBack" onClick={() => setView('main')}>
         ← Back to log
