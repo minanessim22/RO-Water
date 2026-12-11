@@ -3,7 +3,7 @@ import { pctChange } from '../../domain/analytics.ts';
 import { summarizeReports, type DayReport } from '../../domain/production.ts';
 import { fmt } from '../../domain/tz.ts';
 import { AreaChart, Gauge, HBars } from '../charts/Charts.tsx';
-import { shortDay, thin } from './format.ts';
+import { litresWhole, pct1, shortDay, thin } from './format.ts';
 
 interface Props {
   /** Reports of the analytics window. */
@@ -13,9 +13,6 @@ interface Props {
   /** Opens the daily production report screen. */
   onOpenDaily?: () => void;
 }
-
-const pctText = (v: number | null): string => (v == null ? '—' : `${v.toFixed(1)} %`);
-const litres = (v: number | null): string => (v == null ? '—' : `${fmt(Math.round(v))} L`);
 
 /**
  * The water-waste panel of the analytics dashboard. Everything is derived from the saved daily
@@ -66,7 +63,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
       <div className="an-panel-head an-waste-head">
         <div>
           <small>Water waste</small>
-          <b>{summary.days > 0 ? `${pctText(summary.wastePct)} of the available water` : 'No complete reports in this range'}</b>
+          <b>{summary.days > 0 ? `${pct1(summary.wastePct)} of the available water` : 'No complete reports in this range'}</b>
         </div>
         <div className="an-waste-tools">
           <div className="an-legend">
@@ -96,12 +93,12 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
         <div className="an-stats">
           <div className="an-stat">
             <span>Wasted</span>
-            <b>{litres(summary.days ? summary.wasteL : null)}</b>
-            <small>out of {litres(summary.days ? summary.availableL : null)} available</small>
+            <b>{litresWhole(summary.days ? summary.wasteL : null)}</b>
+            <small>out of {litresWhole(summary.days ? summary.availableL : null)} available</small>
           </div>
           <div className="an-stat">
             <span>Bottled production</span>
-            <b>{litres(summary.days ? consumptionL : null)}</b>
+            <b>{litresWhole(summary.days ? consumptionL : null)}</b>
             <small>
               {summary.days ? fmt(cartons) : '—'} cartons · {summary.days} {summary.days === 1 ? 'day' : 'days'}
             </small>
@@ -113,7 +110,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
                 ? '—'
                 : `${deltaWasteL > 0 ? '+' : deltaWasteL < 0 ? '−' : ''}${fmt(Math.abs(Math.round(deltaWasteL)))} L`}
             </b>
-            <small>{previous.days > 0 ? `previous window: ${litres(previous.wasteL)}` : 'no earlier window'}</small>
+            <small>{previous.days > 0 ? `previous window: ${litresWhole(previous.wasteL)}` : 'no earlier window'}</small>
           </div>
           <div className="an-stat">
             <span>Empty-tank estimates</span>
@@ -149,7 +146,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
 
       <p className="an-note">
         {summary.best && summary.worst && summary.days > 1
-          ? `Best day ${shortDay(summary.best.day)} (${pctText(summary.best.wastePct)}) · worst day ${shortDay(summary.worst.day)} (${pctText(summary.worst.wastePct)}). `
+          ? `Best day ${shortDay(summary.best.day)} (${pct1(summary.best.wastePct)}) · worst day ${shortDay(summary.worst.day)} (${pct1(summary.worst.wastePct)}). `
           : ''}
         {assumedDays > 0
           ? `${assumedDays} complete ${assumedDays === 1 ? 'day was' : 'days were'} counted with an empty final tank because no Final Tank Level was logged.`

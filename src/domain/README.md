@@ -16,6 +16,9 @@ no React, store, network or DOM module is imported here.
 | [tanks.ts](./tanks.ts) | Tank constants, event-ledger level projection and capacity warnings |
 | [buildMsg.ts](./buildMsg.ts) | Human-readable log-message builder keyed by `LogType` |
 | [limits.ts](./limits.ts) | Min/max limit checks and status labels |
+| [lineSample.ts](./lineSample.ts) | Line-sample month summary: same average rounding and out-of-limits count the view used inline |
+| [eventKind.ts](./eventKind.ts) | Shared `LogType` → `start` / `stop` / `meas` / `note` kind map used by the entry form and the log list |
+| [eventLabels.ts](./eventLabels.ts) | Shared `LogType` display labels; `EVENT_EXPORT_LABELS` keeps the deliberate Excel-only `ls` label `Line Sample TDS` |
 | [timesheetCalc.ts](./timesheetCalc.ts) | Worked/scheduled minutes, lateness, duration formatting |
 | [jwt.ts](./jwt.ts) | Base64url JWT payload decoding (no signature verification) |
 | [analytics.ts](./analytics.ts) | Dashboard aggregation: per-day series, window deltas, event/hour matrices, quality metrics and limit alerts |
@@ -91,6 +94,11 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `limFlag(limits, e)` — `'above max N'` / `'below min N'` for `pt`, `ft`, `rt`, `ls` rows only [src/domain/limits.ts:limFlag]
 - `sampStatus(limits, v)` — `['OK', 'ok']` or `['High' | 'Low', 'bad']` for line samples [src/domain/limits.ts:sampStatus]
 
+### Line samples (`lineSample.ts`)
+
+- `SampleSummary` — `{ n, avg, out }` for the current month's line samples [src/domain/lineSample.ts:SampleSummary]
+- `summarizeSamples(rows, hasStatus, limits)` — `null` for an empty list; otherwise the average TDS rounded to one decimal and the count of `bad` rows when status columns are shown (else `0`) [src/domain/lineSample.ts:summarizeSamples]
+
 ### Timesheet arithmetic (`timesheetCalc.ts`)
 
 - `toMin(t)` / `toM(t)` — minutes since midnight from `HH:mm`, `null` when the value is missing or has fewer than two colon parts [src/domain/timesheetCalc.ts:toMin] [src/domain/timesheetCalc.ts:toM]
@@ -109,7 +117,7 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 
 - `AnalyticsRange` — `'7d' | '14d' | '30d' | 'all'`; `RANGE_DAYS` maps the three fixed ranges to `7`, `14`, `30` [src/domain/analytics.ts:AnalyticsRange] [src/domain/analytics.ts:RANGE_DAYS]
 - `DayPoint` / `Totals` / `QualityMetric` / `DashboardData` — the dashboard view model: per-day series, window totals, previous-window totals, percent deltas, event counts, the hour matrix and the quality series [src/domain/analytics.ts:DashboardData]
-- `EVENT_LABELS` — `LogType` to display label map (`ts` → `Transfer Start`, …) used by the event-flow panel [src/domain/analytics.ts:EVENT_LABELS]
+- `EVENT_LABELS` — `LogType` to display label map (`ts` → `Transfer Start`, …) used by the event-flow panel; defined in `eventLabels.ts` and re-exported by `analytics.ts` so existing importers keep working [src/domain/eventLabels.ts:EVENT_LABELS]
 - `HOUR_BUCKETS` — the twelve two-hour labels `00–02 … 22–24` used as heatmap columns [src/domain/analytics.ts:HOUR_BUCKETS]
 - `sortedRows(items)` — filtered, ascending copy of the log rows [src/domain/analytics.ts:sortedRows]
 - `roRuntimeMin(row, rows)` — minutes between an `rp` row and the latest earlier `rs` row, `null` when there is no anchor [src/domain/analytics.ts:roRuntimeMin]
@@ -159,6 +167,7 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - `lim` evaluates `min` before `max`, so a range with `min > max` always reports `'low'` first [src/domain/limits.ts:lim]
 - `limFlag` only inspects `pt`, `ft`, `rt` and `ls` rows and reads the value from `e.f.v`; all other types, and rows without `f`, yield `null` [src/domain/limits.ts:limFlag]
 - `sampStatus` always validates against the `'ls'` limit key, independent of the caller's context [src/domain/limits.ts:sampStatus]
+- `summarizeSamples` intentionally keeps the historical coercion of the inline view expression: `e.f.v` is summed without parsing (`0 + value`), so `''`/`null` contribute `0`, numeric strings concatenate, and `undefined` makes the average `NaN`; this quirk is pinned by `tests/regression/lineSample.test.ts` and must not be "fixed" silently [src/domain/lineSample.ts:summarizeSamples]
 
 ### Tanks and ledger
 

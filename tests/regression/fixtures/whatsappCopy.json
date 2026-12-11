@@ -1,0 +1,19 @@
+{
+  "source": "src/components/LogList.tsx:99-120 @ 0f7ea4e (refactor/baseline)",
+  "expression": "d + '\\n\\n' + list.map((e) => `${tOf(e.ts)} — ${e.msg}`).join('\\n\\n')",
+  "filter": "items.filter((e) => dayOf(e.ts) === d).sort((a, b) => a.ts - b.ts)",
+  "header": "d is the groupedDays key from dayOf(e.ts) (weekday label), not ISO",
+  "fixtures": [
+    { "id": "a", "at": "2026-12-11T08:05", "type": "ts", "f": { "vol": 12.5 }, "msg": "Transfer started 12.5 L" },
+    { "id": "b", "at": "2026-12-11T09:40", "type": "ls", "f": { "v": 0 }, "msg": "فحص \"خط\" TDS = 0 ppm" },
+    { "id": "c", "at": "2026-12-11T10:00", "type": "nt", "f": { "txt": "" }, "msg": "" },
+    { "id": "d", "at": "2026-12-12T07:00", "type": "nt", "f": {}, "msg": "other day" }
+  ],
+  "times": ["08:05 AM", "09:40 AM", "10:00 AM"],
+  "expectedText": "Friday, Dec 11, 2026\n\n08:05 AM — Transfer started 12.5 L\n\n09:40 AM — فحص \"خط\" TDS = 0 ppm\n\n10:00 AM — ",
+  "notes": [
+    "empty msg leaves a trailing space after the em dash",
+    "the other-day row is excluded because dayOf() differs",
+    "expectedText was computed by evaluating the verbatim expression above with the real src/domain/tz.ts at the baseline commit"
+  ]
+}

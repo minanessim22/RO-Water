@@ -3,19 +3,8 @@ import { useApp } from '../store/AppContext.tsx';
 import type { LogRow } from '../domain/types.ts';
 import { dateISO, dayOf, tOf } from '../domain/tz.ts';
 import { lim } from '../domain/limits.ts';
-
-const KIND: Record<string, string> = {
-  ts: 'start',
-  rs: 'start',
-  te: 'stop',
-  rp: 'stop',
-  pt: 'meas',
-  ft: 'meas',
-  rt: 'meas',
-  ls: 'meas',
-  tl: 'meas',
-  nt: 'note',
-};
+import { EVENT_KIND } from '../domain/eventKind.ts';
+import { dayCopyText } from '../export/copyText.ts';
 
 const KICO: Record<string, string> = {
   start: 'play',
@@ -98,7 +87,7 @@ export const LogList: React.FC = () => {
 
   const handleCopyDay = async (d: string) => {
     const list = items.filter((e) => dayOf(e.ts) === d).sort((a, b) => a.ts - b.ts);
-    const text = d + '\n\n' + list.map((e) => `${tOf(e.ts)} — ${e.msg}`).join('\n\n');
+    const text = dayCopyText(d, list);
     let ok = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -189,7 +178,7 @@ export const LogList: React.FC = () => {
             {rows.map((e) => {
               const fl = getLimFlag(e);
               const meta: string[] = [];
-              const k = KIND[e.type] || 'note';
+              const k = EVENT_KIND[e.type] || 'note';
               const icoType = KICO[k] || 'note';
 
               if (e.pending) {

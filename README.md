@@ -30,7 +30,7 @@ rollback target.
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
 - **Analytics** — transfer volume, RO runtime, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days).
 - **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
-- **Engineered for the field** — strict TypeScript, 92 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
+- **Engineered for the field** — strict TypeScript, 191 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -64,7 +64,7 @@ RO-Water/
 │   ├── App.tsx          # Root component and screen routing
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 92 tests: domain unit tests in 11 files + SW + storageCompat
+├── tests/               # 191 tests: domain unit tests in 11 files + regression suite + SW + storageCompat
 ├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
@@ -173,7 +173,7 @@ pnpm install --node-linker=hoisted --shamefully-hoist
 | `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
 | `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
-| `pnpm test` | Full test suite (currently 92 tests: domain unit tests in 11 files + SW + storageCompat) |
+| `pnpm test` | Full test suite (currently 191 tests: domain unit tests in 11 files + regression suite + SW + storageCompat) |
 | `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
 > `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.

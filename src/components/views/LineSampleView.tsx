@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { dateISO, tOf, dlabel, mlabel, prevMonth, nextMonth, inputVal, fromInput } from '../../domain/tz.ts';
 import { sampStatus } from '../../domain/limits.ts';
+import { summarizeSamples } from '../../domain/lineSample.ts';
 import { parseArabicNum } from '../../domain/arabicNum.ts';
 import { exportSampXlsx } from '../../export/xlsxExport.ts';
 import { exportSampPng } from '../../export/canvasExport.ts';
@@ -44,15 +45,10 @@ export const LineSampleView: React.FC = () => {
     return !!(L && (L.min != null || L.max != null));
   }, [limits]);
 
-  const summary = useMemo(() => {
-    const n = rows.length;
-    if (!n) return null;
-    const avg = Math.round((rows.reduce((a, e) => a + e.f.v, 0) / n) * 10) / 10;
-    const out = hasStatus
-      ? rows.filter((e) => sampStatus(limits, e.f.v)[1] === 'bad').length
-      : 0;
-    return { n, avg, out };
-  }, [rows, hasStatus, limits]);
+  const summary = useMemo(
+    () => summarizeSamples(rows, hasStatus, limits),
+    [rows, hasStatus, limits]
+  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

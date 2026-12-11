@@ -1,0 +1,295 @@
+{
+  "log": {
+    "files": [
+      "plant-log-2026-12-11.xlsx"
+    ],
+    "sheets": [
+      "Log"
+    ],
+    "rows": [
+      [
+        {
+          "Date": "2026-12-11",
+          "Time": "08:05 AM",
+          "Event": "Transfer Start",
+          "Volume (L)": 12.5,
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": "",
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": "",
+          "Note": "",
+          "Message": "Transfer 12.5 L"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "09:00 AM",
+          "Event": "RO Start",
+          "Volume (L)": 18,
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": "",
+          "HTDS (ppm)": 550,
+          "LTDS (ppm)": 18,
+          "HTDS temp (°C)": 24,
+          "LTDS temp (°C)": 22,
+          "Duration (min)": "",
+          "Note": "",
+          "Message": "RO start"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "09:30 AM",
+          "Event": "Transfer End",
+          "Volume (L)": "",
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": "",
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": 85,
+          "Note": "",
+          "Message": "Transfer end"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "10:00 AM",
+          "Event": "RO Stop",
+          "Volume (L)": "",
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": 1000,
+          "RO produced (L)": 0,
+          "TDS (ppm)": "",
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": 60,
+          "Note": "",
+          "Message": "RO stop"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "10:30 AM",
+          "Event": "Prep Tank TDS",
+          "Volume (L)": "",
+          "Feed added (L)": "",
+          "RO added (L)": 0,
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": 250.5,
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": "",
+          "Note": "",
+          "Message": "Prep"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "11:00 AM",
+          "Event": "Feed Tank TDS",
+          "Volume (L)": "",
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": 0,
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": "",
+          "Note": "",
+          "Message": "Feed"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "11:30 AM",
+          "Event": "Line Sample TDS",
+          "Volume (L)": "",
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": 0,
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": "",
+          "Note": "",
+          "Message": "فحص \"خط\" TDS = 0 ppm"
+        },
+        {
+          "Date": "2026-12-11",
+          "Time": "12:00 PM",
+          "Event": "Note",
+          "Volume (L)": "",
+          "Feed added (L)": "",
+          "RO added (L)": "",
+          "Feed used (L)": "",
+          "RO produced (L)": "",
+          "TDS (ppm)": "",
+          "HTDS (ppm)": "",
+          "LTDS (ppm)": "",
+          "HTDS temp (°C)": "",
+          "LTDS temp (°C)": "",
+          "Duration (min)": "",
+          "Note": "",
+          "Message": ""
+        }
+      ]
+    ]
+  },
+  "logEmpty": {
+    "files": [],
+    "sheets": [],
+    "rows": []
+  },
+  "sample": {
+    "files": [
+      "line-samples-2026-12.xlsx"
+    ],
+    "sheets": [
+      "Line samples"
+    ],
+    "rows": [
+      [
+        {
+          "Date": "2026-12-01",
+          "Time": "09:00 AM",
+          "TDS (ppm)": 12.5,
+          "Status": "OK"
+        },
+        {
+          "Date": "2026-12-02",
+          "Time": "09:00 AM",
+          "TDS (ppm)": 0,
+          "Status": "OK"
+        },
+        {
+          "Date": "2026-12-03",
+          "Time": "09:00 AM",
+          "TDS (ppm)": 101,
+          "Status": "High"
+        },
+        {
+          "Date": "2026-12-04",
+          "Time": "09:00 AM",
+          "TDS (ppm)": -1,
+          "Status": "Low"
+        },
+        {
+          "Date": "AVERAGE",
+          "Time": "",
+          "TDS (ppm)": 6.25,
+          "Status": ""
+        }
+      ]
+    ]
+  },
+  "sampleEmpty": {
+    "files": [
+      "line-samples-2026-12.xlsx"
+    ],
+    "sheets": [
+      "Line samples"
+    ],
+    "rows": [
+      [
+        {
+          "Date": "AVERAGE",
+          "Time": "",
+          "TDS (ppm)": ""
+        }
+      ]
+    ]
+  },
+  "timesheet": {
+    "files": [
+      "timesheet-2026-12.xlsx"
+    ],
+    "sheets": [
+      "Timesheet"
+    ],
+    "rows": [
+      [
+        {
+          "Date": "2026-12-01",
+          "Arrived": "08:00",
+          "Left": "16:00",
+          "Shift from": "08:00",
+          "Shift to": "16:00",
+          "Worked": "8h 00m",
+          "Worked (hours)": 8,
+          "Shift": "8h 00m",
+          "Difference": "0h 00m",
+          "Bonus": 12.5,
+          "Bonus note": "ملاحظة \"اختبار\"",
+          "Note": ""
+        },
+        {
+          "Date": "2026-12-02",
+          "Arrived": "",
+          "Left": "",
+          "Shift from": "",
+          "Shift to": "",
+          "Worked": "",
+          "Worked (hours)": "",
+          "Shift": "",
+          "Difference": "",
+          "Bonus": "",
+          "Bonus note": "",
+          "Note": ""
+        },
+        {
+          "Date": "2026-12-03",
+          "Arrived": "09:15",
+          "Left": "17:45",
+          "Shift from": "08:00",
+          "Shift to": "16:00",
+          "Worked": "8h 30m",
+          "Worked (hours)": 8.5,
+          "Shift": "8h 00m",
+          "Difference": "0h 30m",
+          "Bonus": "",
+          "Bonus note": "",
+          "Note": "ملاحظة"
+        },
+        {
+          "Date": "TOTAL",
+          "Arrived": "",
+          "Left": "",
+          "Shift from": "",
+          "Shift to": "",
+          "Worked": "16h 30m",
+          "Worked (hours)": 16.5,
+          "Shift": "",
+          "Difference": "",
+          "Bonus": 12.5,
+          "Bonus note": "",
+          "Note": ""
+        }
+      ]
+    ]
+  },
+  "timesheetEmpty": {
+    "files": [],
+    "sheets": [],
+    "rows": []
+  }
+}
