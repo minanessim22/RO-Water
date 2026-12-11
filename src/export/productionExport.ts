@@ -2,6 +2,7 @@ import type { DayReport } from '../domain/production.ts';
 import { summarizeReports } from '../domain/production.ts';
 import { dateISO, dlabel, fmt, tOf } from '../domain/tz.ts';
 import { loadXlsx, saveFile } from './xlsxExport.ts';
+import { csvFromRows } from './csv.ts';
 
 /**
  * Export the daily production history (the table on the production screen) as a spreadsheet or as
@@ -136,9 +137,7 @@ export function historyTsv(rows: HistoryRow[]): string {
   ].join('\n');
 }
 
-const q = (v: unknown): string => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-
-/** Excel download with the same CSV fallback every other export in the app uses. */
+/** Excel download with the same byte-stable CSV fallback every other export uses. */
 export async function exportHistoryXlsx(reports: DayReport[]): Promise<void> {
   const list = [...reports].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   if (!list.length) return;
@@ -157,11 +156,9 @@ export async function exportHistoryXlsx(reports: DayReport[]): Promise<void> {
       new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
     );
   } catch {
-    const csv =
-      '\uFEFF' +
-      [HISTORY_COLUMNS.map(c => q(c)).join(',')]
-        .concat(out.map(r => HISTORY_COLUMNS.map(c => q(r[c])).join(',')))
-        .join('\n');
-    await saveFile(base + '.csv', new Blob([csv], { type: 'text/csv' }));
+    await saveFile(
+      base + '.csv',
+      new Blob([csvFromRows(out, HISTORY_COLUMNS)], { type: 'text/csv' })
+    );
   }
 }

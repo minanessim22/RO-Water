@@ -5,6 +5,7 @@ import { roProd } from '../domain/tanks.ts';
 import { sampStatus } from '../domain/limits.ts';
 import { tsCalc, hm } from '../domain/timesheetCalc.ts';
 import { EVENT_EXPORT_LABELS } from '../domain/eventLabels.ts';
+import { csvFromRows } from './csv.ts';
 
 // xlsx is intentionally NOT an npm dependency: the migration contract requires
 // it to be loaded lazily from cdnjs (v0.18.5, with this exact SRI hash) only
@@ -151,15 +152,8 @@ export async function exportLogXlsx(items: LogRow[], selectedDays: string[]): Pr
       })
     );
   } catch {
-    // CSV fallback
-    const cols = Object.keys(rows[0]);
-    const q = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv =
-      '\uFEFF' +
-      [cols.map(q).join(',')]
-        .concat(rows.map(r => cols.map(c => q((r as any)[c])).join(',')))
-        .join('\n');
-    await saveFile(base + '.csv', new Blob([csv], { type: 'text/csv' }));
+    // Shared byte-stable CSV fallback.
+    await saveFile(base + '.csv', new Blob([csvFromRows(rows)], { type: 'text/csv' }));
   }
 }
 
@@ -205,14 +199,7 @@ export async function exportSampXlsx(
       })
     );
   } catch {
-    const cols = Object.keys(out[0]);
-    const q = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv =
-      '\uFEFF' +
-      [cols.map(q).join(',')]
-        .concat(out.map(r => cols.map(c => q((r as any)[c])).join(',')))
-        .join('\n');
-    await saveFile(base + '.csv', new Blob([csv], { type: 'text/csv' }));
+    await saveFile(base + '.csv', new Blob([csvFromRows(out)], { type: 'text/csv' }));
   }
 }
 
@@ -273,13 +260,6 @@ export async function exportTsXlsx(rows: TimesheetRow[], month: string): Promise
       })
     );
   } catch {
-    const cols = Object.keys(out[0]);
-    const q = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv =
-      '\uFEFF' +
-      [cols.map(q).join(',')]
-        .concat(out.map(r => cols.map(c => q((r as any)[c])).join(',')))
-        .join('\n');
-    await saveFile(base + '.csv', new Blob([csv], { type: 'text/csv' }));
+    await saveFile(base + '.csv', new Blob([csvFromRows(out)], { type: 'text/csv' }));
   }
 }

@@ -9,7 +9,8 @@ summary of line samples. `productionExport.ts` adds the daily production history
 (Excel download plus the clipboard-ready text report). Every spreadsheet export
 falls back to a UTF-8 CSV when the library cannot be loaded, so a non-empty export
 always produces a file. An empty selection writes nothing and resolves.
-`saveFile` is the single download primitive shared by all three exporters.
+`saveFile` is the single download primitive shared by all three exporters, and
+[`csv.ts`](./csv.ts) is the single CSV builder used by every fallback.
 
 ## Interface
 
@@ -38,9 +39,11 @@ always produces a file. An empty selection writes nothing and resolves.
 - On load failure the memo is cleared and the tag removed, so a later export may
   retry [xlsxExport.ts:script.onerror → script.remove(); xlsxPromise = null]
 - A loaded-but-missing `window.XLSX` is treated as a failure, not a success [xlsxExport.ts:xlsx loaded from CDN but window.XLSX is unavailable]
-- Every export catches any failure and writes the same rows as a CSV with a
-  UTF-8 BOM (`\uFEFF`) instead [xlsxExport.ts:CSV fallback] [xlsxExport.ts:'\uFEFF' +]
-- CSV cell quoting doubles embedded quotes (`"` → `""`) [xlsxExport.ts:replace(/"/g, '""')]
+- Every export catches any failure and writes the same rows as a CSV through the
+  shared `csvFromRows` helper: UTF-8 BOM (`\uFEFF`), quoted header and rows, plain
+  `\n` separator [csv.ts:csvFromRows]
+- CSV cell quoting doubles embedded quotes (`"` → `""`); `null`/`undefined` cells
+  become a quoted empty string [csv.ts:csvQuote]
 - An empty selection writes nothing and resolves immediately [xlsxExport.ts:if (!list.length) return] [xlsxExport.ts:if (!rows.length) return]
 - Log export sorts ascending by `ts` and filters to the selected ISO days only [xlsxExport.ts:items.filter(e => set.has(dateISO(e.ts))).sort(...)]
 - Transfer durations are derived from the previous matching start event, not
