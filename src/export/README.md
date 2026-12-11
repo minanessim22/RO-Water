@@ -25,6 +25,7 @@ always produces a file. An empty selection writes nothing and resolves.
 - Event labels come from the shared [`src/domain/eventLabels.ts`](../domain/eventLabels.ts) map; the Excel exporter uses `EVENT_EXPORT_LABELS`, whose `ls` value is `Line Sample TDS` on purpose (the Analytics dashboard keeps `Line Sample`) [xlsxExport.ts:EVENT_EXPORT_LABELS] [src/domain/eventLabels.ts:EVENT_EXPORT_LABELS]
 - `dayCopyText(day, rows)` — the "Copy for WhatsApp" clipboard text: the day header, a blank line and one `HH:MM AM — msg` block per row joined by blank lines; `LogList` keeps its `dayOf`/`ts` filter+sort and passes the prepared rows [copyText.ts:dayCopyText]
 - Consumers: `ExcelModal` imports `exportLogXlsx`, `LineSampleView` imports `exportSampXlsx` and `exportSampPng`, `TimesheetView` imports `exportTsXlsx`, and `ProductionHistory` imports the production-history helpers [xlsxExport.ts:exportLogXlsx] [canvasExport.ts:import { saveFile } from './xlsxExport.ts']
+- Row builders: `buildLogRows` / `buildSampleRows` / `buildTimesheetRows` in [`xlsxRows.ts`](./xlsxRows.ts) produce the exact row arrays (including the AVERAGE/TOTAL rows); `xlsxExport.ts` still owns lazy CDN loading + SRI, sheet names, column widths, filenames, Blob MIME and the shared CSV fallback [xlsxRows.ts:buildLogRows]
 
 ## Invariants
 

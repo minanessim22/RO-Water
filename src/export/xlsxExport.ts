@@ -1,11 +1,7 @@
 import type { LogRow, TimesheetRow } from '../domain/types.ts';
-import { dateISO, tOf } from '../domain/tz.ts';
-import { lastBefore } from '../domain/buildMsg.ts';
-import { roProd } from '../domain/tanks.ts';
-import { sampStatus } from '../domain/limits.ts';
-import { tsCalc, hm } from '../domain/timesheetCalc.ts';
-import { EVENT_EXPORT_LABELS } from '../domain/eventLabels.ts';
+import { dateISO } from '../domain/tz.ts';
 import { csvFromRows } from './csv.ts';
+import { buildLogRows, buildSampleRows, buildTimesheetRows } from './xlsxRows.ts';
 
 // xlsx is intentionally NOT an npm dependency: the migration contract requires
 // it to be loaded lazily from cdnjs (v0.18.5, with this exact SRI hash) only
@@ -103,34 +99,7 @@ export async function exportLogXlsx(items: LogRow[], selectedDays: string[]): Pr
   const list = items.filter(e => set.has(dateISO(e.ts))).sort((a, b) => a.ts - b.ts);
   if (!list.length) return;
 
-  const rows = list.map(e => {
-    const f = e.f || {};
-    const s =
-      e.type === 'te'
-        ? lastBefore(items, 'ts', e.ts)
-        : e.type === 'rp'
-        ? lastBefore(items, 'rs', e.ts)
-        : null;
-
-    return {
-      Date: dateISO(e.ts),
-      Time: tOf(e.ts),
-      Event: EVENT_EXPORT_LABELS[e.type] || e.type,
-      'Volume (L)': f.vol ?? f.l ?? '',
-      'Feed added (L)': f.fd ?? '',
-      'RO added (L)': f.ro ?? '',
-      'Feed used (L)': f.fu ?? '',
-      'RO produced (L)': f.fu > 0 || f.rp != null ? roProd(f) : '',
-      'TDS (ppm)': f.tds ?? f.v ?? '',
-      'HTDS (ppm)': f.h ?? '',
-      'LTDS (ppm)': f.l ?? '',
-      'HTDS temp (°C)': f.ht ?? '',
-      'LTDS temp (°C)': f.lt ?? '',
-      'Duration (min)': s ? Math.round((e.ts - s.ts) / 60000) : '',
-      Note: f.why || f.txt || '',
-      Message: e.msg,
-    };
-  });
+  const rows = buildLogRows(items, list);
 
   const ks = [...set].sort();
   const base =
@@ -164,25 +133,7 @@ export async function exportSampXlsx(
   summary: { avg: number } | null,
   limits: any
 ): Promise<void> {
-  const out = rows.map(e => {
-    const r: Record<string, any> = {
-      Date: dateISO(e.ts),
-      Time: tOf(e.ts),
-      'TDS (ppm)': e.f.v,
-    };
-    if (hasStatus) {
-      r['Status'] = sampStatus(limits, e.f.v)[0];
-    }
-    return r;
-  });
-
-  const avgRow: Record<string, any> = {
-    Date: 'AVERAGE',
-    Time: '',
-    'TDS (ppm)': summary ? summary.avg : '',
-  };
-  if (hasStatus) avgRow['Status'] = '';
-  out.push(avgRow);
+  const out = buildSampleRows(rows, hasStatus, summary, limits);
 
   const base = 'line-samples-' + month;
   try {
@@ -205,43 +156,7 @@ export async function exportSampXlsx(
 
 export async function exportTsXlsx(rows: TimesheetRow[], month: string): Promise<void> {
   if (!rows.length) return;
-  let W = 0;
-  let B = 0;
-
-  const out = rows.map(r => {
-    const c = tsCalc(r);
-    if (c.w != null) W += c.w;
-    if (r.bonus) B += Number(r.bonus);
-    return {
-      Date: r.day,
-      Arrived: r.check_in || '',
-      Left: r.check_out || '',
-      'Shift from': r.sched_from || '',
-      'Shift to': r.sched_to || '',
-      Worked: c.w != null ? hm(c.w) : '',
-      'Worked (hours)': c.w != null ? Math.round(c.w / 6) / 10 : '',
-      Shift: c.s != null ? hm(c.s) : '',
-      Difference: c.diff != null ? hm(c.diff) : '',
-      Bonus: r.bonus != null ? r.bonus : '',
-      'Bonus note': r.bonus_note || '',
-      Note: r.note || '',
-    };
-  });
-
-  out.push({
-    Date: 'TOTAL',
-    Arrived: '',
-    Left: '',
-    'Shift from': '',
-    'Shift to': '',
-    Worked: hm(W),
-    'Worked (hours)': Math.round(W / 6) / 10,
-    Shift: '',
-    Difference: '',
-    Bonus: B,
-    'Bonus note': '',
-    Note: '',
-  });
+  const out = buildTimesheetRows(rows);
 
   const base = 'timesheet-' + month;
   try {
