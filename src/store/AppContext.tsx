@@ -85,12 +85,25 @@ function userInitials(email: string): string {
 }
 
 function uuid(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID();
+  const webCrypto = typeof crypto !== 'undefined' ? crypto : undefined;
+  // Prefer the platform generator; the manual v4 fallback below uses the Web
+  // Crypto CSPRNG instead of the old predictable PRNG and keeps the exact
+  // UUID v4 shape.
+  if (webCrypto && typeof webCrypto.randomUUID === 'function') {
+    return webCrypto.randomUUID();
   }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 3) | 8).toString(16);
+  if (!webCrypto || typeof webCrypto.getRandomValues !== 'function') {
+    // Every supported browser and Node >= 22 exposes Web Crypto; throw rather
+    // than silently generating predictable ids.
+    throw new Error('Secure UUID generation is unavailable');
+  }
+  const bytes = new Uint8Array(16);
+  webCrypto.getRandomValues(bytes);
+  let i = 0;
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const nibble = i % 2 === 0 ? bytes[i >> 1] >> 4 : bytes[i >> 1] & 0x0f;
+    i += 1;
+    return (c === 'x' ? nibble : (nibble & 0x3) | 0x8).toString(16);
   });
 }
 
