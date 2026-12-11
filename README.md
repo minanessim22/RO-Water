@@ -5,8 +5,8 @@
 **An offline-first PWA for an industrial water-treatment station** — shift log, lab analyses, water tanks, timesheet, and daily production/waste reports.
 
 [![Live app](https://img.shields.io/badge/live-panorama.qd.je-0e7c86?style=flat-square)](https://panorama.qd.je)
-[![Deploy](https://github.com/minanessim22/RO-Water-/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/minanessim22/RO-Water-/actions/workflows/deploy.yml)
-[![CI](https://github.com/minanessim22/RO-Water-/actions/workflows/ci.yml/badge.svg)](https://github.com/minanessim22/RO-Water-/actions/workflows/ci.yml)
+[![Deploy](https://github.com/minanessim22/RO-Water/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/minanessim22/RO-Water/actions/workflows/deploy.yml)
+[![CI](https://github.com/minanessim22/RO-Water/actions/workflows/ci.yml/badge.svg)](https://github.com/minanessim22/RO-Water/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
@@ -344,7 +344,7 @@ CI runs.
 ## 🔐 Security
 
 Report vulnerabilities **privately** through
-[GitHub security advisories](https://github.com/minanessim22/RO-Water-/security/advisories/new),
+[GitHub security advisories](https://github.com/minanessim22/RO-Water/security/advisories/new),
 never as a public issue. Supported versions, scope, hardening (CSP, SRI, strict
 TypeScript, Dependabot, vulnerability alerts, CodeQL) and the public-by-design
 publishable Supabase key are documented in [`SECURITY.md`](SECURITY.md).

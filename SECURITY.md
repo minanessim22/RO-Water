@@ -14,7 +14,7 @@ security fixes.
 **Do not open a public issue for a security problem.** Use GitHub's private
 vulnerability reporting:
 
-**<https://github.com/minanessim22/RO-Water-/security/advisories/new>**
+**<https://github.com/minanessim22/RO-Water/security/advisories/new>**
 
 Please include:
 
