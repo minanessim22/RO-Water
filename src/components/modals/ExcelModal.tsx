@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
-import { dateISO, dlabel } from '../../domain/tz.ts';
+import { dlabel } from '../../domain/tz.ts';
 import { exportLogXlsx } from '../../export/xlsxExport.ts';
+import { useDayStats } from './useDayStats.ts';
 
 export const ExcelModal: React.FC = () => {
   const { activeModal, items, closeModal } = useApp();
@@ -12,15 +13,7 @@ export const ExcelModal: React.FC = () => {
   const [msg, setMsg] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
-  const dayStats = useMemo(() => {
-    const days: Record<string, number> = {};
-    items.forEach((e) => {
-      const d = dateISO(e.ts);
-      days[d] = (days[d] || 0) + 1;
-    });
-    const sorted = Object.keys(days).sort().reverse();
-    return { days, sorted };
-  }, [items]);
+  const dayStats = useDayStats(items);
 
   useEffect(() => {
     if (activeModal === 'excel') {

@@ -1,24 +1,13 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
-import { dateISO, dlabel } from '../../domain/tz.ts';
+import { dlabel } from '../../domain/tz.ts';
+import { useDayStatsWithTotal } from './useDayStats.ts';
 
 export const HistoryModal: React.FC = () => {
   const { activeModal, items, selectedDay, setSelectedDay, closeModal } = useApp();
 
-  const dayStats = useMemo(() => {
-    const days: Record<string, number> = {};
-    items.forEach((e) => {
-      const d = dateISO(e.ts);
-      days[d] = (days[d] || 0) + 1;
-    });
-    const sorted = Object.keys(days).sort().reverse();
-    return {
-      days,
-      sorted,
-      total: items.length,
-    };
-  }, [items]);
+  const dayStats = useDayStatsWithTotal(items);
 
   if (activeModal !== 'history') return null;
 

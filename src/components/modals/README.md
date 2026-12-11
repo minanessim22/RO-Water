@@ -39,6 +39,12 @@ Upstream: [../README.md](../README.md).
   `rt`, and `ls` `[src/components/modals/LimitsModal.tsx:LKEYS]`.
 - `ExcelModal` (`React.FC`, no props) — day multi-select that drives
   `exportLogXlsx` `[src/components/modals/ExcelModal.tsx:dayStats]`.
+- `dayStats.ts` / `useDayStats.ts` — the shared day-map computation behind both
+  pickers: `computeDayStats` returns the ExcelModal shape `{ days, sorted }`,
+  `computeDayStatsWithTotal` adds HistoryModal's `total`, and the two hooks keep
+  the original `[items]` memo dependencies
+  `[src/components/modals/dayStats.ts:computeDayStats]`
+  `[src/components/modals/useDayStats.ts:useDayStats]`.
 
 ## Invariants
 
