@@ -105,7 +105,9 @@ Upstream: [../README.md](../README.md).
   (unsynced) entries appear immediately
   `[src/components/views/LineSampleView.tsx:rows]`.
 - The sample summary averages with one decimal and counts out-of-limit rows only
-  when `limits.ls` actually defines a bound
+  when `limits.ls` actually defines a bound; the arithmetic lives in
+  `lineSample.ts` and the view keeps its `useMemo`/dependencies/trigger timing
+  `[src/domain/lineSample.ts:summarizeSamples]`
   `[src/components/views/LineSampleView.tsx:hasStatus]`.
 - The `sampWhen` clock follows "now" every 15 s only until the user edits the
   field (`sampTouched`), so typing is never overwritten
