@@ -1,5 +1,9 @@
 import type { LogRow, LogType } from './types.ts';
 import { dateISO } from './tz.ts';
+import { EVENT_LABELS } from './eventLabels.ts';
+
+// Re-exported so existing importers of `analytics.ts` keep working unchanged.
+export { EVENT_LABELS };
 
 /**
  * Pure analytics for the shift log. Everything here is derived from the same
@@ -64,19 +68,6 @@ export interface DashboardData {
   bestDay: { day: string; transferL: number } | null;
   busiestDay: { day: string; events: number } | null;
 }
-
-export const EVENT_LABELS: Record<string, string> = {
-  ts: 'Transfer Start',
-  te: 'Transfer End',
-  rs: 'RO Start',
-  rp: 'RO Stop',
-  pt: 'Prep Tank TDS',
-  ft: 'Feed Tank TDS',
-  rt: 'RO Tank TDS',
-  ls: 'Line Sample',
-  tl: 'Tank Level',
-  nt: 'Note',
-};
 
 export const HOUR_BUCKETS = [
   '00–02',

@@ -4,6 +4,7 @@ import { lastBefore } from '../domain/buildMsg.ts';
 import { roProd } from '../domain/tanks.ts';
 import { sampStatus } from '../domain/limits.ts';
 import { tsCalc, hm } from '../domain/timesheetCalc.ts';
+import { EVENT_EXPORT_LABELS } from '../domain/eventLabels.ts';
 
 // xlsx is intentionally NOT an npm dependency: the migration contract requires
 // it to be loaded lazily from cdnjs (v0.18.5, with this exact SRI hash) only
@@ -96,19 +97,6 @@ export async function saveFile(name: string, blob: Blob): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-const EVENT_NAMES: Record<string, string> = {
-  ts: 'Transfer Start',
-  te: 'Transfer End',
-  rs: 'RO Start',
-  rp: 'RO Stop',
-  pt: 'Prep Tank TDS',
-  ft: 'Feed Tank TDS',
-  rt: 'RO Tank TDS',
-  ls: 'Line Sample TDS',
-  tl: 'Tank Level',
-  nt: 'Note',
-};
-
 export async function exportLogXlsx(items: LogRow[], selectedDays: string[]): Promise<void> {
   const set = new Set(selectedDays);
   const list = items.filter(e => set.has(dateISO(e.ts))).sort((a, b) => a.ts - b.ts);
@@ -126,7 +114,7 @@ export async function exportLogXlsx(items: LogRow[], selectedDays: string[]): Pr
     return {
       Date: dateISO(e.ts),
       Time: tOf(e.ts),
-      Event: EVENT_NAMES[e.type] || e.type,
+      Event: EVENT_EXPORT_LABELS[e.type] || e.type,
       'Volume (L)': f.vol ?? f.l ?? '',
       'Feed added (L)': f.fd ?? '',
       'RO added (L)': f.ro ?? '',
