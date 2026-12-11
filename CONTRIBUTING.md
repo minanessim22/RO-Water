@@ -101,6 +101,6 @@ from every screenshot or log.
 
 ## Reporting problems
 
-- Bugs and feature requests: [open an issue](https://github.com/minanessim22/RO-Water-/issues)
+- Bugs and feature requests: [open an issue](https://github.com/minanessim22/RO-Water/issues)
   with the templates.
 - Security issues: follow [`SECURITY.md`](./SECURITY.md) and report privately.

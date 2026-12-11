@@ -86,8 +86,9 @@ production reports are the second exception: they live outside the context, in t
   whose message is unchanged. For rows still in the offline queue it rewrites the
   queued item and persists the queue; only server rows are PATCHed [AppContext.tsx:if (e.type !== 'te' && e.type !== 'rp') continue] [AppContext.tsx:if (m === e.msg) continue] [AppContext.tsx:OfflineStorage.saveQueue(queue)]
 - `recalc` stops on the first network failure instead of continuing to PATCH [AppContext.tsx:if (er.net) break]
-- Entry ids come from `crypto.randomUUID()` with a `Math.random` fallback for
-  insecure contexts [AppContext.tsx:crypto.randomUUID]
+- Entry ids come from `crypto.randomUUID()` with a `crypto.getRandomValues`
+  fallback (Web Crypto) for contexts without `randomUUID`
+  [AppContext.tsx:crypto.randomUUID] [AppContext.tsx:crypto.getRandomValues]
 - `discardQueue` persists an empty queue and empties the state in one step, so
   no caller can clear only one of the two [AppContext.tsx:discardQueue — OfflineStorage.saveQueue([]) then setQueue([])]
 - `signOut` clears the cache, session, role, `hasTs`, rows, limits, `editingItem`
