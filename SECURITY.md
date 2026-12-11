@@ -72,6 +72,22 @@ Out of scope:
 - Session material is stored in the browser's `localStorage` (that is what makes
   the offline mode work). Signing out clears the session and the cached rows.
 
+## Accepted Risks
+
+### `localStorage` as the offline-first persistence layer
+
+Intentional offline-first PWA architecture: operational queues, cached shift
+data, and session tokens are persisted in `localStorage` to ensure uninterrupted
+factory logging during intermittent internet connectivity. Mitigated via strict
+Content Security Policy (CSP) and Supabase PostgreSQL Row-Level Security (RLS).
+
+This is a deliberate, accepted risk (CodeQL
+`js/clear-text-storage-of-sensitive-data`, dismissed as "won't fix" on
+2026-12-11). The trade-off keeps the app usable through connectivity gaps; the
+strict CSP limits script-injection avenues and RLS remains the authoritative data
+boundary. Revisit this decision if the authentication or persistence model
+changes (for example, moving session tokens out of web storage).
+
 ## Never committed
 
 - personal access tokens, service-role keys, database passwords,
