@@ -75,7 +75,10 @@ Upstream: [../README.md](../README.md).
   cartons-per-day bar chart. Only days with a saved production report are charted
   `[src/components/views/ProductionPanel.tsx:summarizeReports]`.
 - `format.ts` — the shared `shortDay(day)` / `thin(labels, max)` helpers used by the
-  analytics panels for axis labels `[src/components/views/format.ts:shortDay]`.
+  analytics panels for axis labels, plus `litres1`, `litresWhole` and `pct1`
+  (ProductionHistory and WastePanel keep the two litres shapes distinct)
+  `[src/components/views/format.ts:shortDay]` `[src/components/views/format.ts:litres1]`
+  `[src/components/views/format.ts:litresWhole]` `[src/components/views/format.ts:pct1]`.
 - `WasteReport` (`React.FC<{ reports, month?, onMonthChange?, scopeLabel?, title? }>`) —
   presentational waste summary and per-day list over `DayReport[]`, used by
   `ProductionView` `[src/components/views/WasteReport.tsx:WasteReport]`.

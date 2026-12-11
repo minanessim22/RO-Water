@@ -7,6 +7,7 @@ import {
   historyReportText,
   savedMonthReports,
 } from '../../export/productionExport.ts';
+import { litres1, pct1 } from './format.ts';
 
 interface Props {
   /** Every day the daily report knows about; only saved days reach the table. */
@@ -23,8 +24,6 @@ interface Props {
   onDeleteDay?: (day: string) => Promise<'synced' | 'queued'>;
 }
 
-const litres = (n: number | null | undefined): string => (n == null ? '—' : `${fmt(Math.round(n * 10) / 10)} L`);
-const percent = (n: number | null): string => (n == null ? '—' : `${n.toFixed(1)} %`);
 const errText = (e: any, fallback: string): string => {
   const s = e && e.status;
   if (s === 401 || s === 403) return 'You do not have permission to change production reports.';
@@ -298,11 +297,11 @@ export const ProductionHistory: React.FC<Props> = ({
                 return (
                   <tr key={r.day} className={r.status === 'negative' ? 'is-negative' : undefined}>
                     <th scope="row">{dlabel(r.day)}</th>
-                    <td title={openingTitle(r)}>{litres(r.openingL)}</td>
-                    <td>{litres(r.transferredL)}</td>
-                    <td>{litres(r.availableL)}</td>
+                    <td title={openingTitle(r)}>{litres1(r.openingL)}</td>
+                    <td>{litres1(r.transferredL)}</td>
+                    <td>{litres1(r.availableL)}</td>
                     <td title={endingTitle(r)}>
-                      {litres(r.endingL)}
+                      {litres1(r.endingL)}
                       {r.endingAssumed && <span className="hist-tag">est. empty</span>}
                     </td>
                     <td className="is-cartons">
@@ -356,9 +355,9 @@ export const ProductionHistory: React.FC<Props> = ({
                         fmt(r.cartons)
                       )}
                     </td>
-                    <td>{litres(r.consumptionL)}</td>
-                    <td className="is-waste">{litres(r.wasteL)}</td>
-                    <td>{percent(r.wastePct)}</td>
+                    <td>{litres1(r.consumptionL)}</td>
+                    <td className="is-waste">{litres1(r.wasteL)}</td>
+                    <td>{pct1(r.wastePct)}</td>
                     <td className={r.status === 'ok' ? 'hist-status is-ok' : 'hist-status is-warn'}>{status}</td>
                     <td className="is-actions">
                       <span className="hist-action-group">
@@ -415,12 +414,12 @@ export const ProductionHistory: React.FC<Props> = ({
                 </th>
                 <td>—</td>
                 <td>—</td>
-                <td>{litres(totals.summary.availableL)}</td>
+                <td>{litres1(totals.summary.availableL)}</td>
                 <td>—</td>
                 <td>{totals.cartons ? fmt(totals.cartons) : '—'}</td>
-                <td>{litres(totals.consumptionL)}</td>
-                <td className="is-waste">{litres(totals.summary.wasteL)}</td>
-                <td>{percent(totals.summary.wastePct)}</td>
+                <td>{litres1(totals.consumptionL)}</td>
+                <td className="is-waste">{litres1(totals.summary.wasteL)}</td>
+                <td>{pct1(totals.summary.wastePct)}</td>
                 <td className="hist-status is-ok">
                   {totals.summary.days} complete {totals.summary.days === 1 ? 'day' : 'days'}
                 </td>
