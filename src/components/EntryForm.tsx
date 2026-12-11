@@ -5,6 +5,7 @@ import { inputVal, fromInput } from '../domain/tz.ts';
 import { build } from '../domain/buildMsg.ts';
 import { transferNote, roNote, blendWarn, prepTdsAt, TCAPS } from '../domain/tanks.ts';
 import { parseArabicNum } from '../domain/arabicNum.ts';
+import { EVENT_KIND } from '../domain/eventKind.ts';
 
 const GROUPS: Array<[string, LogType[]]> = [
   ['Transfer', ['ts', 'te']],
@@ -13,19 +14,6 @@ const GROUPS: Array<[string, LogType[]]> = [
   ['End of day', ['tl']],
   ['Other', ['nt']],
 ];
-
-const KIND: Record<string, string> = {
-  ts: 'start',
-  rs: 'start',
-  te: 'stop',
-  rp: 'stop',
-  pt: 'meas',
-  ft: 'meas',
-  rt: 'meas',
-  ls: 'meas',
-  tl: 'meas',
-  nt: 'note',
-};
 
 const TYPES: Record<
   LogType,
@@ -246,7 +234,7 @@ export const EntryForm: React.FC = () => {
     const msg = build(cur, f, ts, items);
 
     // Confirm dialogs for new entries
-    if (!editingItem && (KIND[cur] === 'start' || KIND[cur] === 'stop')) {
+    if (!editingItem && (EVENT_KIND[cur] === 'start' || EVENT_KIND[cur] === 'stop')) {
       const extra =
         cur === 'ts'
           ? transferNote(items, f.vol)
@@ -257,7 +245,7 @@ export const EntryForm: React.FC = () => {
         title: `Confirm ${TYPES[cur].label}`,
         body: msg,
         extra,
-        kindClass: KIND[cur],
+        kindClass: EVENT_KIND[cur],
         onConfirm: () => {
           doSubmit(f, ts);
         },
@@ -272,7 +260,7 @@ export const EntryForm: React.FC = () => {
           title: `Confirm ${TYPES[cur].label}`,
           body: msg,
           extra: w,
-          kindClass: KIND[cur],
+          kindClass: EVENT_KIND[cur],
           onConfirm: () => {
             doSubmit(f, ts);
           },
@@ -298,7 +286,7 @@ export const EntryForm: React.FC = () => {
                   <button
                     key={k}
                     type="button"
-                    className={`chip ${KIND[k]}${k === cur ? ' sel' : ''}`}
+                    className={`chip ${EVENT_KIND[k]}${k === cur ? ' sel' : ''}`}
                     onClick={() => handleTypeSelect(k)}
                   >
                     {labelOf(k)}

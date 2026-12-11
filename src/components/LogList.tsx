@@ -3,19 +3,7 @@ import { useApp } from '../store/AppContext.tsx';
 import type { LogRow } from '../domain/types.ts';
 import { dateISO, dayOf, tOf } from '../domain/tz.ts';
 import { lim } from '../domain/limits.ts';
-
-const KIND: Record<string, string> = {
-  ts: 'start',
-  rs: 'start',
-  te: 'stop',
-  rp: 'stop',
-  pt: 'meas',
-  ft: 'meas',
-  rt: 'meas',
-  ls: 'meas',
-  tl: 'meas',
-  nt: 'note',
-};
+import { EVENT_KIND } from '../domain/eventKind.ts';
 
 const KICO: Record<string, string> = {
   start: 'play',
@@ -189,7 +177,7 @@ export const LogList: React.FC = () => {
             {rows.map((e) => {
               const fl = getLimFlag(e);
               const meta: string[] = [];
-              const k = KIND[e.type] || 'note';
+              const k = EVENT_KIND[e.type] || 'note';
               const icoType = KICO[k] || 'note';
 
               if (e.pending) {
