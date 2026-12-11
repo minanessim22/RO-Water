@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useApp } from '../../store/AppContext.tsx';
 import type { TimesheetRow } from '../../domain/types.ts';
 import { supabase } from '../../api/supabase.ts';
+import {
+  timesheetDeleteQuery,
+  timesheetMonthQuery,
+  timesheetUpsertOptions,
+} from '../../api/timesheetQueries.ts';
 import { OfflineStorage } from '../../offline/storage.ts';
 import { syncTimesheetQueue } from '../../offline/timesheetSync.ts';
 import { userIdFromSession } from '../../domain/jwt.ts';
@@ -105,11 +110,7 @@ export const TimesheetView: React.FC = () => {
       await syncTsQueue();
       let rows: TimesheetRow[] = [];
       try {
-        const nextM = nextMonth(m);
-        const res = await supabase.api<TimesheetRow[]>(
-          'GET',
-          `timesheet?select=*&day=gte.${m}-01&day=lt.${nextM}-01&order=day.asc`
-        );
+        const res = await supabase.api<TimesheetRow[]>('GET', timesheetMonthQuery(m));
         rows = res || [];
         setServerRows(rows);
         setNetMsg('');
@@ -245,13 +246,8 @@ export const TimesheetView: React.FC = () => {
     });
 
     try {
-      await supabase.api(
-        'POST',
-        'timesheet?on_conflict=user_id,day',
-        rec,
-        true,
-        'resolution=merge-duplicates,return=minimal'
-      );
+      const upsert = timesheetUpsertOptions();
+      await supabase.api('POST', upsert.path, rec, true, upsert.prefer);
       const updatedQ = { ...tsQ };
       delete updatedQ[day];
       OfflineStorage.saveTimesheetQueue(updatedQ);
@@ -291,10 +287,7 @@ export const TimesheetView: React.FC = () => {
     setTsQ(updatedQ);
 
     try {
-      await supabase.api(
-        'DELETE',
-        `timesheet?day=eq.${encodeURIComponent(day)}`
-      );
+      await supabase.api('DELETE', timesheetDeleteQuery(day));
       // Refill only after the reloaded month rows are in hand (legacy awaited
       // tsLoad() before tsFill()).
       pendingFillRef.current = day;

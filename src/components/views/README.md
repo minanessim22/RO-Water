@@ -199,7 +199,12 @@ Upstream: [../README.md](../README.md).
   `[src/components/views/TimesheetView.tsx:OfflineStorage]`.
 - `TimesheetView` calls Supabase directly: `GET` month rows, `POST` upsert with
   `on_conflict=user_id,day` and `resolution=merge-duplicates`, and `DELETE` by
-  encoded `day` `[src/components/views/TimesheetView.tsx:supabase.api]`.
+  encoded `day`; the paths/options come from `src/api/timesheetQueries.ts` and
+  the calls stay in the view
+  `[src/components/views/TimesheetView.tsx:supabase.api]`
+  `[src/api/timesheetQueries.ts:timesheetMonthQuery]`
+  `[src/api/timesheetQueries.ts:timesheetDeleteQuery]`
+  `[src/api/timesheetQueries.ts:timesheetUpsertOptions]`.
 - Each month load first runs `syncTimesheetQueue()`, so visiting the timesheet
   also flushes queued offline rows
   `[src/components/views/TimesheetView.tsx:syncTimesheetQueue]`.

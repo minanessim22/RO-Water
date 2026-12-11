@@ -25,6 +25,13 @@ callers can tell a network failure from an HTTP rejection.
 - `supabase` — the module-level singleton instance [supabase.ts:supabase]
 - HTTP surfaces used: `POST {SUPABASE_URL}/auth/v1/token?grant_type=...` [supabase.ts:auth/v1/token], `POST {SUPABASE_URL}/auth/v1/logout?scope=local` [supabase.ts:auth/v1/logout], `{method} {SUPABASE_URL}/rest/v1/{path}` [supabase.ts:/rest/v1/]
 
+## Timesheet query helpers (`timesheetQueries.ts`)
+
+- `timesheetMonthQuery(month)` — the exact GET path for one timesheet month (`select=*`, `day=gte`, `day=lt` the next month, `order=day.asc`) [timesheetQueries.ts:timesheetMonthQuery]
+- `timesheetDeleteQuery(day)` — the exact DELETE path, with `encodeURIComponent(day)` [timesheetQueries.ts:timesheetDeleteQuery]
+- `timesheetUpsertOptions()` — `{ path: 'timesheet?on_conflict=user_id,day', prefer: 'resolution=merge-duplicates,return=minimal' }` [timesheetQueries.ts:timesheetUpsertOptions]
+- `TimesheetView` keeps every `supabase.api` call in place and only reads these strings/options from this module [timesheetQueries.ts:TimesheetUpsertOptions]
+
 ## Invariants
 
 - `refresh()` is a three-valued contract: `true` refreshed, `false` the refresh
