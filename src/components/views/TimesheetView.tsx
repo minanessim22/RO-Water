@@ -407,14 +407,6 @@ export const TimesheetView: React.FC = () => {
               onChange={(e) => setBonus(e.target.value)}
             />
           </div>
-          <div>
-            <label htmlFor="tsBN">Bonus note</label>
-            <input
-              id="tsBN"
-              value={bonusNote}
-              onChange={(e) => setBonusNote(e.target.value)}
-            />
-          </div>
         </div>
 
         <label htmlFor="tsNote">Note</label>
@@ -495,11 +487,15 @@ export const TimesheetView: React.FC = () => {
           {netMsg}
         </div>
 
+        <div className="tsscroll">
         <div className="tsrow tshead">
           <div className="d">Day</div>
           <div className="t">In → Out</div>
+          <div className="s">Shift</div>
           <div className="w">Worked</div>
+          <div className="x">Extra</div>
           <div className="b">Bonus</div>
+          <div className="n">Note</div>
         </div>
 
         <div id="tsList">
@@ -521,14 +517,23 @@ export const TimesheetView: React.FC = () => {
                   <div className="t">
                     {r.check_in || '—'} → {r.check_out || '—'}
                   </div>
+                  <div className="s">
+                    {r.sched_from || '—'} → {r.sched_to || '—'}
+                  </div>
                   <div className="w">{hm(c.w)}</div>
+                  <div className="x">
+                    {c.diff == null ? '' : `${c.diff >= 0 ? '+' : ''}${hm(c.diff)}`}
+                  </div>
                   <div className="b">{r.bonus ? `+${r.bonus}` : ''}</div>
+                  <div className="n" dir="auto">{r.note || ''}</div>
                 </div>
               );
             })
           ) : (
             <div className="empty">No days recorded in this month</div>
           )}
+        </div>
+
         </div>
 
         <div className="msg" id="tsTotal">
