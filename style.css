@@ -880,7 +880,8 @@ dialog.modal-dialog::backdrop {
 }
 .tsrow {
   display: grid;
-  grid-template-columns: 1.3fr 1.5fr 1fr 0.8fr;
+  grid-template-columns: 6.5rem 7rem 7rem 4.75rem 5rem 3.5rem minmax(8rem, 1fr);
+  min-width: 46rem;
   gap: 0.4rem;
   padding: 0.6rem 0.2rem;
   border-bottom: 1px solid var(--border-subtle);
@@ -889,8 +890,10 @@ dialog.modal-dialog::backdrop {
   align-items: center;
 }
 .tsrow.tshead { font-weight: 700; color: var(--text-secondary); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; cursor: default; }
+.tsscroll { overflow-x: auto; }
 .tsrow .w { font-weight: 600; }
-.tsrow .b { color: var(--ok-text); font-weight: 700; text-align: end; }
+.tsrow .b { color: var(--ok-text); font-weight: 700; }
+.tsrow .n { min-width: 0; overflow-wrap: anywhere; }
 
 /* ================================ login ================================== */
 .login { margin-top: 1.625rem; text-align: center; }
