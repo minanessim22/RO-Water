@@ -276,7 +276,8 @@ export const EntryForm: React.FC = () => {
     <div className="card reveal-on-scroll" id="formCard">
       <div className="chips" id="chips">
         {GROUPS.map(([g, ks]) => {
-          const arr = ks.filter((k) => !editingItem || k === cur);
+          // "Final Tank Level" is no longer offered for new entries; old ones stay editable.
+          const arr = ks.filter((k) => (editingItem ? k === cur : k !== 'tl'));
           if (!arr.length) return null;
           return (
             <div key={g} className="cgrp">
