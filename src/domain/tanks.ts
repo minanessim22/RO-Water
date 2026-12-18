@@ -145,15 +145,10 @@ export function blendWarn(items: LogRow[], f: Record<string, any>): string {
 export function transferNote(items: LogRow[], vol: number): string {
   const L = tankLevels(items);
   const a = L.pt;
-  const b = L.fp;
   const out: string[] = [];
   if (a) {
     out.push('Prep tank: ' + fmt(a.l) + ' L → ' + fmt(a.l - vol) + ' L');
     if (vol > a.l) out.push('⚠ Prep tank only has ' + fmt(a.l) + ' L');
-  }
-  if (b) {
-    out.push('Final product tank: ' + fmt(b.l) + ' L → ' + fmt(b.l + vol) + ' L');
-    if (b.l + vol > TCAPS.fp) out.push('⚠ Final tank would exceed ' + fmt(TCAPS.fp) + ' L');
   }
   return out.join('\n');
 }
