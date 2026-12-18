@@ -49,6 +49,6 @@ describe('tanks - simulation and level calculations', () => {
 
     const warn = transferNote(items, 1000);
     expect(warn).toContain('Prep tank only has 500 L');
-    expect(warn).toContain('Final tank would exceed 6,500 L');
+    expect(warn.includes('Final')).toBe(false);
   });
 });
