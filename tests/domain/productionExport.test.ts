@@ -21,7 +21,7 @@ const tl = (at: string, l: number): LogRow =>
 const input = (day: string, o: Partial<ProductionInput> = {}): ProductionInput => ({
   day,
   cartons: null,
-  openingOverrideL: null,
+  transferredOverrideL: null,
   ...o,
 });
 
@@ -35,24 +35,23 @@ const reports = buildReports(
   [input('2026-12-08', { cartons: 400 }), input('2026-12-09', { cartons: 200 })]
 );
 
-test('history rows follow the report numbers and label an assumed ending', () => {
+test('history rows follow the report numbers and say where the transferred litres came from', () => {
   const byDay = new Map(reports.map(r => [r.day, r] as const));
   const logged = historyRow(byDay.get('2026-12-08')!);
   assert.equal(logged.Day, '2026-12-08');
-  assert.equal(logged['Opening (L)'], 0);
   assert.equal(logged['Transferred (L)'], 8000);
-  assert.equal(logged['Available (L)'], 8000);
-  assert.equal(logged['Ending (L)'], 2000);
-  assert.equal(logged['Ending source'], 'logged');
+  assert.equal(logged['Transferred source'], 'log');
   assert.equal(logged.Cartons, 400);
   assert.equal(logged['Consumption (L)'], 4800);
-  assert.equal(logged['Waste (L)'], 1200);
-  assert.equal(logged['Waste (%)'], 15);
+  assert.equal(logged['Waste (L)'], 3200);
+  assert.equal(logged['Waste (%)'], 40);
   assert.equal(logged.Status, 'OK');
 
-  const assumed = historyRow(byDay.get('2026-12-09')!);
-  assert.equal(assumed['Ending (L)'], 0);
-  assert.equal(assumed['Ending source'], 'assumed empty');
+  const typed = historyRow(
+    buildReports([transfer('2026-12-12T10:00', 8000)], [input('2026-12-12', { cartons: 100, transferredOverrideL: 3000 })])[0]
+  );
+  assert.equal(typed['Transferred (L)'], 3000);
+  assert.equal(typed['Transferred source'], 'typed');
 });
 
 test('historyRows sorts newest first and keeps incomplete rows blank', () => {
@@ -101,11 +100,10 @@ test('historyReportText writes a readable report with per-day lines and the peri
   assert.match(text, /^Water waste report\n/);
   assert.match(text, /Panorama Factory Station · December 2026/);
   assert.match(text, /2 saved days · generated \d{4}-\d{2}-\d{2} /);
-  assert.match(text, /Available 7,000 L · cartons 200 \(2,400 L\) · ending 0 L \(estimated empty\)/);
-  assert.match(text, /Waste 4,600 L · 65\.7 % of available/);
-  assert.match(text, /Waste 1,200 L · 15\.0 % of available/);
-  assert.match(text, /Total \(2 complete days\): 5,800 L wasted of 15,000 L available \(38\.7 %\)/);
-  assert.match(text, /1 day counted with an empty final tank/);
+  assert.match(text, /Transferred 5,000 L · cartons 200 \(2,400 L\)/);
+  assert.match(text, /Waste 2,600 L · 52\.0 % of transferred/);
+  assert.match(text, /Waste 3,200 L · 40\.0 % of transferred/);
+  assert.match(text, /Total \(2 complete days\): 5,800 L wasted of 13,000 L transferred \(44\.6 %\)/);
   // The report is not the tab-separated table.
   assert.equal(text.includes('\t'), false);
 });
