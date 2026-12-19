@@ -40,17 +40,20 @@ Upstream: [../README.md](../README.md).
 - `TimesheetView` (`React.FC`, no props) — per-day check-in/check-out and shift
   editing with a month table, live `tsCalc` breakdown, and Excel export
   `[src/components/views/TimesheetView.tsx:tsCalc]`.
-- `AnalyticsView` (`React.FC`, no props) — read-only dashboard: KPI cards, the
+- `AnalyticsView` (`React.FC`, no props) — read-only dashboard: KPI cards, an Arabic RTL
+  **Average Transfer Time** card (weighted minutes per ton, same-day gap mean/median,
+  completed-transfer count, totals, selected range and an empty state), the
   `WastePanel` water-waste summary (gauge, trend vs the previous window, worst
   days, daily waste chart), daily transfer area chart, RO-runtime bars, event-flow
   bars, the `ProductionPanel` cartons/waste-per-carton trend, TDS health sparklines
   and a 2-hour activity matrix. The analytics half is computed from `items` by
-  `computeDashboard(items, range)` with a local `7D/14D/30D/ALL` switch
+  `computeDashboard(items, appliedRange, nowMs, customRange)` with a local `7D/14D/30D/ALL/Custom` switch; Custom shows `from` / `to` date inputs (inclusive) and keeps the previous fixed range while they are incomplete or invalid
   `[src/components/views/AnalyticsView.tsx:computeDashboard]`
   `[src/domain/analytics.ts:computeDashboard]`; the production panels read the saved
   daily reports. It also shows a "Water waste" KPI for the same window, built from
   the saved daily production reports
-  `[src/components/views/AnalyticsView.tsx:wasteSeries]`.
+  `[src/components/views/AnalyticsView.tsx:wasteSeries]`
+  `[src/components/views/AnalyticsView.tsx:pickRange]`.
 - `ProductionView` (`React.FC`, no props) — daily production report for one Cairo
   calendar day: opening FPT balance (derived, never typed), transfers from the log,
   ending FPT balance and cartons, derived consumption and waste, a Save button, a
@@ -147,10 +150,23 @@ Upstream: [../README.md](../README.md).
 - `LoginView` surfaces `localErr` before the context `loginError`, and disables
   both inputs and the submit button while a sign-in is in flight
   `[src/components/views/LoginView.tsx:isLoading]`.
-- `AnalyticsView` never writes: it takes `items` from the context, keeps the selected
-  range in component state, and recomputes with `useMemo` on `[items, range]`, so a
-  poll that changes `items` refreshes the charts without any extra request
-  `[src/components/views/AnalyticsView.tsx:useMemo]`. The only data it adds beyond
+- `AnalyticsView` never writes: it takes `items` from the context and keeps the
+  selected range plus the custom `from` / `to` date inputs in component state (the
+  range was never persisted, so nothing is read from or written to storage for it).
+  It recomputes with `useMemo` on `[items, appliedRange, customFrom, customTo]`, so
+  a poll that changes `items` refreshes the charts without any extra request
+  `[src/components/views/AnalyticsView.tsx:useMemo]`. With **Custom** selected, the
+  applied range is `custom` only when `isValidDayRange(customFrom, customTo)` is
+  true; while the inputs are incomplete or invalid the view keeps the previous
+  fixed range (`lastPreset`) and shows an Arabic hint or validation error instead of
+  calling `computeDashboard` with a bad window
+  `[src/components/views/AnalyticsView.tsx:isValidDayRange]`
+  `[src/components/views/AnalyticsView.tsx:pickRange]`. The transfer card renders
+  `data.transferStats` in an Arabic `dir="rtl"` section with an empty state when no
+  completed transfer exists in the window, and reuses the existing `.an-panel`,
+  `.an-stats` / `.an-stat` and `.an-kpi-value` classes; only `.an-custom-range`,
+  `.an-range-hint` and wrapping for the segmented control add CSS
+  `[src/components/views/AnalyticsView.tsx:stats]`. The only data it adds beyond
   `items` is the saved production reports from `useProductionDays`, filtered to the
   dashboard window (`startDay`..`endDay`); days without a complete report are `null`
   in the waste sparkline, never `0`

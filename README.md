@@ -28,9 +28,9 @@ rollback target.
 - **Shift log** — transfers, RO cycles, tank levels, TDS measurements and notes, with a safe two-tap delete and editable history.
 - **Lab analyses** — line samples against configurable TDS limits with Excel/PNG export.
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
-- **Analytics** — transfer volume, RO runtime, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days).
+- **Analytics** — transfer volume, RO runtime, average transfer time per ton, same-day transfer gaps, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days); range buttons 7D/14D/30D/ALL plus an inclusive custom from/to range.
 - **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
-- **Engineered for the field** — strict TypeScript, 191 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
+- **Engineered for the field** — strict TypeScript, 193 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -51,7 +51,7 @@ RO-Water/
 │   │   ├── buildMsg.ts        # Building automatic event messages
 │   │   ├── blendCalc.ts       # Precise blend calculator
 │   │   ├── timesheetCalc.ts   # Attendance, lateness, and overtime calculations
-│   │   ├── analytics.ts       # Dashboard aggregation, deltas and quality metrics
+│   │   ├── analytics.ts       # Dashboard aggregation, transfer-time stats, custom ranges, deltas and quality metrics
 │   │   ├── production.ts      # Daily production/waste report derivation
 │   │   └── jwt.ts             # JWT payload decoding for the session
 │   ├── offline/         # Sync engine, timesheet queue and localStorage management
@@ -64,7 +64,7 @@ RO-Water/
 │   ├── App.tsx          # Root component and screen routing
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 191 tests: domain unit tests in 11 files + regression suite + SW + storageCompat
+├── tests/               # 193 tests: domain unit tests in 11 files + regression suite + SW + storageCompat
 ├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
@@ -107,6 +107,12 @@ flowchart LR
   OFF -->|flush when online| SB
   SW -.->|offline shell and assets| UI
 ```
+
+#### Analytics transfer metrics
+
+The **Average Transfer Time** card in Analytics is computed by `computeTransferStats` from the same Cairo-day window as the rest of the dashboard. A transfer is a `ts` row followed by its `te` row; if an End is logged more than once, the last End before the next Start (or the end of data) counts, and unmatched Ends or Starts without an End are ignored. Transfer durations are whole minutes (rounded from the End minus Start timestamps, as in the log messages). The primary value is weighted: sum of transfer minutes / sum of tons (litres / 1000), rounded to one decimal. The secondary gap is the mean and median of End -> next Start minutes, counting only pairs on the same Cairo calendar day. The same pass returns the completed-transfer count, total litres and total minutes; empty data or zero total volume yields `null` ratios (shown as `—`), never `NaN`.
+
+The fixed **7D / 14D / 30D / ALL** buttons are unchanged. **Custom** adds `from` / `to` date inputs (both inclusive). Incomplete input (`from` or `to` missing) or invalid input (non-date or `from > to`) is ignored: the view keeps the previous fixed range while the custom range is incomplete, and `computeDashboard` falls back to the default 14-day window when called with an invalid custom range. Range selection lives in component state only; it was not persisted before and is not persisted now. The new card's labels are Arabic and RTL-safe; the rest of the Analytics screen keeps its existing language.
 
 ### Local Interface & Invariants
 - `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` plus Google Fonts and `'unsafe-inline'`; images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:Content-Security-Policy]). No inline script and no `eval` is permitted.
@@ -173,7 +179,7 @@ pnpm install --node-linker=hoisted --shamefully-hoist
 | `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
 | `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
-| `pnpm test` | Full test suite (currently 191 tests: domain unit tests in 11 files + regression suite + SW + storageCompat) |
+| `pnpm test` | Full test suite (currently 193 tests: domain unit tests in 11 files + regression suite + SW + storageCompat) |
 | `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
 > `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.
@@ -361,4 +367,3 @@ permission of the copyright holder.
 Built with React, Vite, TypeScript, Supabase and the "Obsidian Telemetry" /
 Clean-Light design system. The v33 app was the parity reference during the
 migration and now lives only in git history and the `v34.1.1` release.
-

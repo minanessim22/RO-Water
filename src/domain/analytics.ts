@@ -11,13 +11,19 @@ export { EVENT_LABELS };
  * source and keeps working offline.
  */
 
-export type AnalyticsRange = '7d' | '14d' | '30d' | 'all';
+export type AnalyticsRange = '7d' | '14d' | '30d' | 'all' | 'custom';
 
-export const RANGE_DAYS: Record<Exclude<AnalyticsRange, 'all'>, number> = {
+export const RANGE_DAYS: Record<Exclude<AnalyticsRange, 'all' | 'custom'>, number> = {
   '7d': 7,
   '14d': 14,
   '30d': 30,
 };
+
+/** Inclusive Cairo-day window supplied when `range` is `'custom'`. */
+export interface CustomRange {
+  from: string;
+  to: string;
+}
 
 export interface DayPoint {
   day: string;
@@ -46,6 +52,20 @@ export interface Totals {
   roTankTds: number | null;
 }
 
+/** Transfer-time statistics for completed transfers (`ts` followed by `te`). */
+export interface TransferStats {
+  /** Completed transfers counted; unmatched Ends and Starts without an End do not count. */
+  count: number;
+  totalLiters: number;
+  totalMinutes: number;
+  /** Weighted average: sum of minutes ÷ sum of tons (litres / 1000), one decimal. */
+  avgMinutesPerTon: number | null;
+  /** Number of End → next Start gaps that fell on the same Cairo calendar day. */
+  gapCount: number;
+  gapMeanMin: number | null;
+  gapMedianMin: number | null;
+}
+
 export interface QualityMetric {
   key: string;
   label: string;
@@ -61,6 +81,7 @@ export interface DashboardData {
   days: DayPoint[];
   totals: Totals;
   previous: Totals | null;
+  transferStats: TransferStats;
   deltas: { transferPct: number | null; roPct: number | null; prepTdsDelta: number | null };
   eventCounts: Array<{ type: LogType; label: string; count: number }>;
   hourMatrix: { buckets: string[]; rows: Array<{ day: string; counts: number[] }>; max: number };
@@ -139,6 +160,77 @@ const emptyBucket = (day: string): Bucket => ({
 
 const avg = (list: number[]): number | null =>
   list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : null;
+
+const round1 = (v: number): number => Math.round(v * 10) / 10;
+
+const median = (list: number[]): number | null => {
+  if (!list.length) return null;
+  const sorted = list.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const value = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return round1(value);
+};
+
+/**
+ * Transfer-time statistics from raw log rows.
+ *
+ * A transfer is a `ts` followed by its `te`; a re-logged End replaces the
+ * previous one, and the last End before the next Start (or end of data) is the
+ * one that counts. Unmatched Ends and Starts without an End are ignored.
+ * Durations are whole minutes, matching the log message builder. The primary
+ * ratio uses the weighted totals (sum of minutes ÷ sum of tons), never the mean
+ * of per-transfer ratios. Gaps run from a counted transfer's End to the next
+ * counted transfer's Start and only count when both fall on the same Cairo day.
+ */
+export function computeTransferStats(items: LogRow[]): TransferStats {
+  const rows = sortedRows(items);
+  const transfers: Array<{ start: LogRow; end: LogRow; minutes: number }> = [];
+  let start: LogRow | null = null;
+  let end: LogRow | null = null;
+
+  const finish = (): void => {
+    if (!start || !end) return;
+    const minutes = Math.round((end.ts - start.ts) / 60000);
+    if (Number.isFinite(minutes) && minutes >= 0) transfers.push({ start, end, minutes });
+  };
+
+  for (const row of rows) {
+    if (row.type === 'ts') {
+      finish();
+      start = row;
+      end = null;
+    } else if (row.type === 'te' && start) {
+      // A re-logged End replaces the previous one; the next Start closes the pair.
+      end = row;
+    }
+  }
+  finish();
+
+  let litersRaw = 0;
+  let totalMinutes = 0;
+  const gaps: number[] = [];
+  for (let i = 0; i < transfers.length; i++) {
+    const t = transfers[i];
+    litersRaw += num(t.start.f?.vol) ?? 0;
+    totalMinutes += t.minutes;
+    if (i === 0) continue;
+    const previous = transfers[i - 1];
+    if (dateISO(previous.end.ts) !== dateISO(t.start.ts)) continue;
+    const gap = Math.round((t.start.ts - previous.end.ts) / 60000);
+    if (Number.isFinite(gap) && gap >= 0) gaps.push(gap);
+  }
+
+  const tons = litersRaw / 1000;
+  return {
+    count: transfers.length,
+    totalLiters: round1(litersRaw),
+    totalMinutes: round1(totalMinutes),
+    avgMinutesPerTon: transfers.length > 0 && tons > 0 ? round1(totalMinutes / tons) : null,
+    gapCount: gaps.length,
+    gapMeanMin: avg(gaps),
+    gapMedianMin: median(gaps),
+  };
+}
 
 function aggregate(rows: LogRow[], dayFilter?: Set<string>): Map<string, Bucket> {
   const out = new Map<string, Bucket>();
@@ -241,6 +333,26 @@ export function dayRange(start: string, end: string): string[] {
   return out;
 }
 
+function isISODay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const t = Date.parse(value + 'T00:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === value;
+}
+
+/** Inclusive custom range validation for date inputs: real days, `from <= to`. */
+export function isValidDayRange(
+  from: string | null | undefined,
+  to: string | null | undefined
+): boolean {
+  return (
+    typeof from === 'string' &&
+    typeof to === 'string' &&
+    isISODay(from) &&
+    isISODay(to) &&
+    from <= to
+  );
+}
+
 export function shiftDay(day: string, days: number): string {
   const t = Date.parse(day + 'T00:00:00Z');
   return new Date(t + days * 86400000).toISOString().slice(0, 10);
@@ -260,24 +372,41 @@ export function cairoHour(ts: number): number {
 export function computeDashboard(
   items: LogRow[],
   range: AnalyticsRange,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  custom?: CustomRange
 ): DashboardData {
   const rows = sortedRows(items);
   const all = aggregate(rows);
   const buckets = [...all.values()].sort((a, b) => a.day.localeCompare(b.day));
   const lastDay = buckets.length ? buckets[buckets.length - 1].day : null;
   const today = dateISO(nowMs);
-  const endDay = lastDay ?? today;
+  const fallbackEnd = lastDay ?? today;
 
   let startDay: string;
-  if (range === 'all') {
+  let endDay: string;
+  let appliedRange: AnalyticsRange = range;
+  if (range === 'custom') {
+    if (custom && isValidDayRange(custom.from, custom.to)) {
+      startDay = custom.from;
+      endDay = custom.to;
+    } else {
+      // Incomplete or invalid bounds are ignored: keep a predictable default view.
+      appliedRange = '14d';
+      endDay = fallbackEnd;
+      startDay = shiftDay(endDay, -(RANGE_DAYS['14d'] - 1));
+    }
+  } else if (range === 'all') {
+    endDay = fallbackEnd;
     startDay = buckets.length ? buckets[0].day : today;
   } else {
+    endDay = fallbackEnd;
     startDay = shiftDay(endDay, -(RANGE_DAYS[range] - 1));
   }
 
   const windowDays = dayRange(startDay, endDay);
   const inWindow = new Set(windowDays);
+  const windowRows = rows.filter((row) => inWindow.has(dateISO(row.ts)));
+  const transferStats = computeTransferStats(windowRows);
   const days = windowDays.map((d) => {
     const b = all.get(d);
     return b ? toDayPoint(b) : toDayPoint(emptyBucket(d));
@@ -291,11 +420,10 @@ export function computeDashboard(
   const prevStart = shiftDay(prevEnd, -(spanDays - 1));
   const prevWindow = new Set(dayRange(prevStart, prevEnd));
   const prevBuckets = buckets.filter((b) => prevWindow.has(b.day));
-  const previous = range === 'all' || prevBuckets.length === 0 ? null : totalsOf(prevBuckets);
+  const previous = appliedRange === 'all' || prevBuckets.length === 0 ? null : totalsOf(prevBuckets);
 
   const typeCounts = new Map<LogType, number>();
-  for (const row of rows) {
-    if (!inWindow.has(dateISO(row.ts))) continue;
+  for (const row of windowRows) {
     typeCounts.set(row.type, (typeCounts.get(row.type) || 0) + 1);
   }
   const eventCounts = [...typeCounts.entries()]
@@ -305,9 +433,8 @@ export function computeDashboard(
   const hourBuckets = HOUR_BUCKETS.map((label) => label);
   const counts = new Map<string, number[]>();
   for (const d of windowDays) counts.set(d, new Array(HOUR_BUCKETS.length).fill(0));
-  for (const row of rows) {
+  for (const row of windowRows) {
     const day = dateISO(row.ts);
-    if (!inWindow.has(day)) continue;
     const arr = counts.get(day);
     if (!arr) continue;
     const idx = Math.min(HOUR_BUCKETS.length - 1, Math.floor(cairoHour(row.ts) / 2));
@@ -352,12 +479,13 @@ export function computeDashboard(
     : null;
 
   return {
-    range,
+    range: appliedRange,
     startDay: windowDays[0] ?? null,
     endDay: windowDays[windowDays.length - 1] ?? null,
     days,
     totals,
     previous,
+    transferStats,
     deltas: {
       transferPct: previous ? pctChange(totals.transferL, previous.transferL) : null,
       roPct: previous ? pctChange(totals.roMin, previous.roMin) : null,
