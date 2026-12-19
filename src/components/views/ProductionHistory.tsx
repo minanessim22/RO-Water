@@ -31,22 +31,6 @@ const errText = (e: any, fallback: string): string => {
   return fallback;
 };
 
-const openingTitle = (r: DayReport): string => {
-  if (r.openingSource === 'override') return 'Manually entered on an older report';
-  if (r.openingSource === 'carried') {
-    const from = r.openingFromDay ? dlabel(r.openingFromDay) : 'an earlier day';
-    return r.openingAssumed
-      ? `Carried from ${from}, where the tank was counted as empty`
-      : `Carried from the Final Tank Level logged on ${from}`;
-  }
-  return 'Tank counted as empty: no earlier Final Tank Level is recorded';
-};
-
-const endingTitle = (r: DayReport): string =>
-  r.endingAssumed
-    ? 'No Final Tank Level was logged for this day: the tank is counted as empty (0 L)'
-    : 'Final Tank Level logged for this day';
-
 /**
  * The production screen's history card: the saved daily reports of one month (or all months),
  * newest first, with inline carton editing, per-row actions (edit / open in the log / delete with a
@@ -75,7 +59,6 @@ export const ProductionHistory: React.FC<Props> = ({
     () => savedMonthReports(reports, savedDays, all ? 'all' : month),
     [reports, savedDays, all, month]
   );
-  const hasAssumed = days.some(r => r.endingAssumed);
   const label = all ? 'All months' : mlabel(month);
   const totals = useMemo(() => {
     const summary = summarizeReports(days);
@@ -279,10 +262,7 @@ export const ProductionHistory: React.FC<Props> = ({
             <thead>
               <tr>
                 <th scope="col">Day</th>
-                <th scope="col">Opening</th>
                 <th scope="col">Transferred</th>
-                <th scope="col">Available</th>
-                <th scope="col">Ending</th>
                 <th scope="col">Cartons</th>
                 <th scope="col">Consumption</th>
                 <th scope="col">Waste</th>
@@ -297,12 +277,9 @@ export const ProductionHistory: React.FC<Props> = ({
                 return (
                   <tr key={r.day} className={r.status === 'negative' ? 'is-negative' : undefined}>
                     <th scope="row">{dlabel(r.day)}</th>
-                    <td title={openingTitle(r)}>{litres1(r.openingL)}</td>
-                    <td>{litres1(r.transferredL)}</td>
-                    <td>{litres1(r.availableL)}</td>
-                    <td title={endingTitle(r)}>
-                      {litres1(r.endingL)}
-                      {r.endingAssumed && <span className="hist-tag">est. empty</span>}
+                    <td title={r.transferredSource === 'manual' ? 'Typed for this day' : 'Sum of the logged transfers'}>
+                      {litres1(r.transferredL)}
+                      {r.transferredSource === 'manual' && <span className="hist-tag">typed</span>}
                     </td>
                     <td className="is-cartons">
                       {editingDay === r.day ? (
@@ -412,10 +389,7 @@ export const ProductionHistory: React.FC<Props> = ({
                 <th scope="row">
                   Total · {days.length} {days.length === 1 ? 'day' : 'days'}
                 </th>
-                <td>—</td>
-                <td>—</td>
                 <td>{litres1(totals.summary.availableL)}</td>
-                <td>—</td>
                 <td>{totals.cartons ? fmt(totals.cartons) : '—'}</td>
                 <td>{litres1(totals.consumptionL)}</td>
                 <td className="is-waste">{litres1(totals.summary.wasteL)}</td>
@@ -430,11 +404,6 @@ export const ProductionHistory: React.FC<Props> = ({
         </div>
       )}
 
-      {hasAssumed && (
-        <div className="msg tight">
-          “est. empty” means no Final Tank Level was logged for that day, so the tank is counted as empty (0 L).
-        </div>
-      )}
       {note && <div className={`msg${note.err ? ' err' : ''}`}>{note.text}</div>}
     </div>
   );

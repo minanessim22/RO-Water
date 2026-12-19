@@ -7,7 +7,6 @@ import {
   BOTTLES_PER_CARTON,
   BOTTLE_L,
   buildReports,
-  prevDay,
   type ProductionInput,
   type ReportStatus,
 } from '../../domain/production.ts';
@@ -31,6 +30,7 @@ export const ProductionView: React.FC = () => {
   const [day, setDay] = useState(() => dateISO(Date.now()));
   const [month, setMonth] = useState(() => dateISO(Date.now()).slice(0, 7));
   const [cartons, setCartons] = useState('');
+  const [transferred, setTransferred] = useState('');
   const [note, setNote] = useState<{ text: string; err: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -46,23 +46,21 @@ export const ProductionView: React.FC = () => {
     if (dirty.current) return;
     const saved = prod.inputs.find(i => i.day === day);
     setCartons(toStr(saved?.cartons));
+    setTransferred(toStr(saved?.transferredOverrideL));
     setNote(null);
   }, [day, prod.ready, prod.inputs]);
 
   const c = optNum(cartons);
   const cartonsBad = c.bad || (c.value != null && !Number.isInteger(c.value));
-  // The typed opening override is gone: the opening balance is derived from the previous ending
-  // balance (assumed empty when there is none). A value saved by an older build is preserved
-  // untouched so old corrections keep counting.
-  const savedOverrideL = prod.inputs.find(i => i.day === day)?.openingOverrideL ?? null;
+  const t = optNum(transferred);
 
   const live: ProductionInput = useMemo(
     () => ({
       day,
       cartons: c.value != null && Number.isInteger(c.value) ? c.value : null,
-      openingOverrideL: savedOverrideL,
+      transferredOverrideL: t.value,
     }),
-    [day, c.value, savedOverrideL]
+    [day, c.value, t.value]
   );
 
   const reports = useMemo(
@@ -80,9 +78,7 @@ export const ProductionView: React.FC = () => {
         return { text: 'No report saved for this day. Enter the cartons produced to calculate waste.', err: false };
       case 'negative':
         return {
-          text: `Waste is negative: the cartons and the ending balance add up to more water than was available. Check the transfers and the carton count${
-            r?.endingAssumed ? ', and log the real Final Tank Level if the tank was not empty' : ''
-          }.`,
+          text: 'Waste is negative: the cartons need more water than was transferred. Check the transferred litres and the carton count.',
           err: true,
         };
       default:
@@ -91,17 +87,14 @@ export const ProductionView: React.FC = () => {
   };
   const st = r ? statusText(r.status) : null;
 
-  const openingLabel =
-    r?.openingSource === 'override'
-      ? 'Entered manually'
-      : r?.openingSource === 'carried'
-        ? `Carried from ${dlabel(r.openingFromDay || prevDay(day))}${r.openingAssumed ? ' (tank assumed empty)' : ''}`
-        : 'Tank assumed empty';
-
   const onSave = async () => {
     if (!canWrite) return;
     if (cartonsBad) {
       setNote({ text: 'Check the cartons: use a whole, zero or positive number.', err: true });
+      return;
+    }
+    if (t.bad) {
+      setNote({ text: 'Check the transferred litres: use a zero or positive number.', err: true });
       return;
     }
     if (live.cartons == null) {
@@ -159,10 +152,10 @@ export const ProductionView: React.FC = () => {
     setView('main');
   };
 
-  // History's inline cartons editor: keep the legacy opening override that belonged to that day.
+  // History's inline cartons editor: keep the transferred total typed for that day.
   const saveCartonsForDay = (d: string, cartons: number) => {
-    const openingOverrideL = prod.inputs.find(i => i.day === d)?.openingOverrideL ?? null;
-    return prod.save({ day: d, cartons, openingOverrideL });
+    const transferredOverrideL = prod.inputs.find(i => i.day === d)?.transferredOverrideL ?? null;
+    return prod.save({ day: d, cartons, transferredOverrideL });
   };
 
   // History's row Delete: drop the saved report (and clear the form when it was the open day).
@@ -171,6 +164,7 @@ export const ProductionView: React.FC = () => {
     if (d === day) {
       dirty.current = false;
       setCartons('');
+      setTransferred('');
       setNote(null);
     }
     return res;
@@ -181,8 +175,8 @@ export const ProductionView: React.FC = () => {
       <div className="card reveal-on-scroll">
         <b className="calc-title">Daily production report</b>
         <div className="msg tight">
-          Water available = opening balance + water transferred to the final tank. Waste = available − ending balance −
-          production. A day is the whole calendar day (Cairo time).
+          Waste = water transferred to the final tank − production (cartons × 12 L). A day is the whole calendar day
+          (Cairo time).
         </div>
         <label htmlFor="pDay">Day</label>
         <input id="pDay" type="date" value={day} onChange={ev => ev.target.value && setDay(ev.target.value)} />
@@ -202,28 +196,19 @@ export const ProductionView: React.FC = () => {
 
       <div className="card reveal-on-scroll">
         <b>Water</b>
-        <div className="msg tight">
-          Opening FPT Balance (L): <b id="pOpening">{litres(r ? r.openingL : null)}</b> · {openingLabel}
-        </div>
-        {r?.openingAssumed && r.status !== 'no-report' && (
-          <div className="msg tight">
-            The opening balance is counted as empty because no earlier Final Tank Level is recorded. Log an ending
-            balance on an earlier day to carry it forward.
-          </div>
-        )}
-        <div className="msg tight">
-          Total Water Transferred (L): <b id="pTransferred">{litres(r ? r.transferredL : 0)}</b>
-        </div>
-        <div className="msg tight">
-          Total Available Water (L): <b id="pAvailable">{litres(r ? r.availableL : null)}</b>
-        </div>
-        <div className="msg tight">
-          Ending FPT Balance (L): <b id="pEnding">{litres(r ? r.endingL : null)}</b>
-          {r?.endingAssumed ? ' · not logged, counted as empty' : ''}
-        </div>
-        <div className="msg tight">
-          Taken from the last Final Tank Level entry of this day in the log (End of day, Final Tank Level). Logging it
-          is optional: a day with no entry is counted as ending with an empty tank (0 L).
+        <label htmlFor="pTransferred">Water Transferred (L)</label>
+        <input
+          id="pTransferred"
+          inputMode="decimal"
+          value={transferred}
+          onChange={touch(setTransferred)}
+          placeholder={r ? `${fmt(Math.round(r.loggedTransferredL * 10) / 10)} (from the log)` : 'from the log'}
+          disabled={!canWrite}
+        />
+        <div className={`msg tight${t.bad ? ' err' : ''}`}>
+          Used for this report: <b id="pTransferredUsed">{litres(r ? r.transferredL : 0)}</b> ·{' '}
+          {r?.transferredSource === 'manual' ? 'typed by you' : 'sum of the transfers in the log'}. Leave the box empty
+          to use the log.
         </div>
       </div>
 
@@ -253,17 +238,11 @@ export const ProductionView: React.FC = () => {
         </div>
         <div className={`msg${st?.err ? ' err' : ''}`} id="pWasteSub">
           {r && r.wasteL != null && r.wastePct != null
-            ? `${r.wastePct.toFixed(1)} % of the available water`
+            ? `${r.wastePct.toFixed(1)} % of the transferred water`
             : st
               ? st.text
               : ''}
         </div>
-        {r?.endingAssumed && r.wasteL != null && (
-          <div className="msg tight">
-            Counted with an empty Final Product Tank because no Final Tank Level was logged today. If water was left in
-            the tank, log its level and the waste recalculates.
-          </div>
-        )}
         {r && r.status === 'negative' && st && <div className="msg err">{st.text}</div>}
         <button type="button" className="main" id="prodSave" onClick={onSave} disabled={!canWrite || saving}>
           {saving ? 'Saving…' : 'Save report'}

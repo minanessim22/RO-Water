@@ -37,9 +37,6 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
   const deltaWasteL = previous.days > 0 && summary.days > 0 ? summary.wasteL - previous.wasteL : null;
   const tone: 'good' | 'bad' | 'flat' = deltaPct == null || deltaPct === 0 ? 'flat' : deltaPct < 0 ? 'good' : 'bad';
 
-  const assumedDays = reports.filter(
-    r => r.endingAssumed && (r.status === 'ok' || r.status === 'negative')
-  ).length;
   const consumptionL = reports.reduce((s, r) => s + (r.status === 'ok' ? r.consumptionL || 0 : 0), 0);
   const cartons = reports.reduce((s, r) => s + (r.status === 'ok' && r.cartons != null ? r.cartons : 0), 0);
 
@@ -63,7 +60,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
       <div className="an-panel-head an-waste-head">
         <div>
           <small>Water waste</small>
-          <b>{summary.days > 0 ? `${pct1(summary.wastePct)} of the available water` : 'No complete reports in this range'}</b>
+          <b>{summary.days > 0 ? `${pct1(summary.wastePct)} of the transferred water` : 'No complete reports in this range'}</b>
         </div>
         <div className="an-waste-tools">
           <div className="an-legend">
@@ -94,7 +91,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
           <div className="an-stat">
             <span>Wasted</span>
             <b>{litresWhole(summary.days ? summary.wasteL : null)}</b>
-            <small>out of {litresWhole(summary.days ? summary.availableL : null)} available</small>
+            <small>out of {litresWhole(summary.days ? summary.availableL : null)} transferred</small>
           </div>
           <div className="an-stat">
             <span>Bottled production</span>
@@ -111,15 +108,6 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
                 : `${deltaWasteL > 0 ? '+' : deltaWasteL < 0 ? '−' : ''}${fmt(Math.abs(Math.round(deltaWasteL)))} L`}
             </b>
             <small>{previous.days > 0 ? `previous window: ${litresWhole(previous.wasteL)}` : 'no earlier window'}</small>
-          </div>
-          <div className="an-stat">
-            <span>Empty-tank estimates</span>
-            <b>{assumedDays}</b>
-            <small>
-              {assumedDays > 0
-                ? `of ${summary.days} complete ${summary.days === 1 ? 'day' : 'days'} without a Final Tank Level`
-                : 'every complete day has a logged level'}
-            </small>
           </div>
         </div>
 
@@ -148,9 +136,7 @@ export const WastePanel: React.FC<Props> = ({ reports, previousReports, onOpenDa
         {summary.best && summary.worst && summary.days > 1
           ? `Best day ${shortDay(summary.best.day)} (${pct1(summary.best.wastePct)}) · worst day ${shortDay(summary.worst.day)} (${pct1(summary.worst.wastePct)}). `
           : ''}
-        {assumedDays > 0
-          ? `${assumedDays} complete ${assumedDays === 1 ? 'day was' : 'days were'} counted with an empty final tank because no Final Tank Level was logged.`
-          : 'Only saved cartons and logged Final Tank Levels feed this panel.'}
+        Waste = water transferred − cartons × 12 L, from the saved daily reports.
       </p>
     </section>
   );
