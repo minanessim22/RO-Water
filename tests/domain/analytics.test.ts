@@ -1,7 +1,9 @@
 import { describe, it, expect } from '../test-shim.ts';
 import {
   computeDashboard,
+  computeTransferStats,
   dayRange,
+  isValidDayRange,
   pctChange,
   roRuntimeMin,
   shiftDay,
@@ -138,6 +140,250 @@ describe('analytics - ranges and deltas', () => {
     expect(pctChange(100, 150)).toBe(-33.3);
     expect(pctChange(5, 0)).toBeNull();
     expect(pctChange(5, null)).toBeNull();
+  });
+});
+
+describe('analytics - transfer statistics', () => {
+  it('computes a normal transfer (volume, minutes, weighted ratio)', () => {
+    const s = computeTransferStats([
+      row(at(20, 6, 30), 'te'),
+      row(at(20, 6, 0), 'ts', { vol: 4000 }),
+    ]);
+    expect(s.count).toBe(1);
+    expect(s.totalLiters).toBe(4000);
+    expect(s.totalMinutes).toBe(30);
+    expect(s.avgMinutesPerTon).toBe(7.5);
+    expect(s.gapCount).toBe(0);
+    expect(s.gapMeanMin).toBeNull();
+    expect(s.gapMedianMin).toBeNull();
+  });
+
+  it('uses the weighted total minutes per ton, not the mean of per-transfer ratios', () => {
+    const s = computeTransferStats([
+      // 1 ton in 10 min = 10 min/ton.
+      row(at(20, 6, 0), 'ts', { vol: 1000 }),
+      row(at(20, 6, 10), 'te'),
+      // 3 tons in 60 min = 20 min/ton.
+      row(at(20, 6, 20), 'ts', { vol: 3000 }),
+      row(at(20, 7, 20), 'te'),
+    ]);
+    expect(s.count).toBe(2);
+    expect(s.totalLiters).toBe(4000);
+    expect(s.totalMinutes).toBe(70);
+    expect(s.avgMinutesPerTon).toBe(17.5); // 70 / 4; the unweighted mean would be 15
+    expect(s.gapMeanMin).toBe(10);
+    expect(s.gapMedianMin).toBe(10);
+  });
+
+  it('uses the last End before the next Start, or before the end of data', () => {
+    const s = computeTransferStats([
+      row(at(20, 6, 0), 'ts', { vol: 2000 }),
+      row(at(20, 6, 20), 'te'),
+      row(at(20, 6, 35), 'te'), // last End for the first transfer: 35 min
+      row(at(20, 7, 0), 'ts', { vol: 1000 }),
+      row(at(20, 7, 15), 'te'),
+      row(at(20, 7, 25), 'te'), // last End at the end of data: 25 min
+    ]);
+    expect(s.count).toBe(2);
+    expect(s.totalLiters).toBe(3000);
+    expect(s.totalMinutes).toBe(60);
+    expect(s.avgMinutesPerTon).toBe(20);
+    expect(s.gapMeanMin).toBe(25);
+    expect(s.gapMedianMin).toBe(25);
+  });
+
+  it('ignores unmatched Ends and Starts that never end', () => {
+    const orphan = computeTransferStats([row(at(20, 5, 50), 'te')]);
+    expect(orphan.count).toBe(0);
+    expect(orphan.totalLiters).toBe(0);
+    expect(orphan.totalMinutes).toBe(0);
+    expect(orphan.avgMinutesPerTon).toBeNull();
+
+    const s = computeTransferStats([
+      row(at(20, 5, 50), 'te'),
+      row(at(20, 6, 0), 'ts', { vol: 1000 }),
+      row(at(20, 6, 15), 'te'),
+      row(at(20, 7, 0), 'ts', { vol: 5000 }), // trailing Start without an End
+    ]);
+    expect(s.count).toBe(1);
+    expect(s.totalLiters).toBe(1000);
+    expect(s.totalMinutes).toBe(15);
+    expect(s.avgMinutesPerTon).toBe(15);
+  });
+
+  it('returns null ratios for empty data and zero volume without NaN', () => {
+    const empty = computeTransferStats([]);
+    expect(empty).toEqual({
+      count: 0,
+      totalLiters: 0,
+      totalMinutes: 0,
+      avgMinutesPerTon: null,
+      gapCount: 0,
+      gapMeanMin: null,
+      gapMedianMin: null,
+    });
+    expect(Number.isFinite(empty.avgMinutesPerTon)).toBe(false);
+
+    const zero = computeTransferStats([
+      row(at(20, 6, 0), 'ts', { vol: 0 }),
+      row(at(20, 6, 30), 'te'),
+    ]);
+    expect(zero.count).toBe(1);
+    expect(zero.totalLiters).toBe(0);
+    expect(zero.totalMinutes).toBe(30);
+    expect(zero.avgMinutesPerTon).toBeNull();
+    expect(Number.isFinite(zero.avgMinutesPerTon)).toBe(false);
+
+    const d = computeDashboard([], '14d', at(24, 12));
+    expect(d.transferStats).toEqual(empty);
+  });
+
+  it('averages only same-day gaps and returns their mean and median', () => {
+    const s = computeTransferStats([
+      // 20 Nov, Cairo: 08:00–08:10, 08:20–08:40, 09:00–09:10, 09:50–10:00.
+      row(at(20, 6, 0), 'ts', { vol: 1000 }),
+      row(at(20, 6, 10), 'te'),
+      row(at(20, 6, 20), 'ts', { vol: 1000 }), // 10 min gap
+      row(at(20, 6, 40), 'te'),
+      row(at(20, 7, 0), 'ts', { vol: 1000 }), // 20 min gap
+      row(at(20, 7, 10), 'te'),
+      row(at(20, 7, 50), 'ts', { vol: 1000 }), // 40 min gap
+      row(at(20, 8, 0), 'te'),
+      // 21 Nov, Cairo 08:00–08:30: the overnight gap from 10:00 is excluded.
+      row(at(21, 6, 0), 'ts', { vol: 1000 }),
+      row(at(21, 6, 30), 'te'),
+    ]);
+    expect(s.count).toBe(5);
+    expect(s.totalMinutes).toBe(80);
+    expect(s.gapCount).toBe(3);
+    expect(s.gapMeanMin).toBe(23.3); // (10 + 20 + 40) / 3
+    expect(s.gapMedianMin).toBe(20);
+  });
+
+  it('uses the Cairo calendar day, not the UTC day, for the gap boundary', () => {
+    // 23:50 Cairo on 20 Nov is 21:50Z; 00:05 Cairo on 21 Nov is 22:05Z.
+    // Both fall on the same UTC day but on different Cairo days, so no gap counts.
+    const s = computeTransferStats([
+      row(Date.UTC(2026, 10, 20, 21, 40), 'ts', { vol: 1000 }),
+      row(Date.UTC(2026, 10, 20, 21, 50), 'te'),
+      row(Date.UTC(2026, 10, 20, 22, 5), 'ts', { vol: 1000 }),
+      row(Date.UTC(2026, 10, 20, 22, 20), 'te'),
+    ]);
+    expect(s.count).toBe(2);
+    expect(s.totalMinutes).toBe(25);
+    expect(s.gapCount).toBe(0);
+    expect(s.gapMeanMin).toBeNull();
+    expect(s.gapMedianMin).toBeNull();
+  });
+});
+
+describe('analytics - custom range', () => {
+  it('accepts only real, ordered inclusive days', () => {
+    expect(isValidDayRange('2026-11-20', '2026-11-20')).toBe(true);
+    expect(isValidDayRange('2026-11-20', '2026-11-21')).toBe(true);
+    expect(isValidDayRange('2026-11-22', '2026-11-20')).toBe(false);
+    expect(isValidDayRange('2026-11-20', '')).toBe(false);
+    expect(isValidDayRange(null, '2026-11-20')).toBe(false);
+    expect(isValidDayRange('2026-02-30', '2026-03-01')).toBe(false);
+  });
+
+  it('filters inclusively by from/to and exposes transfer stats for that window', () => {
+    const first = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '2026-11-20',
+      to: '2026-11-20',
+    });
+    expect(first.range).toBe('custom');
+    expect(first.startDay).toBe('2026-11-20');
+    expect(first.endDay).toBe('2026-11-20');
+    expect(first.days.map((d) => d.day)).toEqual(['2026-11-20']);
+    expect(first.totals.events).toBe(9);
+    expect(first.totals.transferL).toBe(8900);
+    expect(first.transferStats.count).toBe(1);
+    expect(first.transferStats.totalLiters).toBe(3900);
+    expect(first.transferStats.totalMinutes).toBe(133);
+    expect(first.transferStats.avgMinutesPerTon).toBe(34.1);
+    expect(first.totals.transfers).toBe(2); // includes the Start that has no End
+
+    const twoDays = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '2026-11-20',
+      to: '2026-11-21',
+    });
+    expect(twoDays.days.map((d) => d.day)).toEqual(['2026-11-20', '2026-11-21']);
+    expect(twoDays.totals.events).toBe(10);
+    expect(twoDays.totals.transferL).toBe(8900);
+    expect(twoDays.transferStats.count).toBe(1);
+
+    const lastDay = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '2026-11-22',
+      to: '2026-11-22',
+    });
+    expect(lastDay.days.map((d) => d.day)).toEqual(['2026-11-22']);
+    expect(lastDay.totals.events).toBe(3);
+    expect(lastDay.totals.transferL).toBe(3600);
+    expect(lastDay.transferStats.count).toBe(0);
+    expect(lastDay.transferStats.avgMinutesPerTon).toBeNull();
+  });
+
+  it('only counts transfers whose Start and End both fall inside the window', () => {
+    const crossing = [
+      row(Date.UTC(2026, 10, 20, 21, 50), 'ts', { vol: 1000 }), // 23:50 Cairo on 20 Nov
+      row(Date.UTC(2026, 10, 20, 22, 20), 'te'), // 00:20 Cairo on 21 Nov
+    ];
+    const onlyEnd = computeDashboard(crossing, 'custom', at(24, 12), {
+      from: '2026-11-21',
+      to: '2026-11-21',
+    });
+    expect(onlyEnd.totals.events).toBe(1);
+    expect(onlyEnd.transferStats.count).toBe(0);
+    expect(onlyEnd.transferStats.avgMinutesPerTon).toBeNull();
+
+    const whole = computeDashboard(crossing, 'custom', at(24, 12), {
+      from: '2026-11-20',
+      to: '2026-11-21',
+    });
+    expect(whole.transferStats.count).toBe(1);
+    expect(whole.transferStats.totalMinutes).toBe(30);
+    expect(whole.transferStats.avgMinutesPerTon).toBe(30);
+  });
+
+  it('ignores incomplete or invalid custom input and falls back to 14 days', () => {
+    const reversed = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '2026-11-22',
+      to: '2026-11-20',
+    });
+    expect(reversed.range).toBe('14d');
+    expect(reversed.endDay).toBe('2026-11-22');
+    expect(reversed.startDay).toBe('2026-11-09');
+    expect(reversed.days.length).toBe(14);
+
+    const incomplete = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '',
+      to: '2026-11-20',
+    });
+    expect(incomplete.range).toBe('14d');
+    expect(incomplete.days.length).toBe(14);
+
+    const missing = computeDashboard(FIXTURE, 'custom', at(24, 12));
+    expect(missing.range).toBe('14d');
+    expect(missing.days.length).toBe(14);
+
+    const impossible = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '2026-02-30',
+      to: '2026-03-01',
+    });
+    expect(impossible.range).toBe('14d');
+  });
+
+  it('returns an empty custom window safely when no events fall inside', () => {
+    const empty = computeDashboard(FIXTURE, 'custom', at(24, 12), {
+      from: '2026-12-01',
+      to: '2026-12-03',
+    });
+    expect(empty.range).toBe('custom');
+    expect(empty.days.map((d) => d.day)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    expect(empty.totals.events).toBe(0);
+    expect(empty.transferStats.count).toBe(0);
+    expect(empty.transferStats.avgMinutesPerTon).toBeNull();
   });
 });
 

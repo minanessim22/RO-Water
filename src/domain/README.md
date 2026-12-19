@@ -21,7 +21,7 @@ no React, store, network or DOM module is imported here.
 | [eventLabels.ts](./eventLabels.ts) | Shared `LogType` display labels; `EVENT_EXPORT_LABELS` keeps the deliberate Excel-only `ls` label `Line Sample TDS` |
 | [timesheetCalc.ts](./timesheetCalc.ts) | Worked/scheduled minutes, lateness, duration formatting |
 | [jwt.ts](./jwt.ts) | Base64url JWT payload decoding (no signature verification) |
-| [analytics.ts](./analytics.ts) | Dashboard aggregation: per-day series, window deltas, event/hour matrices, quality metrics and limit alerts |
+| [analytics.ts](./analytics.ts) | Dashboard aggregation (fixed/custom windows), transfer-time stats, per-day series, window deltas, event/hour matrices, quality metrics and limit alerts |
 | [production.ts](./production.ts) | Daily production report: transfers per Cairo calendar day, opening/ending final-tank balance carry-forward, carton-to-litre conversion, waste and monthly summary |
 
 Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:fmt]`.
@@ -115,16 +115,20 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 
 ### Analytics (`analytics.ts`)
 
-- `AnalyticsRange` — `'7d' | '14d' | '30d' | 'all'`; `RANGE_DAYS` maps the three fixed ranges to `7`, `14`, `30` [src/domain/analytics.ts:AnalyticsRange] [src/domain/analytics.ts:RANGE_DAYS]
+- `AnalyticsRange` — `'7d' | '14d' | '30d' | 'all' | 'custom'`; `RANGE_DAYS` maps the three fixed ranges to `7`, `14`, `30`, while the custom window is supplied separately as `CustomRange` [src/domain/analytics.ts:AnalyticsRange] [src/domain/analytics.ts:RANGE_DAYS]
 - `DayPoint` / `Totals` / `QualityMetric` / `DashboardData` — the dashboard view model: per-day series, window totals, previous-window totals, percent deltas, event counts, the hour matrix and the quality series [src/domain/analytics.ts:DashboardData]
+- `TransferStats` — the transfer-time result: completed-transfer `count`, `totalLiters`, `totalMinutes`, weighted `avgMinutesPerTon`, and same-day gap `gapCount` / `gapMeanMin` / `gapMedianMin` [src/domain/analytics.ts:TransferStats]
+- `CustomRange` — the inclusive `{ from, to }` Cairo-day bounds (`YYYY-MM-DD`) used when `range === 'custom'` [src/domain/analytics.ts:CustomRange]
 - `EVENT_LABELS` — `LogType` to display label map (`ts` → `Transfer Start`, …) used by the event-flow panel; defined in `eventLabels.ts` and re-exported by `analytics.ts` so existing importers keep working [src/domain/eventLabels.ts:EVENT_LABELS]
 - `HOUR_BUCKETS` — the twelve two-hour labels `00–02 … 22–24` used as heatmap columns [src/domain/analytics.ts:HOUR_BUCKETS]
 - `sortedRows(items)` — filtered, ascending copy of the log rows [src/domain/analytics.ts:sortedRows]
 - `roRuntimeMin(row, rows)` — minutes between an `rp` row and the latest earlier `rs` row, `null` when there is no anchor [src/domain/analytics.ts:roRuntimeMin]
+- `computeTransferStats(items)` — pure transfer-time statistics from `ts`/`te` rows: the last End before the next Start wins, unmatched Ends are ignored, durations are rounded whole minutes, minutes per ton is weighted by total volume, and gaps only count End → next Start pairs on the same Cairo day [src/domain/analytics.ts:computeTransferStats]
 - `pctChange(current, previous)` — percentage change rounded to one decimal, `null` for a missing or zero baseline [src/domain/analytics.ts:pctChange]
 - `dayRange(start, end)` / `shiftDay(day, n)` — inclusive `YYYY-MM-DD` day lists and day arithmetic that survive month and year boundaries [src/domain/analytics.ts:dayRange] [src/domain/analytics.ts:shiftDay]
+- `isValidDayRange(from, to)` — true only for two real `YYYY-MM-DD` calendar days with `from <= to`; used by both the custom-range domain path and the view's date inputs [src/domain/analytics.ts:isValidDayRange]
 - `cairoHour(ts)` — hour of day in `Africa/Cairo` with `hourCycle: 'h23'`, independent of the host zone [src/domain/analytics.ts:cairoHour]
-- `computeDashboard(items, range, nowMs?)` — the single entry point: aggregates the window, the previous window, the per-day series, event counts, the hour matrix and the quality series into one `DashboardData` [src/domain/analytics.ts:computeDashboard]
+- `computeDashboard(items, range, nowMs?, custom?)` — the single entry point: resolves the window (built-in or inclusive custom), then aggregates the previous window, the per-day series, transfer-time stats, event counts, the hour matrix and the quality series into one `DashboardData` [src/domain/analytics.ts:computeDashboard]
 
 ### Production (`production.ts`)
 
@@ -217,6 +221,12 @@ Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:f
 - Averages are rounded to one decimal and return `null` — not `0` — for an empty reading set, so the KPI card can show `—` and the sparkline can leave a gap [src/domain/analytics.ts:avg]
 - Hour bucketing uses the Cairo wall clock (`hourCycle: 'h23'`), and index `23` falls into the last bucket, so the matrix always has twelve columns per day [src/domain/analytics.ts:cairoHour]
 - `sortedRows` copies before sorting, so the store's `items` array is never reordered by rendering the dashboard [src/domain/analytics.ts:sortedRows]
+- A custom window is used only when both `from` and `to` are real `YYYY-MM-DD` days and `from <= to`; its days are inclusive at both ends, `DashboardData.range` holds the applied range, and incomplete/invalid input falls back to the default 14-day window anchored on the last day with data [src/domain/analytics.ts:computeDashboard] [src/domain/analytics.ts:isValidDayRange]
+- `computeTransferStats` pairs each `ts` with the last `te` before the next `ts` (or end of data): a re-logged End replaces the earlier one, an unmatched `te` is ignored, and a `ts` without a `te` is not counted. Duration is `Math.round((end.ts - start.ts) / 60000)` whole minutes, matching the log message builder [src/domain/analytics.ts:computeTransferStats] [src/domain/buildMsg.ts:build]
+- The primary ratio is weighted: `sum(minutes) / (sum(litres) / 1000)`, rounded to one decimal; it is `null` when there are no transfers or total litres are 0. `totalLiters` sums `f.vol` of counted Starts (a missing/non-finite volume contributes 0), and `totalMinutes` sums the counted durations [src/domain/analytics.ts:computeTransferStats]
+- Gaps run from a counted transfer's End to the next counted transfer's Start, rounded to whole minutes; only pairs where both timestamps fall on the same `Africa/Cairo` calendar day (`dateISO`) enter the list. `gapMeanMin` is rounded to one decimal, `gapMedianMin` averages the two middle values for an even count, and both are `null` when no gap qualifies [src/domain/analytics.ts:computeTransferStats]
+- Transfer stats use only rows inside the selected window (`windowRows`); a Start outside a custom range cannot pair with an End inside it [src/domain/analytics.ts:computeDashboard]
+- When a custom range is invalid, the returned `DashboardData.range` is the fallback (`'14d'`), not the requested `'custom'`; the view avoids that case by keeping its previous fixed range while the custom input is incomplete or invalid [src/domain/analytics.ts:computeDashboard]
 
 ### Production
 

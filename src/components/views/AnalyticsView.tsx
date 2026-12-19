@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { useProductionDays } from '../../store/useProductionDays.ts';
-import { computeDashboard, shiftDay, type AnalyticsRange } from '../../domain/analytics.ts';
+import {
+  computeDashboard,
+  isValidDayRange,
+  shiftDay,
+  type AnalyticsRange,
+} from '../../domain/analytics.ts';
 import { buildReports, summarizeReports, type DayReport } from '../../domain/production.ts';
 import { fmt } from '../../domain/tz.ts';
 import { AreaChart, BarChart, Heatmap, HBars, Sparkline } from '../charts/Charts.tsx';
@@ -14,7 +19,18 @@ const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
   { key: '14d', label: '14D' },
   { key: '30d', label: '30D' },
   { key: 'all', label: 'ALL' },
+  { key: 'custom', label: 'Custom' },
 ];
+
+type PresetRange = Exclude<AnalyticsRange, 'custom'>;
+
+const RANGE_LABELS: Record<AnalyticsRange, string> = {
+  '7d': 'آخر 7 أيام',
+  '14d': 'آخر 14 يومًا',
+  '30d': 'آخر 30 يومًا',
+  all: 'كل الفترات',
+  custom: 'نطاق مخصص',
+};
 
 const num = (v: number | null, digits = 1): string =>
   v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -54,8 +70,28 @@ const sign = (v: number | null): string => (v == null ? '' : `${v > 0 ? '+' : ''
 export const AnalyticsView: React.FC = () => {
   const { items, setView, userEmail } = useApp();
   const [range, setRange] = useState<AnalyticsRange>('14d');
+  const [lastPreset, setLastPreset] = useState<PresetRange>('14d');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
 
-  const data = useMemo(() => computeDashboard(items, range), [items, range]);
+  const customValid = isValidDayRange(customFrom, customTo);
+  const appliedRange: AnalyticsRange =
+    range === 'custom' ? (customValid ? 'custom' : lastPreset) : range;
+  const data = useMemo(
+    () =>
+      computeDashboard(
+        items,
+        appliedRange,
+        Date.now(),
+        appliedRange === 'custom' ? { from: customFrom, to: customTo } : undefined
+      ),
+    [items, appliedRange, customFrom, customTo]
+  );
+
+  const pickRange = (key: AnalyticsRange): void => {
+    setRange(key);
+    if (key !== 'custom') setLastPreset(key);
+  };
 
   // Water waste (saved daily production reports), limited to the same window as the charts.
   const prod = useProductionDays(userEmail);
@@ -106,6 +142,7 @@ export const AnalyticsView: React.FC = () => {
     data.days.length > 0
       ? Math.round(data.days.reduce((a, d) => a + d.transferL, 0) / data.days.length)
       : 0;
+  const stats = data.transferStats;
 
   return (
     <div id="anView">
@@ -126,7 +163,7 @@ export const AnalyticsView: React.FC = () => {
                 type="button"
                 className={r.key === range ? 'on' : undefined}
                 aria-pressed={r.key === range}
-                onClick={() => setRange(r.key)}
+                onClick={() => pickRange(r.key)}
               >
                 {r.label}
               </button>
@@ -137,6 +174,50 @@ export const AnalyticsView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {range === 'custom' && (
+        <div className="card an-custom-range" dir="rtl">
+          <label>
+            <span>من تاريخ</span>
+            <input
+              type="date"
+              value={customFrom}
+              max={customTo || undefined}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              dir="ltr"
+            />
+          </label>
+          <label>
+            <span>إلى تاريخ</span>
+            <input
+              type="date"
+              value={customTo}
+              min={customFrom || undefined}
+              onChange={(e) => setCustomTo(e.target.value)}
+              dir="ltr"
+            />
+          </label>
+          <p
+            className={`an-range-hint${!customValid && !!customFrom && !!customTo ? ' is-error' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
+            {customValid ? (
+              <>
+                النطاق المطبق:{' '}
+                <span dir="ltr">
+                  {customFrom} – {customTo}
+                </span>{' '}
+                (شامل الطرفين)
+              </>
+            ) : customFrom && customTo ? (
+              `تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساويًا له. يتم حاليًا عرض ${RANGE_LABELS[appliedRange]}.`
+            ) : (
+              `اختر تاريخ البداية والنهاية. يتم حاليًا عرض ${RANGE_LABELS[appliedRange]}.`
+            )}
+          </p>
+        </div>
+      )}
 
       <div className="an-kpis">
         <Kpi
@@ -202,6 +283,62 @@ export const AnalyticsView: React.FC = () => {
           series={wasteSeries}
         />
       </div>
+
+      <section className="card an-panel an-transfer" dir="rtl" aria-labelledby="an-transfer-title">
+        <div className="an-panel-head">
+          <div>
+            <small>أداء التحويلات</small>
+            <b id="an-transfer-title">متوسط زمن التحويل لكل طن</b>
+          </div>
+          <span className="an-note">{RANGE_LABELS[data.range]}</span>
+        </div>
+        {stats.count === 0 ? (
+          <p className="msg">
+            لا توجد تحويلات مكتملة في النطاق المحدد (تحويل = بداية تحويل متبوعة بنهاية تحويل).
+          </p>
+        ) : (
+          <>
+            <div className="an-kpi-value">
+              <b>{num(stats.avgMinutesPerTon)}</b>
+              <small>دقيقة / طن</small>
+            </div>
+            {stats.avgMinutesPerTon == null && (
+              <p className="an-note">لا يمكن حساب الدقائق لكل طن لأن إجمالي الحجم المسجّل صفر.</p>
+            )}
+            <div className="an-stats">
+              <div className="an-stat">
+                <span>متوسط الفاصل بين التحويلات</span>
+                <b>
+                  {num(stats.gapMeanMin)} <small>دقيقة</small>
+                </b>
+                <small>
+                  {stats.gapCount > 0
+                    ? `الوسيط: ${num(stats.gapMedianMin)} دقيقة · عدد الفواصل: ${fmt(stats.gapCount)}`
+                    : 'لا توجد فواصل في نفس اليوم'}
+                </small>
+              </div>
+              <div className="an-stat">
+                <span>عدد التحويلات المكتملة</span>
+                <b>{fmt(stats.count)}</b>
+                <small>
+                  {fmt(stats.totalLiters)} لتر · {fmt(stats.totalMinutes)} دقيقة إجمالًا
+                </small>
+              </div>
+              <div className="an-stat">
+                <span>النطاق المحدد</span>
+                <b>{RANGE_LABELS[data.range]}</b>
+                <small dir="ltr">
+                  {data.startDay ?? '—'} – {data.endDay ?? '—'}
+                </small>
+              </div>
+            </div>
+            <p className="an-note">
+              متوسط الدقائق لكل طن = مجموع دقائق التحويلات ÷ مجموع الأطنان (اللترات ÷ 1000). الفاصل
+              الزمني يُحسب فقط بين نهاية تحويل وبداية التحويل التالي في نفس اليوم (بتوقيت القاهرة).
+            </p>
+          </>
+        )}
+      </section>
 
       <WastePanel
         reports={windowReports}
