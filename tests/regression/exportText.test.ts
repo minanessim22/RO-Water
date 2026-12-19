@@ -20,14 +20,10 @@ import type { DayReport } from '../../src/domain/production.ts';
 
 const report = (over: Partial<DayReport>): DayReport => ({
   day: '2026-12-01',
-  openingL: 0,
-  openingSource: 'assumed',
-  openingAssumed: true,
-  openingFromDay: null,
   transferredL: 0,
+  transferredSource: 'logged',
+  loggedTransferredL: 0,
   availableL: 0,
-  endingL: 0,
-  endingAssumed: true,
   cartons: null,
   consumptionL: null,
   wasteL: null,
@@ -40,10 +36,6 @@ const report = (over: Partial<DayReport>): DayReport => ({
 const reports: DayReport[] = [
   report({
     day: '2026-12-01',
-    openingL: 0,
-    transferredL: 0,
-    availableL: 0,
-    endingL: 0,
     cartons: 0,
     consumptionL: 0,
     wasteL: 0,
@@ -52,27 +44,20 @@ const reports: DayReport[] = [
   }),
   report({
     day: '2026-12-03',
-    openingL: 12.5,
-    openingSource: 'carried',
-    openingAssumed: false,
-    openingFromDay: '2026-12-01',
-    transferredL: 2.25,
+    transferredL: 14.75,
+    loggedTransferredL: 14.75,
     availableL: 14.75,
-    endingL: 0.5,
-    endingAssumed: false,
     cartons: 1,
     consumptionL: 12,
-    wasteL: 2.25,
-    wastePct: 15.254237288135593,
+    wasteL: 2.75,
+    wastePct: 18.64406779661017,
     status: 'ok',
   }),
   report({
     day: '2026-12-04',
-    openingL: 0,
     transferredL: 12,
+    loggedTransferredL: 12,
     availableL: 12,
-    endingL: 0,
-    endingAssumed: false,
     cartons: 2,
     consumptionL: 24,
     wasteL: -12,
@@ -93,8 +78,8 @@ test('baseline historyTsv: header, 0, null/empty and decimals exactly', () => {
   assert.equal(lines[2].split('\t')[0], '2026-12-03');
   assert.equal(lines[3].split('\t')[0], '2026-12-01');
   // Decimal cells keep their rounded values; empty cells stay empty strings.
-  assert.ok(lines[2].includes('\t12.5\t'));
-  assert.ok(lines[2].includes('\t15.25\t'));
+  assert.ok(lines[2].includes('\t14.8\t'));
+  assert.ok(lines[2].includes('\t18.64\t'));
   assert.ok(lines[1].includes('\t-12\t'));
   assert.ok(lines[3].endsWith('\t' + HISTORY_STATUS_LABEL['ok']));
 });
@@ -111,12 +96,11 @@ test('baseline historyReportText: exact text, 0 values and dynamic header', () =
   assert.ok(text.includes('Tue, Dec 1'));
   assert.ok(text.includes('Thu, Dec 3'));
   assert.ok(text.includes('Fri, Dec 4'));
-  assert.ok(text.includes('Waste 0 L · 0.0 % of available'));
-  assert.ok(text.includes('Waste 2.3 L · 15.3 % of available'));
+  assert.ok(text.includes('Waste 0 L · 0.0 % of transferred'));
+  assert.ok(text.includes('Waste 2.8 L · 18.6 % of transferred'));
   assert.ok(text.includes('NEGATIVE — check the inputs'));
-  assert.ok(text.includes('Total (2 complete days): 2.3 L wasted of 14.8 L available (15.3 %)'));
+  assert.ok(text.includes('Total (2 complete days): 2.8 L wasted of 14.8 L transferred (18.6 %)'));
   assert.ok(text.includes('1 day with negative waste not counted.'));
-  assert.ok(text.includes('1 day counted with an empty final tank (no Final Tank Level logged).'));
   assert.equal(text.endsWith('\n'), true);
 });
 

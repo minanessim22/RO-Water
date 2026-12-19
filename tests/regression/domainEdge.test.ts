@@ -195,34 +195,40 @@ describe('baseline - production report numbers', () => {
   });
 
   it('calculates waste for 0, decimals and negative results', () => {
-    expect(
-      calcWaste({ openingL: 0, transferredL: 0, endingL: 0, cartons: 0 })
-    ).toEqual({ availableL: 0, consumptionL: 0, wasteL: 0, wastePct: null });
+    expect(calcWaste({ transferredL: 0, cartons: 0 })).toEqual({
+      availableL: 0,
+      consumptionL: 0,
+      wasteL: 0,
+      wastePct: null,
+    });
 
-    const dec = calcWaste({ openingL: 10.5, transferredL: 2.25, endingL: 0, cartons: 1 });
+    const dec = calcWaste({ transferredL: 12.75, cartons: 1 });
     expect(dec.availableL).toBe(12.75);
     expect(dec.consumptionL).toBe(12);
     expect(dec.wasteL).toBe(0.75);
     assert.ok(Math.abs(dec.wastePct! - 5.88235294117647) < 1e-12);
 
-    expect(
-      calcWaste({ openingL: 0, transferredL: 12, endingL: 0, cartons: 2 })
-    ).toEqual({ availableL: 12, consumptionL: 24, wasteL: -12, wastePct: -100 });
+    expect(calcWaste({ transferredL: 12, cartons: 2 })).toEqual({
+      availableL: 12,
+      consumptionL: 24,
+      wasteL: -12,
+      wastePct: -100,
+    });
   });
 
   it('builds no reports from an empty log and merges inputs by day', () => {
     expect(buildReports([], [])).toEqual([]);
     expect(
       mergeInputs(
-        [{ day: '2026-12-02', cartons: 1, openingOverrideL: null }],
+        [{ day: '2026-12-02', cartons: 1, transferredOverrideL: null }],
         [
-          { day: '2026-12-01', cartons: null, openingOverrideL: null },
-          { day: '2026-12-02', cartons: 2, openingOverrideL: null },
+          { day: '2026-12-01', cartons: null, transferredOverrideL: null },
+          { day: '2026-12-02', cartons: 2, transferredOverrideL: null },
         ]
       )
     ).toEqual([
-      { day: '2026-12-01', cartons: null, openingOverrideL: null },
-      { day: '2026-12-02', cartons: 2, openingOverrideL: null },
+      { day: '2026-12-01', cartons: null, transferredOverrideL: null },
+      { day: '2026-12-02', cartons: 2, transferredOverrideL: null },
     ]);
   });
 });
