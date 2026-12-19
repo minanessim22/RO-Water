@@ -12,7 +12,7 @@ const DELETE_KEY = 'plantlog_prodd';
 interface DbRow {
   day: string;
   cartons: number | string | null;
-  opening_override_l: number | string | null;
+  transferred_override_l?: number | string | null;
 }
 
 export type ProductionStatus = 'loading' | 'ok' | 'offline' | 'unavailable';
@@ -83,13 +83,13 @@ const numOrNull = (v: number | string | null | undefined): number | null => {
 const fromDb = (r: DbRow): ProductionInput => ({
   day: r.day,
   cartons: numOrNull(r.cartons),
-  openingOverrideL: numOrNull(r.opening_override_l),
+  transferredOverrideL: numOrNull(r.transferred_override_l),
 });
 
 const toDb = (rec: ProductionInput, email: string) => ({
   day: rec.day,
   cartons: rec.cartons,
-  opening_override_l: rec.openingOverrideL,
+  transferred_override_l: rec.transferredOverrideL,
   updated_at: new Date().toISOString(),
   updated_by: email || null,
 });
