@@ -11,7 +11,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Analytics **Average Transfer Time** card: weighted minutes per ton (sum of
   transfer minutes ÷ sum of tons), same-day End → next Start gap mean and median,
   completed-transfer count, total litres and total minutes for the selected range,
-  with an Arabic RTL card and an empty state when no completed transfer exists.
+  with an English card matching the existing cards and an empty state when no
+  completed transfer exists.
 - Analytics **Custom** range beside the unchanged 7D/14D/30D/ALL buttons: inclusive
   `from` / `to` date inputs. Incomplete or invalid input is ignored; the view keeps
   its previous fixed range and the domain falls back to the default 14-day window.

@@ -19,17 +19,17 @@ const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
   { key: '14d', label: '14D' },
   { key: '30d', label: '30D' },
   { key: 'all', label: 'ALL' },
-  { key: 'custom', label: 'Custom' },
+  { key: 'custom', label: 'CUSTOM' },
 ];
 
 type PresetRange = Exclude<AnalyticsRange, 'custom'>;
 
 const RANGE_LABELS: Record<AnalyticsRange, string> = {
-  '7d': 'آخر 7 أيام',
-  '14d': 'آخر 14 يومًا',
-  '30d': 'آخر 30 يومًا',
-  all: 'كل الفترات',
-  custom: 'نطاق مخصص',
+  '7d': 'Last 7 days',
+  '14d': 'Last 14 days',
+  '30d': 'Last 30 days',
+  all: 'All time',
+  custom: 'Custom range',
 };
 
 const num = (v: number | null, digits = 1): string =>
@@ -176,25 +176,23 @@ export const AnalyticsView: React.FC = () => {
       </div>
 
       {range === 'custom' && (
-        <div className="card an-custom-range" dir="rtl">
+        <div className="card an-custom-range">
           <label>
-            <span>من تاريخ</span>
+            <span>From</span>
             <input
               type="date"
               value={customFrom}
               max={customTo || undefined}
               onChange={(e) => setCustomFrom(e.target.value)}
-              dir="ltr"
             />
           </label>
           <label>
-            <span>إلى تاريخ</span>
+            <span>To</span>
             <input
               type="date"
               value={customTo}
               min={customFrom || undefined}
               onChange={(e) => setCustomTo(e.target.value)}
-              dir="ltr"
             />
           </label>
           <p
@@ -204,16 +202,12 @@ export const AnalyticsView: React.FC = () => {
           >
             {customValid ? (
               <>
-                النطاق المطبق:{' '}
-                <span dir="ltr">
-                  {customFrom} – {customTo}
-                </span>{' '}
-                (شامل الطرفين)
+                Applied range: {customFrom} – {customTo} (inclusive)
               </>
             ) : customFrom && customTo ? (
-              `تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساويًا له. يتم حاليًا عرض ${RANGE_LABELS[appliedRange]}.`
+              `The start date must be on or before the end date. Showing ${RANGE_LABELS[appliedRange]}.`
             ) : (
-              `اختر تاريخ البداية والنهاية. يتم حاليًا عرض ${RANGE_LABELS[appliedRange]}.`
+              `Choose both start and end dates. Showing ${RANGE_LABELS[appliedRange]}.`
             )}
           </p>
         </div>
@@ -284,57 +278,57 @@ export const AnalyticsView: React.FC = () => {
         />
       </div>
 
-      <section className="card an-panel an-transfer" dir="rtl" aria-labelledby="an-transfer-title">
+      <section className="card an-panel an-transfer" aria-labelledby="an-transfer-title">
         <div className="an-panel-head">
           <div>
-            <small>أداء التحويلات</small>
-            <b id="an-transfer-title">متوسط زمن التحويل لكل طن</b>
+            <small>Transfer performance</small>
+            <b id="an-transfer-title">Average transfer time per ton</b>
           </div>
           <span className="an-note">{RANGE_LABELS[data.range]}</span>
         </div>
         {stats.count === 0 ? (
           <p className="msg">
-            لا توجد تحويلات مكتملة في النطاق المحدد (تحويل = بداية تحويل متبوعة بنهاية تحويل).
+            No completed transfers in this range (a transfer is a Transfer Start followed by a Transfer End).
           </p>
         ) : (
           <>
             <div className="an-kpi-value">
               <b>{num(stats.avgMinutesPerTon)}</b>
-              <small>دقيقة / طن</small>
+              <small>min / ton</small>
             </div>
             {stats.avgMinutesPerTon == null && (
-              <p className="an-note">لا يمكن حساب الدقائق لكل طن لأن إجمالي الحجم المسجّل صفر.</p>
+              <p className="an-note">Cannot compute minutes per ton because the total volume is zero.</p>
             )}
             <div className="an-stats">
               <div className="an-stat">
-                <span>متوسط الفاصل بين التحويلات</span>
+                <span>Average gap between transfers</span>
                 <b>
-                  {num(stats.gapMeanMin)} <small>دقيقة</small>
+                  {num(stats.gapMeanMin)} <small>min</small>
                 </b>
                 <small>
                   {stats.gapCount > 0
-                    ? `الوسيط: ${num(stats.gapMedianMin)} دقيقة · عدد الفواصل: ${fmt(stats.gapCount)}`
-                    : 'لا توجد فواصل في نفس اليوم'}
+                    ? `Median: ${num(stats.gapMedianMin)} min · ${fmt(stats.gapCount)} ${stats.gapCount === 1 ? 'gap' : 'gaps'}`
+                    : 'No same-day gaps'}
                 </small>
               </div>
               <div className="an-stat">
-                <span>عدد التحويلات المكتملة</span>
+                <span>Completed transfers</span>
                 <b>{fmt(stats.count)}</b>
                 <small>
-                  {fmt(stats.totalLiters)} لتر · {fmt(stats.totalMinutes)} دقيقة إجمالًا
+                  {fmt(stats.totalLiters)} L · {fmt(stats.totalMinutes)} min total
                 </small>
               </div>
               <div className="an-stat">
-                <span>النطاق المحدد</span>
+                <span>Selected range</span>
                 <b>{RANGE_LABELS[data.range]}</b>
-                <small dir="ltr">
+                <small>
                   {data.startDay ?? '—'} – {data.endDay ?? '—'}
                 </small>
               </div>
             </div>
             <p className="an-note">
-              متوسط الدقائق لكل طن = مجموع دقائق التحويلات ÷ مجموع الأطنان (اللترات ÷ 1000). الفاصل
-              الزمني يُحسب فقط بين نهاية تحويل وبداية التحويل التالي في نفس اليوم (بتوقيت القاهرة).
+              Minutes per ton = total transfer minutes ÷ total tons (litres ÷ 1000). The gap is measured only
+              between the End of one transfer and the Start of the next on the same Cairo day.
             </p>
           </>
         )}
