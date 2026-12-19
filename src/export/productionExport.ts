@@ -12,15 +12,12 @@ import { csvFromRows } from './csv.ts';
 
 export const HISTORY_COLUMNS = [
   'Day',
-  'Opening (L)',
   'Transferred (L)',
-  'Available (L)',
-  'Ending (L)',
   'Cartons',
   'Consumption (L)',
   'Waste (L)',
   'Waste (%)',
-  'Ending source',
+  'Transferred source',
   'Status',
 ] as const;
 
@@ -41,15 +38,12 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 export function historyRow(r: DayReport): HistoryRow {
   return {
     Day: r.day,
-    'Opening (L)': round1(r.openingL),
     'Transferred (L)': round1(r.transferredL),
-    'Available (L)': round1(r.availableL),
-    'Ending (L)': r.endingL == null ? '' : round1(r.endingL),
     Cartons: r.cartons == null ? '' : r.cartons,
     'Consumption (L)': r.consumptionL == null ? '' : round1(r.consumptionL),
     'Waste (L)': r.wasteL == null ? '' : round1(r.wasteL),
     'Waste (%)': r.wastePct == null ? '' : round2(r.wastePct),
-    'Ending source': r.endingL == null ? '' : r.endingAssumed ? 'assumed empty' : 'logged',
+    'Transferred source': r.status === 'no-report' ? '' : r.transferredSource === 'manual' ? 'typed' : 'log',
     Status: HISTORY_STATUS_LABEL[r.status],
   };
 }
@@ -82,7 +76,6 @@ const litresText = (n: number | null | undefined): string => (n == null ? '—' 
 export function historyReportText(reports: DayReport[], label: string): string {
   const list = [...reports].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const summary = summarizeReports(list);
-  const assumed = list.filter(r => r.endingAssumed && r.status !== 'no-report').length;
   const now = Date.now();
   const lines: string[] = [
     'Water waste report',
@@ -94,13 +87,13 @@ export function historyReportText(reports: DayReport[], label: string): string {
   for (const r of list) {
     lines.push(dlabel(r.day));
     lines.push(
-      `  Available ${litresText(r.availableL)} · ${
+      `  Transferred ${litresText(r.transferredL)}${r.transferredSource === 'manual' ? ' (typed)' : ''} · ${
         r.cartons == null ? 'cartons missing' : `cartons ${fmt(r.cartons)} (${litresText(r.consumptionL)})`
-      } · ending ${litresText(r.endingL)}${r.endingAssumed ? ' (estimated empty)' : ''}`
+      }`
     );
     lines.push(
       `  Waste ${r.wasteL == null ? '—' : litresText(r.wasteL)}${
-        r.wastePct != null ? ` · ${r.wastePct.toFixed(1)} % of available` : ''
+        r.wastePct != null ? ` · ${r.wastePct.toFixed(1)} % of transferred` : ''
       }${r.status === 'negative' ? ' · NEGATIVE — check the inputs' : ''}`
     );
     lines.push('');
@@ -110,7 +103,7 @@ export function historyReportText(reports: DayReport[], label: string): string {
     lines.push(
       `Total (${summary.days} complete ${summary.days === 1 ? 'day' : 'days'}): ${litresText(
         summary.wasteL
-      )} wasted of ${litresText(summary.availableL)} available${
+      )} wasted of ${litresText(summary.availableL)} transferred${
         summary.wastePct != null ? ` (${summary.wastePct.toFixed(1)} %)` : ''
       }`
     );
@@ -119,11 +112,6 @@ export function historyReportText(reports: DayReport[], label: string): string {
   }
   if (summary.flagged > 0) {
     lines.push(`${summary.flagged} ${summary.flagged === 1 ? 'day' : 'days'} with negative waste not counted.`);
-  }
-  if (assumed > 0) {
-    lines.push(
-      `${assumed} ${assumed === 1 ? 'day' : 'days'} counted with an empty final tank (no Final Tank Level logged).`
-    );
   }
 
   return lines.join('\n').trim() + '\n';
