@@ -8,6 +8,16 @@ reviewable and reproducible. `20261228210413_optimize_rls_auth_initplan.sql`
 wraps the `auth.uid()` / `has_timesheet()` calls in the `user_roles` and
 `timesheet` policies so they are evaluated once per statement, clearing the
 Supabase performance advisor warnings without changing access rules.
+`20261228212418_department_form_documents.sql` adds the `form_documents`
+table behind the department forms/PDF feature: one row per saved document,
+server-side audit stamps and a `rev` counter for optimistic concurrency. RLS
+lets approved viewers/editors read every department document and restricts
+inserts, updates and deletes to editors; only `authenticated` receives table
+grants (never `anon`). `20261228213703_restrict_form_document_trigger_execute.sql`
+revokes the default `EXECUTE` privilege on the `stamp_form_document()` trigger
+function from `PUBLIC`, `anon` and `authenticated` so it cannot be called via
+the Data API (matching `stamp_log` / `stamp_production_day`); triggers still
+fire normally and set the audit stamps.
 
 The project also contains an earlier remote migration,
 `20261228164557_server_side_audit_stamps`, which added the server-side audit

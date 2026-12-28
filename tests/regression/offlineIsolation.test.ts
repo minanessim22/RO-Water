@@ -129,7 +129,7 @@ describe('offline isolation between users on a shared browser', () => {
   });
 
   it('binds a fresh browser with no offline data without reporting a discard', async () => {
-    await withStore(async (store) => {
+    await withStore(async () => {
       expect(await OfflineStorage.reconcileOwner('user-a')).toBe(false);
       expect(OfflineStorage.loadOwner().length > 0).toBe(true);
     });

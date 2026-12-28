@@ -16,9 +16,35 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Analytics **Custom** range beside the unchanged 7D/14D/30D/ALL buttons: inclusive
   `from` / `to` date inputs. Incomplete or invalid input is ignored; the view keeps
   its previous fixed range and the domain falls back to the default 14-day window.
-- Analytics transfer-statistics tests: 12 new tests; with the 5 offline-isolation
-  regression tests below the suite now has **198 tests** in 28 suites (typecheck,
-  build and full suite verified).
+- **Department forms & documents centre** built from
+  `Panorama_Warehouse_Forms.docx`: sidebar destination **النماذج والمستندات**
+  (`view` = `forms`), an F-00 guide with the four document cycles and five fixed
+  rules (clickable steps), and six department pages (Quality, Warehouse,
+  Purchasing, Production, Sales, Finance & Approval) derived from form ownership
+  plus co-signing departments.
+- **18 editable Arabic forms (F-01..F-18)** in `src/domain/formRegistry.ts`:
+  RTL A4-style paper sheet with ruled fields, auto-growing notes, choice chips,
+  signature blocks, copies distribution and special layouts — F-10 pallet card
+  (single-column label rows) and F-13 four-up quality tags (cut lines and tone
+  bands). F-02/F-14 compute line totals and the grand total; F-18 computes the
+  signed stock-count difference; number parsing accepts Arabic-Indic digits.
+- **Save, reopen, print and PDF**: saved documents live in the new Supabase
+  `form_documents` table (server audit stamps + revision counter); create,
+  update and delete are editor-only, viewers read the latest saved document
+  read-only. PATCH uses optimistic concurrency (`id` + `rev`; conflict UI offers
+  "save as new copy" or "reload latest"). Print/PDF uses a dedicated print-only
+  copy in a body portal (`@page` A4 portrait); the **PDF** button opens the
+  browser print dialog with a meaningful title for *Save as PDF* — no new npm
+  dependency. Unsaved edits are kept per form in memory for the current browser
+  tab only (never in `localStorage`/`sessionStorage`), survive switching app
+  screens, are restored on return, and are cleared on save, explicit discard,
+  sign-out or account switch; the editor warns before a page unload while dirty.
+- Department-forms tests: 26 domain/registry tests plus 2 in-memory draft tests
+  (including one that makes every `localStorage` call throw); the suite now has
+  **226 tests** in **34 suites**
+  (typecheck, build and full suite verified). Headless-Chrome QA with mocked
+  Supabase covered create/edit/save, session-draft restore, print media, one-page A4
+  PDFs for F-02/F-04/F-10/F-13/F-17, dark theme, mobile layout and viewer mode.
 
 ### Security
 
@@ -39,6 +65,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   policies (one evaluation per statement), clearing the performance advisor
   warnings without changing access rules; it is mirrored under
   `supabase/migrations`.
+- Supabase migration `20261228212418_department_form_documents` adds
+  `public.form_documents` with least-privilege grants (no `anon`), RLS
+  (`form docs read` for viewer/editor, `ins`/`upd`/`del` for editors only),
+  data-shape/size constraints and the `stamp_form_document` trigger for
+  server-side audit stamps and the `rev` counter; mirrored under
+  `supabase/migrations`.
+- Supabase migration `20261228213703_restrict_form_document_trigger_execute`
+  revokes the default `EXECUTE` privilege on the `stamp_form_document()`
+  trigger function from `PUBLIC`, `anon` and `authenticated` (it is not
+  callable through the Data API; triggers still fire and stamp rows); mirrored
+  under `supabase/migrations`.
 
 ## [34.2.0] — 2026-12-11
 

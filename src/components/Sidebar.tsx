@@ -207,6 +207,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             )}
           </div>
 
+          <div className="side-group">
+            <span className="side-label">Documents</span>
+            <NavItem
+              id="navFormsBtn"
+              icon="📄"
+              label="النماذج والمستندات"
+              active={currentView === 'forms'}
+              onClick={() => go(() => setView('forms'))}
+            />
+          </div>
+
           {hasTs && (
             <div className="side-group">
               <span className="side-label">Work</span>

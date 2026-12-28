@@ -29,8 +29,9 @@ rollback target.
 - **Lab analyses** — line samples against configurable TDS limits with Excel/PNG export.
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
 - **Analytics** — transfer volume, RO runtime, average transfer time per ton, same-day transfer gaps, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days); range buttons 7D/14D/30D/ALL plus an inclusive custom from/to range.
+- **Department forms & documents** — a Documents centre built from the Panorama warehouse document cycle: an interactive F-00 guide, six department pages and 18 editable Arabic forms (F-01..F-18) with computed line totals/stock differences, four-up F-13 quality tags and an F-10 pallet-card layout. Save to Supabase with editor/viewer RLS and optimistic revision checks, keep unsaved drafts while switching screens, print, or export any form to A4 PDF.
 - **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
-- **Engineered for the field** — strict TypeScript, 198 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
+- **Engineered for the field** — strict TypeScript, 226 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -53,18 +54,21 @@ RO-Water/
 │   │   ├── timesheetCalc.ts   # Attendance, lateness, and overtime calculations
 │   │   ├── analytics.ts       # Dashboard aggregation, transfer-time stats, custom ranges, deltas and quality metrics
 │   │   ├── production.ts      # Daily production/waste report derivation
+│   │   ├── forms.ts           # Department-form types, blank/normalise/compute/number parsing and file names
+│   │   ├── formRegistry.ts    # Data-only registry: F-00 guide, F-01..F-18 definitions and six departments
 │   │   └── jwt.ts             # JWT payload decoding for the session
 │   ├── offline/         # Sync engine, timesheet queue and localStorage management
 │   ├── store/           # AppContext (log/session state) and useProductionDays
 │   ├── components/      # UI components
 │   │   ├── modals/            # Pop-ups built on native <dialog>
 │   │   ├── views/             # Login, analyses, calculator, timesheet, analytics and production screens
-│   │   └── charts/            # Library-free SVG charts (area, bar, heatmap, sparkline, gauge)
+│   │   ├── charts/            # Library-free SVG charts (area, bar, heatmap, sparkline, gauge)
+│   │   └── forms/             # Documents centre: hub, department pages, paper sheet, workspace and print CSS
 │   ├── export/          # Excel export (xlsx from CDN with SRI at export time), CSV, PNG and the clipboard report
 │   ├── App.tsx          # Root component and screen routing
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 198 tests: domain unit tests in 11 files + regression suite + SW + storageCompat
+├── tests/               # 226 tests / 34 suites: domain unit tests in 12 files + regression suite + SW + storageCompat
 ├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
@@ -84,7 +88,7 @@ RO-Water/
 ## 🧭 System Blueprint (EGM)
 
 ### System Overview
-Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns the log/session state, while the saved daily production reports live in `src/store/useProductionDays.ts` (inside the same React tree, but outside the context); `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard from `src/domain/analytics.ts` plus the saved production reports from `src/domain/production.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts, and `src/export/productionExport.ts` also writes the clipboard-ready production report. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` once its test job passes.
+Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns the log/session state, while the saved daily production reports live in `src/store/useProductionDays.ts` (inside the same React tree, but outside the context); `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard from `src/domain/analytics.ts` plus the saved production reports from `src/domain/production.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts, and `src/export/productionExport.ts` also writes the clipboard-ready production report; `src/components/forms/*` renders the department documents centre from the data-only `src/domain/formRegistry.ts`, with saved rows stored in the Supabase `form_documents` table. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` once its test job passes.
 
 ```mermaid
 flowchart LR
@@ -114,8 +118,16 @@ The **Average Transfer Time** card in Analytics is computed by `computeTransferS
 
 The fixed **7D / 14D / 30D / ALL** buttons are unchanged. **CUSTOM** adds `from` / `to` date inputs (both inclusive). Incomplete input (`from` or `to` missing) or invalid input (non-date or `from > to`) is ignored: the view keeps the previous fixed range while the custom range is incomplete, and `computeDashboard` falls back to the default 14-day window when called with an invalid custom range. Range selection lives in component state only; it was not persisted before and is not persisted now. The new card uses the same English labels as the rest of the Analytics screen.
 
+#### Department forms & documents
+
+The Documents centre (`src/components/forms/FormsView.tsx`) is opened from the sidebar **Documents → النماذج والمستندات** (view `'forms'`). It renders the Panorama warehouse document cycle: an F-00 guide (4 cycles + 5 fixed rules, clickable steps) and six department pages (Quality, Warehouse, Purchasing, Production, Sales, Finance & Approval) whose form lists are derived from ownership plus the departments that co-sign each form in `src/domain/formRegistry.ts` (data only). The registry transcribes **F-01..F-18** (header fields, table columns/widths, choices, signatures, copies, and the special F-10 pallet card / F-13 four-up quality tags). Re-selecting the sidebar destination remounts the view at the hub; leaving a dirty form saves its local draft first.
+
+`FormSheet.tsx` renders the same definition in two modes: an editable A4-style paper sheet (RTL Arabic, controls styled as ruled fields/table cells) and a read-only print copy. Only the print copy is shown in `@media print` through a body portal while `body.has-fm-print` is set (workspace mount), so printing the rest of the app is unchanged; `@page` is A4 portrait. The paper keeps fixed light colours in both app themes. No PDF library is bundled: **PDF** opens the browser print dialog with *Save as PDF*, and the document title is set to form code + Arabic title + document reference so the suggested filename is meaningful.
+
+Editing is editor-only (`canWrite`); viewers open the latest saved document read-only and can still print/export. Saved documents live in `public.form_documents` (one row per document: form code, owner department, title, extracted `doc_number` / `doc_date`, full `data` JSON). RLS lets approved viewers/editors read and only editors write. A `BEFORE INSERT OR UPDATE` trigger stamps `created_by`, `updated_by`, `created_at`, `updated_at` from `user_roles` and increments `rev`; PATCH requests filter on `id` + the last seen `rev` (0 rows = conflict) and the UI offers "save as new copy" or "reload latest". Local unsaved edits are kept per form in memory for the current browser tab only — never in `localStorage`/`sessionStorage` — so form values returned by Supabase are not persisted in clear text; they survive app-screen switches, restore on return, are cleared on save/explicit discard, and are dropped on sign-out or account switch. The editor warns before unloading a dirty page. Computed cells are derived, not stored: line totals + grand total on F-02/F-14 and the signed difference on F-18; number parsing accepts Arabic-Indic digits and separators. The feature adds no npm dependencies.
+
 ### Local Interface & Invariants
-- `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` plus Google Fonts and `'unsafe-inline'`; images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:Content-Security-Policy]). No inline script and no `eval` is permitted.
+- `index.html` — Vite entry and security contract. Invariant: scripts load only from `'self'` and cdnjs; styles allow `'self'` and `'unsafe-inline'` (fonts are self-hosted; no external font origin); images allow `'self'`, `data:` and `blob:`; `connect-src` is limited to the Supabase origin; `object-src` and `form-action` are `'none'`; `base-uri` is `'self'` ([index.html:Content-Security-Policy]). No inline script and no `eval` is permitted.
 - `vite.config.ts` — `base: '/'` keeps assets root-relative; `build.manifest: true` is required by the service-worker generator; the `rollup/parseAst` alias applies on Android only ([vite.config.ts:base], [vite.config.ts:build]).
 - `tsconfig.json` — `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noEmit`, `jsx: react-jsx`, and `include: ["src"]` ([tsconfig.json:compilerOptions]).
 - `package.json` — the scripts are the build contract: `build` runs `tsc` → `vite build` → `generate-sw.mjs` → `verify-dist.mjs`; `test` runs the Node test runner over `tests/`; `postinstall` runs `scripts/patch-android.mjs` ([package.json:scripts]).
@@ -130,14 +142,16 @@ The fixed **7D / 14D / 30D / ALL** buttons are unchanged. **CUSTOM** adds `from`
 
 ### Global Invariants
 - Storage keys are a compatibility contract: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus the production-report keys `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd`, the theme key `plantlog_theme` and the offline-owner key `plantlog_owner` ([src/offline/storage.ts:OfflineStorage], [src/store/useProductionDays.ts:QUEUE_KEY], [src/boot/theme.ts:KEY], [src/api/supabase.ts:setSession]).
-- Offline data belongs to one signed-in user: `signOut` clears every user-scoped offline key and the owner marker, while switching accounts on the same browser discards foreign caches and pending queues before loading ([src/offline/storage.ts:reconcileOwner], [src/store/AppContext.tsx:signOut]).
-- Supabase contract: same REST endpoints and tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`); no schema change lives in this repository ([src/api/supabase.ts:api], [src/store/useProductionDays.ts:production_day]).
+- Offline data belongs to one signed-in user: `signOut` clears every user-scoped offline key and the owner marker, while switching accounts on the same browser discards foreign caches and pending queues before loading; unsaved in-memory form drafts are dropped on sign-out and account changes too ([src/offline/storage.ts:reconcileOwner], [src/store/AppContext.tsx:signOut], [src/offline/formDrafts.ts]).
+- Supabase contract: REST endpoints and tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`, `form_documents`); the live schema is described by the migrations mirrored in `supabase/migrations/` ([src/api/supabase.ts:api], [src/api/formDocs.ts], [src/store/useProductionDays.ts:production_day]).
+- Department forms: `FormSheet` is the single renderer for the editable sheet and the print-only copy; the print copy lives in a body portal and `@media print` hides `#root` only while `body.has-fm-print` is present. Paper colours are fixed (light) regardless of theme. Saved documents are rows in `form_documents`; unsaved drafts live only in the in-memory `formDrafts` map for the current tab (never in browser storage) and are cleared by `clearAllFormDrafts()` on sign-out/account change.
 - The published `dist/` must contain `CNAME` (`panorama.qd.je`, exactly 14 bytes) and must not reference `/src/main.tsx` ([.github/workflows/deploy.yml:Verify build output]).
 - The service-worker cache name derives from the sorted precache list hash, and activation deletes every other cache ([scripts/generate-sw.mjs:generateServiceWorker]).
 
 ### Global Side Effects
-- Network: Supabase REST/auth calls ([src/api/supabase.ts:api]); lazy `xlsx@0.18.5` fetch from cdnjs with SRI on the first export only ([src/export/xlsxExport.ts:loadXlsx]).
+- Network: Supabase REST/auth calls ([src/api/supabase.ts:api]), including `form_documents` reads/writes ([src/api/formDocs.ts]); lazy `xlsx@0.18.5` fetch from cdnjs with SRI on the first export only ([src/export/xlsxExport.ts:loadXlsx]).
 - Browser storage: `localStorage` session/queue/cache/schedule keys, and service-worker `Cache` entries.
+- Printing: the form workspace renders a print-only copy into a body portal; `window.print()` opens the browser dialog where the user chooses a printer or *Save as PDF* with the generated filename. The document title is restored after printing.
 - Build output: writes the gitignored `dist/` (including generated `dist/sw.js`) and copies `public/`.
 - Deployment: GitHub Pages artifacts through Actions, triggered automatically by pushes to `main` once the test job passes.
 
@@ -180,7 +194,7 @@ pnpm install --node-linker=hoisted --shamefully-hoist
 | `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
 | `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
-| `pnpm test` | Full test suite (currently 198 tests: domain unit tests in 11 files + regression suite + SW + storageCompat) |
+| `pnpm test` | Full test suite (currently 226 tests / 34 suites: domain unit tests in 12 files + regression suite + SW + storageCompat) |
 | `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
 > `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.

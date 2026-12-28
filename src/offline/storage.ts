@@ -82,7 +82,8 @@ export class OfflineStorage {
   /**
    * Remove every user-scoped offline key (cache, log queue, timesheet queue,
    * schedule and production queues). The active session and theme are owned by
-   * other modules and stay untouched.
+   * other modules and stay untouched. Unsaved department-form drafts live only
+   * in memory and are cleared separately by AppContext.
    */
   public static clearUserData(): void {
     for (const key of USER_DATA_KEYS) {
