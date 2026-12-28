@@ -16,8 +16,24 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Analytics **Custom** range beside the unchanged 7D/14D/30D/ALL buttons: inclusive
   `from` / `to` date inputs. Incomplete or invalid input is ignored; the view keeps
   its previous fixed range and the domain falls back to the default 14-day window.
-- Analytics transfer-statistics tests: 12 new tests, bringing the suite to
-  **193 tests** in 27 suites (typecheck, build and full suite verified).
+- Analytics transfer-statistics tests: 12 new tests; with the 5 offline-isolation
+  regression tests below the suite now has **198 tests** in 28 suites (typecheck,
+  build and full suite verified).
+
+### Security
+
+- Offline data isolation on shared browsers: `OfflineStorage` now binds caches,
+  log/timesheet/production queues and the shift schedule to the signed-in user
+  (opaque SHA-256 owner digest in `plantlog_owner`; the raw user id is never stored), `signOut` clears every user-scoped key, and a different
+  account on the same browser discards foreign data before loading. Legacy
+  owner-less pending queues are dropped once; regression tests cover the rules.
+- CSP narrowed: removed the unused Google Fonts origins (fonts are self-hosted)
+  and restricted the only allowed CDN script to the pinned `xlsx` 0.18.5 path.
+- CI/deploy GitHub Actions are pinned to immutable commit SHAs.
+- Supabase migration `20261228203944_harden_api_grants_and_prod_delete` revokes
+  broad `anon`/`authenticated` table grants, denies default grants for future
+  tables and adds the editor-only DELETE policy on `production_day`; it is
+  mirrored under `supabase/migrations`.
 
 ## [34.2.0] — 2026-12-11
 

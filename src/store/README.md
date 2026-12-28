@@ -91,9 +91,11 @@ production reports are the second exception: they live outside the context, in t
   [AppContext.tsx:crypto.randomUUID] [AppContext.tsx:crypto.getRandomValues]
 - `discardQueue` persists an empty queue and empties the state in one step, so
   no caller can clear only one of the two [AppContext.tsx:discardQueue — OfflineStorage.saveQueue([]) then setQueue([])]
-- `signOut` clears the cache, session, role, `hasTs`, rows, limits, `editingItem`
-  and `loginRequired`, stops the poll, and sets `loginError` from its optional
-  message — but it does not clear `plantlog_queue`. It also removes the cached production reports (`plantlog_prodc`) and likewise leaves the production queue (`plantlog_prodq`) and queued deletions (`plantlog_prodd`) alone [AppContext.tsx:signOut — OfflineStorage.clearCache() and stopPoll()] [AppContext.tsx:clearProductionCache()]
+- `signOut` clears the session, role, `hasTs`, rows, limits, `editingItem`
+  and `loginRequired`, stops the poll, sets `loginError` from its optional
+  message, and calls `OfflineStorage.clearUserData()` plus `setQueue([])` so the
+  next account on the same browser cannot see or flush this user's caches,
+  log/timesheet queues, schedule or production queues [AppContext.tsx:signOut — OfflineStorage.clearUserData() and stopPoll()]. `enterApp` and the offline boot path call `reconcileOwner` with the JWT `sub`; foreign data is wiped and legacy owner-less queues are dropped once [AppContext.tsx:reconcileOwner].
 - The day-rollover timer runs every 30 000 ms and only updates the day while
   `viewToday` is true [AppContext.tsx:setInterval(..., 30000)]
 - `userName` falls back to the literal `User` and `userInitials` to `U` for an

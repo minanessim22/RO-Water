@@ -30,7 +30,7 @@ rollback target.
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
 - **Analytics** — transfer volume, RO runtime, average transfer time per ton, same-day transfer gaps, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days); range buttons 7D/14D/30D/ALL plus an inclusive custom from/to range.
 - **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
-- **Engineered for the field** — strict TypeScript, 193 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
+- **Engineered for the field** — strict TypeScript, 198 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -64,7 +64,7 @@ RO-Water/
 │   ├── App.tsx          # Root component and screen routing
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 193 tests: domain unit tests in 11 files + regression suite + SW + storageCompat
+├── tests/               # 198 tests: domain unit tests in 11 files + regression suite + SW + storageCompat
 ├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
@@ -129,7 +129,8 @@ The fixed **7D / 14D / 30D / ALL** buttons are unchanged. **CUSTOM** adds `from`
 - `.github/workflows/deploy.yml` — Pages deployment on every push to `main` plus manual `workflow_dispatch`. Job `test` (install → typecheck → build → test → CNAME and `/src/main.tsx` checks → upload `dist/`) gates job `deploy` through `needs: test`; a manual run can deploy any branch/tag/commit through the `ref` input ([.github/workflows/deploy.yml:Verify published index.html has no /src/main.tsx]).
 
 ### Global Invariants
-- Storage keys are a compatibility contract: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus the production-report keys `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd` and the theme key `plantlog_theme` ([src/offline/storage.ts:OfflineStorage], [src/store/useProductionDays.ts:QUEUE_KEY], [src/boot/theme.ts:KEY], [src/api/supabase.ts:setSession]).
+- Storage keys are a compatibility contract: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus the production-report keys `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd`, the theme key `plantlog_theme` and the offline-owner key `plantlog_owner` ([src/offline/storage.ts:OfflineStorage], [src/store/useProductionDays.ts:QUEUE_KEY], [src/boot/theme.ts:KEY], [src/api/supabase.ts:setSession]).
+- Offline data belongs to one signed-in user: `signOut` clears every user-scoped offline key and the owner marker, while switching accounts on the same browser discards foreign caches and pending queues before loading ([src/offline/storage.ts:reconcileOwner], [src/store/AppContext.tsx:signOut]).
 - Supabase contract: same REST endpoints and tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`); no schema change lives in this repository ([src/api/supabase.ts:api], [src/store/useProductionDays.ts:production_day]).
 - The published `dist/` must contain `CNAME` (`panorama.qd.je`, exactly 14 bytes) and must not reference `/src/main.tsx` ([.github/workflows/deploy.yml:Verify build output]).
 - The service-worker cache name derives from the sorted precache list hash, and activation deletes every other cache ([scripts/generate-sw.mjs:generateServiceWorker]).
@@ -179,7 +180,7 @@ pnpm install --node-linker=hoisted --shamefully-hoist
 | `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
 | `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
-| `pnpm test` | Full test suite (currently 193 tests: domain unit tests in 11 files + regression suite + SW + storageCompat) |
+| `pnpm test` | Full test suite (currently 198 tests: domain unit tests in 11 files + regression suite + SW + storageCompat) |
 | `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
 > `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.
@@ -304,8 +305,8 @@ Rollback = redeploying an earlier commit or release of the React app.
 
 ## 🔒 Compatibility Contract — Current State
 
-- **Supabase**: the same tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`) and the same columns and queries; no intentional change to the schema or RLS. The RLS permissions described in [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) are **required assumptions** that have not been verified against the real Supabase project.
-- **Local Storage**: the same keys: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd` (production reports and pending deletions) and `plantlog_theme` (theme choice). At audit time, the `storageCompat` test used a mismatched schema (limits as `{prepMin,…}` instead of `{pt:{min,max}}`, and `tsq` as an array instead of an object keyed by day); it was **rewritten afterward** to use the real v33 formats. Still outstanding: there is no test using actual v33 data from the production database, and `plantlog_sched` writes `undefined` instead of `null` (T12, no functional impact).
+- **Supabase**: the same tables (`log`, `user_roles`, `app_settings`, `timesheet`, `production_day`) and the same columns and queries; no intentional change to the schema or RLS. The RLS permissions described in [`docs/MIGRATION_REPORT.md`](docs/MIGRATION_REPORT.md) were verified read-only against the live Supabase project in the 2026-12-28 security audit.
+- **Local Storage**: the same keys: `plantlog_sess`, `plantlog_queue`, `plantlog_cache`, `plantlog_tsq`, `plantlog_sched`, plus `plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd` (production reports and pending deletions), `plantlog_theme` (theme choice) and `plantlog_owner` (opaque SHA-256 digest of the offline data owner's user id). At audit time, the `storageCompat` test used a mismatched schema (limits as `{prepMin,…}` instead of `{pt:{min,max}}`, and `tsq` as an array instead of an object keyed by day); it was **rewritten afterward** to use the real v33 formats. Still outstanding: there is no test using actual v33 data from the production database, and `plantlog_sched` writes `undefined` instead of `null` (T12, no functional impact).
 - **PWA Cache**: the SW `plantlog-v34-<hash>` deletes other caches on activation; the manifest/icons are served **stale-while-revalidate** (`/assets/*` cache-first, navigation network-first). The v33→v34 upgrade was tested end-to-end in Chromium (5/5) and was not tested on a real device/Safari/Firefox.
 - **Frame protection**: same guard as the pre-migration app — hide `documentElement`, then attempt to break out of the frame inside a `try/catch` (no crash when the parent is cross-origin). Covered by a Playwright check (C7).
 - **Excel export**: `xlsx@0.18.5` is **not an npm dependency**; it is loaded at export time only from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`) with a `<script integrity=… crossorigin="anonymous">` tag and the SRI hash pinned to that CDN file. This fixes the contract drift, but leaves a **third-party trust boundary**: the CSP allows `cdnjs`, and if the CDN is blocked or the SRI check fails, the result is a fallback to CSV (the library is never loaded without SRI). This loading path was **not tested in a browser** in the verification environment.
