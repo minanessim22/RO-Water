@@ -19,6 +19,7 @@ import { LineSampleView } from './components/views/LineSampleView.tsx';
 import { TimesheetView } from './components/views/TimesheetView.tsx';
 import { AnalyticsView } from './components/views/AnalyticsView.tsx';
 import { ProductionView } from './components/views/ProductionView.tsx';
+import { FormsView } from './components/forms/FormsView.tsx';
 
 import { dlabel } from './domain/tz.ts';
 
@@ -28,6 +29,7 @@ export const AppContent: React.FC = () => {
     loginRequired,
     isBooting,
     currentView,
+    formsEpoch,
     selectedDay,
     connStatus,
     isOnline,
@@ -211,6 +213,7 @@ export const AppContent: React.FC = () => {
             {currentView === 'time' && <TimesheetView />}
             {currentView === 'stats' && <AnalyticsView />}
             {currentView === 'prod' && <ProductionView />}
+            {currentView === 'forms' && <FormsView key={formsEpoch} />}
           </div>
         )}
         </main>

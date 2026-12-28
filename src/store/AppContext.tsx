@@ -8,7 +8,7 @@ import { dateISO } from '../domain/tz.ts';
 import { emailFromSession, userIdFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
 
-export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'login';
+export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'forms' | 'login';
 
 export type ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm';
 
@@ -31,6 +31,8 @@ export interface AppContextType {
   items: LogRow[];
   limits: AppLimits;
   currentView: ViewType;
+  /** Incremented whenever the Forms destination is chosen; remounts FormsView at the hub. */
+  formsEpoch: number;
   selectedDay: string;
   viewToday: boolean;
   isOnline: boolean;
@@ -111,6 +113,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [role, setRole] = useState<'viewer' | 'editor' | null>(null);
   const [hasTs, setHasTs] = useState(false);
   const [currentView, setViewRaw] = useState<ViewType>('main');
+  const [formsEpoch, setFormsEpoch] = useState(0);
   const [serverRows, setServerRows] = useState<LogRow[]>([]);
   const [queue, setQueue] = useState<LogRow[]>(() => OfflineStorage.loadQueue());
   const [limits, setLimits] = useState<AppLimits>({});
@@ -168,7 +171,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (v === 'time' && !(session && hasTs)) v = 'main';
       if (v === 'stats' && !session) v = 'main';
       if (v === 'prod' && !session) v = 'main';
+      if (v === 'forms' && !session) v = 'main';
       setViewRaw(v);
+      // Choosing "النماذج والمستندات" again (even while already there) returns
+      // to the documents hub instead of leaving a form editor open.
+      if (v === 'forms') setFormsEpoch((n) => n + 1);
     },
     [canWrite, session, hasTs]
   );
@@ -571,6 +578,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       items,
       limits,
       currentView,
+      formsEpoch,
       selectedDay,
       viewToday,
       isOnline,
@@ -615,6 +623,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       items,
       limits,
       currentView,
+      formsEpoch,
       selectedDay,
       viewToday,
       isOnline,

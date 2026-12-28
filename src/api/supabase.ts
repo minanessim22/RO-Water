@@ -114,8 +114,9 @@ export class SupabaseClient {
       h.Authorization = 'Bearer ' + SUPABASE_KEY;
     }
 
+    const preferHeader = prefer || 'return=minimal';
     if (method !== 'GET') {
-      h.Prefer = prefer || 'return=minimal';
+      h.Prefer = preferHeader;
     }
 
     let r: Response;
@@ -145,7 +146,12 @@ export class SupabaseClient {
       throw er;
     }
 
-    return method === 'GET' ? r.json() : (null as any);
+    if (method === 'GET') return r.json();
+    // Mutations normally use return=minimal (204 / empty body); callers that
+    // need the stored row (e.g. form documents with server-side audit stamps)
+    // opt in with return=representation.
+    if (preferHeader.includes('return=representation')) return r.json();
+    return null as any;
   }
 
   public async signOut(): Promise<void> {
