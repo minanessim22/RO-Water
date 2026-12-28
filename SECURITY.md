@@ -49,14 +49,16 @@ Out of scope:
 
 - Strict TypeScript (`strict`, `noUnusedLocals`, `noUnusedParameters`) and a CI
   gate that runs typecheck, build and tests before publishing.
-- A strict CSP: scripts only from `'self'` and cdnjs, no inline script, no `eval`;
+- A strict CSP: scripts only from `'self'` and the pinned `xlsx` 0.18.5 path on
+  cdnjs, no inline script, no `eval`; fonts are self-hosted;
   `object-src`/`form-action` `'none'`; `connect-src` limited to the Supabase origin.
 - `xlsx` is never bundled and never loaded without a pinned SRI hash; exports fall
   back to local CSV when the CDN cannot be trusted/loaded.
 - The service worker caches only same-origin GET responses and never intercepts
   cross-origin traffic.
-- Dependabot and vulnerability alerts are enabled; dependency PRs run the same CI
-  gate as code changes.
+- Dependabot version updates and vulnerability alerts are enabled; dependency PRs
+  run the same CI gate as code changes. Workflow actions are pinned to commit
+  SHAs, and the deploy job is gated by the test job.
 - CodeQL code scanning runs with the default query suite for JavaScript/TypeScript
   and GitHub Actions.
 - `pnpm audit` reports no known vulnerabilities for the committed lockfile; the
@@ -68,9 +70,10 @@ Out of scope:
 - The Supabase **publishable** API key (`sb_publishable_…`) is embedded in the
   client. It grants no privileges on its own: every row is expected to be
   protected by Supabase **Row Level Security**. RLS policies are managed in the
-  Supabase project, not in this repository.
+  Supabase project (security migrations are mirrored in `supabase/migrations`).
 - Session material is stored in the browser's `localStorage` (that is what makes
-  the offline mode work). Signing out clears the session and the cached rows.
+  the offline mode work). Signing out clears the session, caches and every
+  pending offline queue.
 
 ## Accepted Risks
 
@@ -87,6 +90,16 @@ This is a deliberate, accepted risk (CodeQL
 strict CSP limits script-injection avenues and RLS remains the authoritative data
 boundary. Revisit this decision if the authentication or persistence model
 changes (for example, moving session tokens out of web storage).
+
+Offline queues and caches are bound to the signed-in user through an opaque
+SHA-256 owner digest in `plantlog_owner` (the raw user id is never stored there).
+Signing out clears every user-scoped offline key
+(`plantlog_cache`, `plantlog_queue`, `plantlog_tsq`, `plantlog_sched`,
+`plantlog_prodq`, `plantlog_prodc`, `plantlog_prodd`) and the owner marker; a
+different account on the same browser discards foreign data before loading, and
+legacy data without an owner drops pending queues once. The session
+(`plantlog_sess`) is removed by the Supabase client and the theme preference
+(`plantlog_theme`) is intentionally kept.
 
 ## Never committed
 

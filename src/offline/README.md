@@ -15,6 +15,9 @@ queue.
 - `PlantLogCache` — `{ role, rows, limits, ts }` snapshot shape [storage.ts:PlantLogCache]
 - `ShiftSchedule` — `{ from?, to? }` [storage.ts:ShiftSchedule]
 - `OfflineStorage` (all static) [storage.ts:OfflineStorage]
+  - `loadOwner(): string` / `setOwner(userId): void` — local owner id of the offline data [storage.ts:loadOwner] [storage.ts:setOwner]
+  - `reconcileOwner(userId): boolean` — binds the stored offline data to the signed-in user; returns true when pending writes were discarded [storage.ts:reconcileOwner]
+  - `clearUserData(): void` / `clearQueues(): void` — remove all user-scoped keys (cache, queues, schedule, production data, owner) / pending writes only [storage.ts:clearUserData] [storage.ts:clearQueues]
   - `loadQueue(): LogRow[]` / `saveQueue(queue: LogRow[]): void` [storage.ts:loadQueue] [storage.ts:saveQueue]
   - `loadCache(): PlantLogCache | null` / `saveCache(cache): void` / `clearCache(): void` [storage.ts:loadCache] [storage.ts:saveCache] [storage.ts:clearCache]
   - `loadTimesheetQueue(): Record<string, TimesheetRow>` / `saveTimesheetQueue(tsq): void` [storage.ts:loadTimesheetQueue] [storage.ts:saveTimesheetQueue]
@@ -31,7 +34,8 @@ queue.
 
 ## Invariants
 
-- Storage keys are fixed and shared with the legacy app: `plantlog_queue` [storage.ts:'plantlog_queue'], `plantlog_cache` [storage.ts:'plantlog_cache'], `plantlog_tsq` [storage.ts:'plantlog_tsq'], `plantlog_sched` [storage.ts:'plantlog_sched']
+- Legacy storage keys keep their formats: `plantlog_queue` [storage.ts:'plantlog_queue'], `plantlog_cache` [storage.ts:'plantlog_cache'], `plantlog_tsq` [storage.ts:'plantlog_tsq'], `plantlog_sched` [storage.ts:'plantlog_sched']. `plantlog_owner` (an opaque SHA-256 digest of the local user id, never the raw id) is owned by this module and is not part of the legacy contract.
+- Offline data is bound to one user: `reconcileOwner(userId)` keeps the queues and cache for the same owner, wipes all user-scoped data for a different owner, and for legacy data without an owner drops pending queues once while keeping the read cache. `clearUserData()` also runs on sign-out; it never removes `plantlog_sess` or `plantlog_theme`, which are owned by other modules.
 - Every storage read and write is wrapped in `try/catch`; a parse or quota
   failure degrades to an empty default instead of throwing. The stored JSON shape
   is trusted: a stored literal `"null"` makes `loadQueue`/`loadTimesheetQueue`/
@@ -66,8 +70,7 @@ queue.
 
 ## Side Effects
 
-- Reads and writes `window.localStorage` under four keys, and `src/api/supabase.ts`
-  separately owns the `plantlog_sess` session key [storage.ts:localStorage.getItem / setItem / removeItem] [src/api/supabase.ts:localStorage.setItem('plantlog_sess', ...)]
+- Reads and writes `window.localStorage` under the legacy keys, the production keys (`plantlog_prodq` / `plantlog_prodc` / `plantlog_prodd`) and the owner key (`plantlog_owner`); `src/api/supabase.ts` separately owns the `plantlog_sess` session key [storage.ts:localStorage.getItem / setItem / removeItem] [src/api/supabase.ts:localStorage.setItem('plantlog_sess', ...)]
 - `POST` to Supabase REST `log` with `{ id, ts, type, f, msg }` per queued item [syncEngine.ts:supabase.api('POST', 'log', {...})]
 - `POST` to Supabase REST `timesheet?on_conflict=user_id,day` per queued day [timesheetSync.ts:supabase.api('POST', ...)]
 - Schedules deferred work: `window.requestIdleCallback` or `setTimeout(..., 0)` [storage.ts:(window as any).requestIdleCallback(fn)] [storage.ts:setTimeout(fn, 0)]

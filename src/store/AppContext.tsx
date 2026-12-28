@@ -5,9 +5,8 @@ import { OfflineStorage } from '../offline/storage.ts';
 import { SyncEngine } from '../offline/syncEngine.ts';
 import { syncTimesheetQueue } from '../offline/timesheetSync.ts';
 import { dateISO } from '../domain/tz.ts';
-import { emailFromSession } from '../domain/jwt.ts';
+import { emailFromSession, userIdFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
-import { clearProductionCache } from './useProductionDays.ts';
 
 export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'login';
 
@@ -268,8 +267,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLimits({});
       setEditingItem(null);
       setLoginRequired(false);
-      OfflineStorage.clearCache();
-      clearProductionCache();
+      // A shared device must not hand the next account this user's caches or
+      // pending writes (logs, production reports, timesheet, schedule).
+      OfflineStorage.clearUserData();
+      setQueue([]);
       stopPoll();
       setLoginError(msg || '');
     },
@@ -278,6 +279,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const enterApp = useCallback(
     async (sess: AuthSession) => {
+      const uid = userIdFromSession(sess);
+      if (await OfflineStorage.reconcileOwner(uid)) {
+        setQueue([]);
+        setServerRows([]);
+      }
       setSessionState(sess);
       setLoginRequired(false);
       const roleInfo = await loadRole();
@@ -486,6 +492,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Network failure: never drop the stored session. Warm start from cache
           // and resume polling so the app recovers as soon as the network returns;
           // a cold start without cache shows the login screen with a message.
+          if (await OfflineStorage.reconcileOwner(userIdFromSession(sess))) setQueue([]);
           const cached = OfflineStorage.loadCache();
           if (cached && cached.role) {
             setRole(cached.role as 'viewer' | 'editor');
