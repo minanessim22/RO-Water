@@ -34,6 +34,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   broad `anon`/`authenticated` table grants, denies default grants for future
   tables and adds the editor-only DELETE policy on `production_day`; it is
   mirrored under `supabase/migrations`.
+- Supabase migration `20261228210413_optimize_rls_auth_initplan` wraps the
+  `auth.uid()` / `has_timesheet()` calls in the `user_roles` and `timesheet`
+  policies (one evaluation per statement), clearing the performance advisor
+  warnings without changing access rules; it is mirrored under
+  `supabase/migrations`.
 
 ## [34.2.0] — 2026-12-11
 
