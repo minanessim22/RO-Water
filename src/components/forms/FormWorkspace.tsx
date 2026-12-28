@@ -16,6 +16,7 @@ import {
   saveFormDoc,
 } from '../../api/formDocs.ts';
 import type { FormDocRow } from '../../api/formDocs.ts';
+import { supabase } from '../../api/supabase.ts';
 import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../offline/formDrafts.ts';
 import { useApp } from '../../store/AppContext.tsx';
 import { FormSheet } from './FormSheet.tsx';
@@ -190,7 +191,9 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
   useEffect(() => {
     return () => {
       const c = currentRef.current;
-      if (c.dirty && !discardDraftRef.current) {
+      // Keep the in-memory draft across app-screen switches, but never after
+      // sign-out (the session is already cleared before this cleanup runs).
+      if (c.dirty && !discardDraftRef.current && supabase.getSession()) {
         saveFormDraft(defRef.current.code, {
           id: c.id,
           rev: c.rev,
@@ -297,7 +300,7 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
         } else {
           const err = e as { net?: boolean; status?: number } | null;
           if (err && err.net) {
-            setSaveError('لا يوجد اتصال بالإنترنت. لم يتم الحفظ — المسودة محفوظة على هذا الجهاز.');
+            setSaveError('لا يوجد اتصال بالإنترنت. لم يتم الحفظ — أعد المحاولة قبل مغادرة الصفحة أو تحديثها.');
           } else if (err && (err.status === 401 || err.status === 403)) {
             setSaveError('ليس لديك صلاحية للحفظ أو انتهت الجلسة. سجّل الدخول بحساب محرر.');
           } else {
@@ -424,7 +427,7 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
       } catch (e: unknown) {
         const err = e as { net?: boolean; status?: number } | null;
         if (err && err.net) {
-          setSaveError('لا يوجد اتصال بالإنترنت. لم يتم الحذف — المسودة محفوظة على هذا الجهاز.');
+          setSaveError('لا يوجد اتصال بالإنترنت. لم يتم الحذف — حاول مرة أخرى.');
         } else if (err && (err.status === 401 || err.status === 403)) {
           setSaveError('ليس لديك صلاحية الحذف.');
         } else {
@@ -611,7 +614,7 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
                 {canWrite && <option value="__new__">مستند جديد (غير محفوظ)</option>}
                 {currentMissingFromDocs && (
                   <option value={current.id ?? ''}>
-                    المستند الحالي — {current.rev == null ? 'مسودة محلية' : 'قيد التعديل'}
+                    المستند الحالي — {current.rev == null ? 'مسودة غير محفوظة' : 'قيد التعديل'}
                   </option>
                 )}
                 {docs.map((row) => (
@@ -657,7 +660,8 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
               </span>
             ) : current.dirty ? (
               <span className="fm-status-dirty">
-                <span className="fm-dot" aria-hidden="true" /> تغييرات غير محفوظة — تُحفظ المسودة محليًا
+                <span className="fm-dot" aria-hidden="true" /> تغييرات غير محفوظة — مسودة مؤقتة
+                بالجلسة، احفظ قبل تحديث الصفحة
               </span>
             ) : notice ? (
               <span className="fm-status-ok">
@@ -709,8 +713,8 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
         <>
           {current.restored && (
             <div className="fm-restored" role="status">
-              <Icon name="refresh" size={15} /> تم استرجاع مسودة محلية غير محفوظة. راجع البيانات ثم
-              اضغط حفظ.
+              <Icon name="refresh" size={15} /> تم استرجاع مسودة غير محفوظة من الجلسة. راجع
+              البيانات ثم اضغط حفظ.
             </div>
           )}
           <div className="fm-paper-scroll">

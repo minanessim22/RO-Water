@@ -35,13 +35,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   "save as new copy" or "reload latest"). Print/PDF uses a dedicated print-only
   copy in a body portal (`@page` A4 portrait); the **PDF** button opens the
   browser print dialog with a meaningful title for *Save as PDF* — no new npm
-  dependency. Unsaved edits are kept per form in
-  `localStorage` (`plantlog_formdraft:<formCode>`), restored on return, and
-  cleared on save, explicit discard, sign-out or account switch.
-- Department-forms tests: 26 domain/registry tests plus 2 new offline-isolation
-  tests for local drafts; the suite now has **226 tests** in **33 suites**
+  dependency. Unsaved edits are kept per form in memory for the current browser
+  tab only (never in `localStorage`/`sessionStorage`), survive switching app
+  screens, are restored on return, and are cleared on save, explicit discard,
+  sign-out or account switch; the editor warns before a page unload while dirty.
+- Department-forms tests: 26 domain/registry tests plus 2 in-memory draft tests
+  (including one that makes every `localStorage` call throw); the suite now has
+  **226 tests** in **34 suites**
   (typecheck, build and full suite verified). Headless-Chrome QA with mocked
-  Supabase covered create/edit/save, draft restore, print media, one-page A4
+  Supabase covered create/edit/save, session-draft restore, print media, one-page A4
   PDFs for F-02/F-04/F-10/F-13/F-17, dark theme, mobile layout and viewer mode.
 
 ### Security

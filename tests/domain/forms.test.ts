@@ -22,6 +22,12 @@ import {
   todayDMY,
 } from '../../src/domain/forms.ts';
 import type { FormDef } from '../../src/domain/forms.ts';
+import {
+  clearAllFormDrafts,
+  clearFormDraft,
+  loadFormDraft,
+  saveFormDraft,
+} from '../../src/offline/formDrafts.ts';
 
 const form = (code: string): FormDef => {
   const def = getForm(code);
@@ -522,5 +528,61 @@ describe('document metadata and file names', () => {
     expect(fileBaseName(f13, createBlankData(f13, NOW), NOW)).toContain('28-12-2026');
     const f02 = form('F-02');
     expect(fileBaseName(f02, createBlankData(f02, NOW), NOW).length <= 120).toBe(true);
+  });
+});
+
+describe('in-memory form drafts', () => {
+  it('keeps unsaved form data in memory only and never touches localStorage', () => {
+    clearAllFormDrafts();
+    const g = globalThis as any;
+    const previous = g.localStorage;
+    const fail = (): never => {
+      throw new Error('localStorage must not be used for form drafts');
+    };
+    g.localStorage = { getItem: fail, setItem: fail, removeItem: fail, clear: fail };
+    try {
+      const data = createBlankData(form('F-04'), Date.UTC(2026, 11, 28, 12));
+      data.fields.reportNo = 'QC-DRAFT';
+      saveFormDraft('F-04', { id: null, data, at: 123 });
+      const loaded = loadFormDraft('F-04');
+      expect(loaded !== null).toBe(true);
+      expect(loaded!.id).toBeNull();
+      expect(loaded!.rev).toBeNull();
+      expect(loaded!.data.fields.reportNo).toBe('QC-DRAFT');
+      expect(loaded!.at).toBe(123);
+    } finally {
+      clearAllFormDrafts();
+      if (previous === undefined) delete g.localStorage;
+      else g.localStorage = previous;
+    }
+  });
+
+  it('isolates drafts per form, overwrites the same form and clears one or all', () => {
+    clearAllFormDrafts();
+    const a = createBlankData(form('F-04'), Date.UTC(2026, 11, 28, 12));
+    a.fields.reportNo = 'A';
+    const b = createBlankData(form('F-05'), Date.UTC(2026, 11, 28, 12));
+    b.fields.voucherNo = 'B';
+    saveFormDraft('F-04', { id: 'doc-4', rev: 2, data: a, at: 1 });
+    saveFormDraft('F-05', { id: null, data: b, at: 2 });
+    expect(loadFormDraft('F-04')!.data.fields.reportNo).toBe('A');
+    expect(loadFormDraft('F-04')!.id).toBe('doc-4');
+    expect(loadFormDraft('F-04')!.rev).toBe(2);
+    expect(loadFormDraft('F-05')!.data.fields.voucherNo).toBe('B');
+    expect(loadFormDraft('F-06')).toBeNull();
+
+    const a2 = createBlankData(form('F-04'), Date.UTC(2026, 11, 28, 12));
+    a2.fields.reportNo = 'A2';
+    saveFormDraft('F-04', { id: 'doc-4', rev: 3, data: a2, at: 3 });
+    expect(loadFormDraft('F-04')!.data.fields.reportNo).toBe('A2');
+    expect(loadFormDraft('F-04')!.rev).toBe(3);
+
+    clearFormDraft('F-04');
+    expect(loadFormDraft('F-04')).toBeNull();
+    expect(loadFormDraft('F-05')!.data.fields.voucherNo).toBe('B');
+
+    // Sign-out / account switch wipes every form's draft.
+    clearAllFormDrafts();
+    expect(loadFormDraft('F-05')).toBeNull();
   });
 });

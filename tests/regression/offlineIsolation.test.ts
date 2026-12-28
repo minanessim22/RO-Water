@@ -3,12 +3,6 @@ import { OfflineStorage } from '../../src/offline/storage.ts';
 
 class MemoryStorage {
   private data = new Map<string, string>();
-  get length(): number {
-    return this.data.size;
-  }
-  key(index: number): string | null {
-    return Array.from(this.data.keys())[index] ?? null;
-  }
   getItem(key: string): string | null {
     return this.data.has(key) ? this.data.get(key)! : null;
   }
@@ -34,9 +28,6 @@ const USER_KEYS = [
   'plantlog_owner',
 ];
 
-/** Unsaved department-form drafts use the prefix plantlog_formdraft:<code>. */
-const DRAFT_KEYS = ['plantlog_formdraft:F-04', 'plantlog_formdraft:F-13', 'plantlog_formdraft:F-17'];
-
 async function withStore(run: (store: MemoryStorage) => void | Promise<void>): Promise<void> {
   const g = globalThis as any;
   const previous = g.localStorage;
@@ -54,7 +45,6 @@ function seedUserData(store: MemoryStorage): void {
   for (const key of USER_KEYS) {
     if (key !== 'plantlog_owner') store.setItem(key, JSON.stringify({ seeded: key }));
   }
-  for (const key of DRAFT_KEYS) store.setItem(key, JSON.stringify({ id: null, data: { fields: {} } }));
   store.setItem('plantlog_sess', JSON.stringify({ access: 'active', refresh: 'active' }));
   store.setItem('plantlog_theme', 'dark');
 }
@@ -68,38 +58,11 @@ describe('offline isolation between users on a shared browser', () => {
       OfflineStorage.clearUserData();
 
       for (const key of USER_KEYS) expect(store.getItem(key)).toBeNull();
-      for (const key of DRAFT_KEYS) expect(store.getItem(key)).toBeNull();
       expect(store.getItem('plantlog_queue')).toBeNull();
       expect(store.getItem('plantlog_tsq')).toBeNull();
       expect(store.getItem('plantlog_prodq')).toBeNull();
       expect(store.getItem('plantlog_prodd')).toBeNull();
       expect(store.getItem('plantlog_sess')).toBe(JSON.stringify({ access: 'active', refresh: 'active' }));
-      expect(store.getItem('plantlog_theme')).toBe('dark');
-    });
-  });
-
-  it('keeps unsaved department-form drafts for the same user and clears them for another user', async () => {
-    await withStore(async (store) => {
-      await OfflineStorage.reconcileOwner('user-a');
-      seedUserData(store);
-      for (const key of DRAFT_KEYS) expect(store.getItem(key) != null).toBe(true);
-
-      expect(await OfflineStorage.reconcileOwner('user-a')).toBe(false);
-      for (const key of DRAFT_KEYS) expect(store.getItem(key) != null).toBe(true);
-
-      expect(await OfflineStorage.reconcileOwner('user-b')).toBe(true);
-      for (const key of DRAFT_KEYS) expect(store.getItem(key)).toBeNull();
-    });
-  });
-
-  it('does not touch drafts sharing the prefix of a different form code', async () => {
-    await withStore((store) => {
-      seedUserData(store);
-      store.setItem('plantlog_sess_extra', 'keep');
-      store.setItem('plantlog_theme', 'dark');
-      OfflineStorage.clearUserData();
-      expect(store.getItem('plantlog_formdraft:F-04')).toBeNull();
-      expect(store.getItem('plantlog_sess_extra')).toBe('keep');
       expect(store.getItem('plantlog_theme')).toBe('dark');
     });
   });
@@ -166,7 +129,7 @@ describe('offline isolation between users on a shared browser', () => {
   });
 
   it('binds a fresh browser with no offline data without reporting a discard', async () => {
-    await withStore(async (store) => {
+    await withStore(async () => {
       expect(await OfflineStorage.reconcileOwner('user-a')).toBe(false);
       expect(OfflineStorage.loadOwner().length > 0).toBe(true);
     });

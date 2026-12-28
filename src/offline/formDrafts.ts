@@ -1,12 +1,16 @@
 /**
- * Local safety net for the department forms: the unsaved edits of the form
- * currently open are mirrored to localStorage so a refresh, an accidental
- * navigation or a lost connection does not lose work. Drafts are user-scoped
- * and wiped by OfflineStorage.clearUserData() on sign-out / account change.
+ * In-memory safety net for the department forms.
+ *
+ * Unsaved edits survive switching between app screens inside the same browser
+ * tab (the forms workspace unmounts when another destination is opened) without
+ * ever being written to localStorage or sessionStorage. Form values returned by
+ * Supabase therefore stay in memory only and leave the browser with the tab.
+ * The workspace warns before a page unload while it is dirty.
+ *
+ * Sign-out and account switches drop these drafts (`clearAllFormDrafts` is
+ * called from AppContext), so a shared device never hands them to the next user.
  */
 import type { FormData } from '../domain/forms.ts';
-
-export const FORM_DRAFT_PREFIX = 'plantlog_formdraft:';
 
 export interface FormDraft {
   id: string | null;
@@ -16,44 +20,27 @@ export interface FormDraft {
   at: number;
 }
 
-function draftKey(formCode: string): string {
-  return FORM_DRAFT_PREFIX + formCode;
+const drafts = new Map<string, FormDraft>();
+
+function copyDraft(draft: FormDraft): FormDraft {
+  return { id: draft.id, rev: draft.rev ?? null, data: draft.data, at: draft.at };
 }
 
 export function loadFormDraft(formCode: string): FormDraft | null {
-  try {
-    const raw = localStorage.getItem(draftKey(formCode));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (typeof parsed !== 'object' || parsed === null) return null;
-    const p = parsed as { id?: unknown; rev?: unknown; data?: unknown; at?: unknown };
-    if (typeof p.data !== 'object' || p.data === null) return null;
-    const id = typeof p.id === 'string' && p.id ? p.id : null;
-    const rev = typeof p.rev === 'number' && Number.isInteger(p.rev) && p.rev > 0 ? p.rev : null;
-    return {
-      id,
-      rev,
-      data: p.data as FormData,
-      at: typeof p.at === 'number' ? p.at : 0,
-    };
-  } catch {
-    return null;
-  }
+  const draft = drafts.get(formCode);
+  return draft ? copyDraft(draft) : null;
 }
 
-/** Draft JSON is tiny; the caller debounces keystrokes. */
+/** Kept synchronous and cheap; the caller debounces keystrokes. */
 export function saveFormDraft(formCode: string, draft: FormDraft): void {
-  try {
-    localStorage.setItem(draftKey(formCode), JSON.stringify(draft));
-  } catch {
-    // Storage may be full or blocked (private mode); saving still works online.
-  }
+  drafts.set(formCode, copyDraft(draft));
 }
 
 export function clearFormDraft(formCode: string): void {
-  try {
-    localStorage.removeItem(draftKey(formCode));
-  } catch {
-    // ignore
-  }
+  drafts.delete(formCode);
+}
+
+/** Drop every in-memory draft (sign-out / account change / tests). */
+export function clearAllFormDrafts(): void {
+  drafts.clear();
 }

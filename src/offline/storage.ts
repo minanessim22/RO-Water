@@ -81,8 +81,9 @@ export class OfflineStorage {
 
   /**
    * Remove every user-scoped offline key (cache, log queue, timesheet queue,
-   * schedule, production queues and unsaved department-form drafts). The
-   * active session and theme are owned by other modules and stay untouched.
+   * schedule and production queues). The active session and theme are owned by
+   * other modules and stay untouched. Unsaved department-form drafts live only
+   * in memory and are cleared separately by AppContext.
    */
   public static clearUserData(): void {
     for (const key of USER_DATA_KEYS) {
@@ -90,16 +91,6 @@ export class OfflineStorage {
         localStorage.removeItem(key);
       } catch {}
     }
-    // Department-form drafts live under a prefix, one key per form code.
-    try {
-      const draftPrefix = 'plantlog_formdraft:';
-      const keys: string[] = [];
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith(draftPrefix)) keys.push(key);
-      }
-      for (const key of keys) localStorage.removeItem(key);
-    } catch {}
     this.setOwner('');
   }
 

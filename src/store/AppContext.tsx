@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import type { LogRow, LogType, AppLimits, TankKey } from '../domain/types.ts';
 import { supabase, type AuthSession } from '../api/supabase.ts';
 import { OfflineStorage } from '../offline/storage.ts';
+import { clearAllFormDrafts } from '../offline/formDrafts.ts';
 import { SyncEngine } from '../offline/syncEngine.ts';
 import { syncTimesheetQueue } from '../offline/timesheetSync.ts';
 import { dateISO } from '../domain/tz.ts';
@@ -274,9 +275,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLimits({});
       setEditingItem(null);
       setLoginRequired(false);
-      // A shared device must not hand the next account this user's caches or
-      // pending writes (logs, production reports, timesheet, schedule).
+      // A shared device must not hand the next account this user's caches,
+      // pending writes (logs, production reports, timesheet, schedule) or
+      // unsaved in-memory form drafts.
       OfflineStorage.clearUserData();
+      clearAllFormDrafts();
       setQueue([]);
       stopPoll();
       setLoginError(msg || '');
@@ -290,6 +293,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (await OfflineStorage.reconcileOwner(uid)) {
         setQueue([]);
         setServerRows([]);
+        clearAllFormDrafts();
       }
       setSessionState(sess);
       setLoginRequired(false);
@@ -499,7 +503,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Network failure: never drop the stored session. Warm start from cache
           // and resume polling so the app recovers as soon as the network returns;
           // a cold start without cache shows the login screen with a message.
-          if (await OfflineStorage.reconcileOwner(userIdFromSession(sess))) setQueue([]);
+          if (await OfflineStorage.reconcileOwner(userIdFromSession(sess))) {
+            setQueue([]);
+            clearAllFormDrafts();
+          }
           const cached = OfflineStorage.loadCache();
           if (cached && cached.role) {
             setRole(cached.role as 'viewer' | 'editor');
