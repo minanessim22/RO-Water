@@ -52,28 +52,33 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   Cairo today and time fields to the current Cairo time (F-03 التاريخ والوقت,
   F-10 productionDate/palletTime, F-13 tag dates, F-15 exitTime), while
   delivery/expiry dates stay blank. Phone-width sheets fit the viewport:
-  single-column fields, stacked signatures, stacked F-13 tags with labels above
-  values, stacked F-10 label/value rows and 16px controls; only wide data tables
-  scroll horizontally inside the paper with a hint. Print output remains A4.
+  single-column fields, stacked signature cards, full-width single-column F-13
+  tag cards, compact inline F-10 label/value rows and 16px controls; only wide
+  data tables scroll horizontally inside the paper with a hint. Print output
+  remains A4.
 - Forms refinement tests and QA: 4 new domain tests (cycle→department mapping,
   date/time picker helpers, canonicalisation of legacy ISO values and the new
   date/time defaults); the suite now has **230 tests** in **35 suites**
   (typecheck, build and full suite verified). Headless-Chrome QA with mocked
-  Supabase passed **39 checks**, covering guide placement, the English section
+  Supabase passed **40 checks**, covering guide placement, the English section
   name, native picker defaults and saved values, a date picked through the native
   input and saved, phone-width F-04/F-13/F-10 layouts with inner table scrolling,
   viewer read-only mode, print media and one-page A4 PDFs for F-02/F-04/F-10/F-13/F-17.
-- **Centre-aligned text**: all Forms & Documents page text is centred in every
+- **Centre-aligned page text, original form layout**: all Forms & Documents page
+  text is centred in every
   language direction instead of alternating right/left — hub hero (decorative
   paper-stack art removed), section headings/descriptions, department and form
   cards, department hero, F-00 cycle guides/steps/notes, fixed rules,
   breadcrumbs, and workspace toolbar, document picker and status text. Inside
-  the editable and printed paper, every field label sits above its value with
-  both centred (info grids, F-10 pallet rows, F-13 tag rows), and choice rows,
-  table cells/headers, notes, signature lines, copies and the footer are
-  centred. F-17 print spacing was tightened so the longest stock card still fits
-  one A4 page; headless QA was re-run after the centring change (39/39 checks,
-  no console issues) and PDFs for F-02/F-04/F-10/F-13/F-17 remain one page each.
+  the editable and printed paper, the original layout is restored: labels stay
+  on the right beside their dotted lines and only the written value is centred
+  on its dotted line (info grids, F-10 pallet rows, F-13 tag rows and signature
+  values), while choice rows, table cells/headers, notes, signature blocks,
+  copies and the footer keep their original alignment. Phone layouts keep
+  compact inline label/value rows with the value centred, replacing the
+  stretched label-above-value rows. Headless QA was re-run after the layout fix
+  (40/40 checks, no console issues) and PDFs for F-02/F-04/F-10/F-13/F-17 remain
+  one A4 page each without extra print tightening.
 
 ### Security
 
