@@ -8,7 +8,7 @@ import {
   departmentFormCount,
 } from '../../domain/formRegistry.ts';
 import { RulesList } from './CycleGuide.tsx';
-import { DropletMark, Icon } from './FormIcons.tsx';
+import { Icon } from './FormIcons.tsx';
 
 interface FormsHubProps {
   canWrite: boolean;
@@ -54,54 +54,6 @@ export const FormsHub: React.FC<FormsHubProps> = ({ canWrite, onOpenDept }) => (
         )}
       </div>
 
-      <div className="fm-hero-art" aria-hidden="true">
-        <div className="fm-art-glow" />
-        <div className="fm-art-sheet fm-art-sheet--back" />
-        <div className="fm-art-sheet fm-art-sheet--mid" />
-        <div className="fm-art-sheet fm-art-sheet--front">
-          <span className="fm-art-brand">
-            <span className="fm-art-drop">
-              <DropletMark size={24} />
-            </span>
-            <span className="fm-art-brandline" />
-          </span>
-          <span className="fm-art-title" />
-          <span className="fm-art-meta">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="fm-art-lines">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="fm-art-table">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="fm-art-sig">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="fm-art-stamp">
-            <Icon name="check" size={20} />
-          </span>
-        </div>
-      </div>
     </header>
 
     <section className="fm-hub-section" aria-labelledby="fm-depts-title">
