@@ -29,9 +29,9 @@ rollback target.
 - **Lab analyses** — line samples against configurable TDS limits with Excel/PNG export.
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
 - **Analytics** — transfer volume, RO runtime, average transfer time per ton, same-day transfer gaps, TDS health, production efficiency and a dedicated water-waste panel (gauge, trend, worst days); range buttons 7D/14D/30D/ALL plus an inclusive custom from/to range.
-- **Department forms & documents** — a Documents centre built from the Panorama warehouse document cycle: an interactive F-00 guide, six department pages and 18 editable Arabic forms (F-01..F-18) with computed line totals/stock differences, four-up F-13 quality tags and an F-10 pallet-card layout. Save to Supabase with editor/viewer RLS and optimistic revision checks, keep unsaved drafts while switching screens, print, or export any form to A4 PDF.
+- **Department forms & documents** — **Forms & Documents** built from the Panorama warehouse document cycle: six department pages and 18 editable Arabic forms (F-01..F-18) with computed line totals/stock differences, four-up F-13 quality tags, an F-10 pallet-card layout and F-00 cycle guides placed on the departments taking part in each cycle. Native date/time pickers default document dates to today and time fields to now; phone-width forms stack fields/signatures/tags and scroll only wide tables inside the paper. Save to Supabase with editor/viewer RLS and optimistic revision checks, print, or export any form to A4 PDF.
 - **Timesheet** — check-in/out, shift comparison, lateness/overtime and Excel export.
-- **Engineered for the field** — strict TypeScript, 226 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
+- **Engineered for the field** — strict TypeScript, 230 automated tests, a CSP with no inline scripts, and one command to build and verify the PWA.
 
 ---
 
@@ -68,7 +68,7 @@ RO-Water/
 │   ├── App.tsx          # Root component and screen routing
 │   └── main.tsx         # Entry point and clickjacking (frame) protection
 ├── scripts/             # generate-sw.mjs · verify-dist.mjs · test-server.mjs · patch-android.mjs
-├── tests/               # 226 tests / 34 suites: domain unit tests in 12 files + regression suite + SW + storageCompat
+├── tests/               # 230 tests / 35 suites: domain unit tests in 12 files + regression suite + SW + storageCompat
 ├── docs/                # Audits, verification log, migration & design notes — see docs/README.md
 ├── public/              # Served assets: CNAME · manifest.webmanifest · icon-192/512.png · fonts
 ├── dist/                # ⚠️ Generated build output, untracked in git (gitignored)
@@ -120,9 +120,13 @@ The fixed **7D / 14D / 30D / ALL** buttons are unchanged. **CUSTOM** adds `from`
 
 #### Department forms & documents
 
-The Documents centre (`src/components/forms/FormsView.tsx`) is opened from the sidebar **Documents → النماذج والمستندات** (view `'forms'`). It renders the Panorama warehouse document cycle: an F-00 guide (4 cycles + 5 fixed rules, clickable steps) and six department pages (Quality, Warehouse, Purchasing, Production, Sales, Finance & Approval) whose form lists are derived from ownership plus the departments that co-sign each form in `src/domain/formRegistry.ts` (data only). The registry transcribes **F-01..F-18** (header fields, table columns/widths, choices, signatures, copies, and the special F-10 pallet card / F-13 four-up quality tags). Re-selecting the sidebar destination remounts the view at the hub; leaving a dirty form saves its local draft first.
+The Documents centre (`src/components/forms/FormsView.tsx`) is opened from the sidebar **Documents → Forms & Documents** (view `'forms'`). It renders the Panorama warehouse document cycle: six department pages (Quality, Warehouse, Purchasing, Production, Sales, Finance & Approval) whose form lists are derived from ownership plus the departments that co-sign each form in `src/domain/formRegistry.ts` (data only). The F-00 guides are split across the department pages: `cyclesForDepartment()` maps each cycle to every step-department (purchase cycle on Purchasing/Warehouse/Quality, issue on Production/Warehouse/Quality, production on Production/Warehouse/Quality, sales on Sales/Warehouse), `CycleCards` keeps the original F-00 numbering and clickable form steps, and the hub keeps the five fixed rules (`RulesList`). The registry transcribes **F-01..F-18** (header fields, table columns/widths, choices, signatures, copies, and the special F-10 pallet card / F-13 four-up quality tags). Re-selecting the sidebar destination remounts the view at the hub; leaving a dirty form keeps its in-memory draft.
 
 `FormSheet.tsx` renders the same definition in two modes: an editable A4-style paper sheet (RTL Arabic, controls styled as ruled fields/table cells) and a read-only print copy. Only the print copy is shown in `@media print` through a body portal while `body.has-fm-print` is set (workspace mount), so printing the rest of the app is unchanged; `@page` is A4 portrait. The paper keeps fixed light colours in both app themes. No PDF library is bundled: **PDF** opens the browser print dialog with *Save as PDF*, and the document title is set to form code + Arabic title + document reference so the suggested filename is meaningful.
+
+Date and time fields use native pickers wrapped by `PickerInput`: a transparent `date` / `time` / `datetime-local` input sits over a DD/MM/YYYY or HH:MM display with a calendar/clock icon, so tapping anywhere on the phone opens the system picker while stored values stay in the friendly display format (legacy ISO values are canonicalised when a document is loaded). New documents default document dates to Cairo today and time fields to the current Cairo time — F-03 التاريخ والوقت as a datetime, F-10 productionDate and palletTime, F-13 tag dates and F-15 exitTime; delivery dates and expiry dates stay intentionally blank.
+
+On phone-width screens (`@media screen and (max-width: 760px)`) the sheet fits the viewport instead of forcing a horizontal page scroll: the info grid becomes one column, signature cards stack, F-13 tags stack full-width with the label above each value, F-10 labels sit above their values and controls use 16px type for comfortable typing. Only a wide data table scrolls horizontally inside its own `.fm-table-scroll` wrapper with a hint underneath; printing remains A4 through the separate print copy.
 
 Editing is editor-only (`canWrite`); viewers open the latest saved document read-only and can still print/export. Saved documents live in `public.form_documents` (one row per document: form code, owner department, title, extracted `doc_number` / `doc_date`, full `data` JSON). RLS lets approved viewers/editors read and only editors write. A `BEFORE INSERT OR UPDATE` trigger stamps `created_by`, `updated_by`, `created_at`, `updated_at` from `user_roles` and increments `rev`; PATCH requests filter on `id` + the last seen `rev` (0 rows = conflict) and the UI offers "save as new copy" or "reload latest". Local unsaved edits are kept per form in memory for the current browser tab only — never in `localStorage`/`sessionStorage` — so form values returned by Supabase are not persisted in clear text; they survive app-screen switches, restore on return, are cleared on save/explicit discard, and are dropped on sign-out or account switch. The editor warns before unloading a dirty page. Computed cells are derived, not stored: line totals + grand total on F-02/F-14 and the signed difference on F-18; number parsing accepts Arabic-Indic digits and separators. The feature adds no npm dependencies.
 
@@ -194,7 +198,7 @@ pnpm install --node-linker=hoisted --shamefully-hoist
 | `pnpm typecheck` | Type check with `tsc --noEmit` (strict) |
 | `pnpm build` | `tsc` + `vite build` + generate `dist/sw.js` + `verify-dist` |
 | `pnpm preview` | Preview the built `dist/` at `http://127.0.0.1:4173` |
-| `pnpm test` | Full test suite (currently 226 tests / 34 suites: domain unit tests in 12 files + regression suite + SW + storageCompat) |
+| `pnpm test` | Full test suite (currently 230 tests / 35 suites: domain unit tests in 12 files + regression suite + SW + storageCompat) |
 | `pnpm preview:local` | Alternative local server from `scripts/test-server.mjs` |
 
 > `pnpm test` runs `tests/sw.test.mjs`, which inspects `dist/sw.js`, so **`dist/` must be built before running the full test suite**.

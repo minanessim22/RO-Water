@@ -23,8 +23,8 @@ no React, store, network or DOM module is imported here.
 | [jwt.ts](./jwt.ts) | Base64url JWT payload decoding (no signature verification) |
 | [analytics.ts](./analytics.ts) | Dashboard aggregation (fixed/custom windows), transfer-time stats, per-day series, window deltas, event/hour matrices, quality metrics and limit alerts |
 | [production.ts](./production.ts) | Daily production report: transfers per Cairo calendar day, opening/ending final-tank balance carry-forward, carton-to-litre conversion, waste and monthly summary |
-| [forms.ts](./forms.ts) | Department-form types, blank/normalise contracts, Arabic-aware number parsing, computed cells/totals, Cairo dates and PDF file names |
-| [formRegistry.ts](./formRegistry.ts) | Data-only registry of the F-00 document-cycle guide, the 18 forms F-01..F-18 and the six departments; ownership / co-signing lookups |
+| [forms.ts](./forms.ts) | Department-form types, blank/normalise contracts, Arabic-aware number parsing, computed cells/totals, Cairo dates, date/time picker conversions, default date/time values and PDF file names |
+| [formRegistry.ts](./formRegistry.ts) | Data-only registry of the F-00 document-cycle guide, the 18 forms F-01..F-18 and the six departments; ownership, co-signing and `cyclesForDepartment` guide-placement lookups |
 
 Evidence citations use repository-root-relative paths, e.g. `[src/domain/tz.ts:fmt]`.
 

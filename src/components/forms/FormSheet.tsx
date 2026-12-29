@@ -11,10 +11,17 @@ import type {
 import {
   NOTES_MAX,
   computeCell,
+  dateDisplayToISO,
+  dateDisplayValue,
+  datetimeDisplayToLocalInput,
+  datetimeDisplayValue,
   formatNumber,
+  isoToDateDisplay,
+  localInputToDatetimeDisplay,
+  normalizeTime,
   sumComputedColumn,
 } from '../../domain/forms.ts';
-import { DropletMark } from './FormIcons.tsx';
+import { DropletMark, Icon } from './FormIcons.tsx';
 
 export type SheetMode = 'edit' | 'print';
 export type SheetChange = (recipe: (data: FormData) => FormData) => void;
@@ -78,13 +85,112 @@ const AutoGrow: React.FC<AutoGrowProps> = ({
 
 const fieldPlaceholder = (field: FormFieldDef): string => {
   if (field.placeholder) return field.placeholder;
-  if (field.type === 'date') return 'يوم/شهر/سنة';
-  if (field.type === 'time') return 'HH:MM';
+  if (field.type === 'date') return 'اختر التاريخ';
+  if (field.type === 'time') return 'اختر الوقت';
+  if (field.type === 'datetime') return 'اختر التاريخ والوقت';
   return '';
 };
 
-const isLtrField = (field: FormFieldDef): boolean =>
-  field.type === 'date' || field.type === 'time' || field.type === 'number';
+const isLtrField = (field: FormFieldDef): boolean => field.type === 'number';
+
+type PickerKind = 'date' | 'time' | 'datetime';
+
+const isPickerField = (field: FormFieldDef): boolean =>
+  field.type === 'date' || field.type === 'time' || field.type === 'datetime';
+
+interface PickerInputProps {
+  kind: PickerKind;
+  /** Stored/display value: DD/MM/YYYY, HH:MM or DD/MM/YYYY HH:MM. */
+  value: string;
+  onChange?: (value: string) => void;
+  readOnly?: boolean;
+  ariaLabel: string;
+  placeholder?: string;
+  className?: string;
+}
+
+/**
+ * Native date / time / datetime-local input under a styled RTL display.
+ * Tapping anywhere opens the phone's native picker; typing/keyboard navigation
+ * still works because the real input sits transparently on top of the display.
+ * Values stay in the same friendly display format that the paper prints.
+ */
+const PickerInput: React.FC<PickerInputProps> = ({
+  kind,
+  value,
+  onChange,
+  readOnly,
+  ariaLabel,
+  placeholder,
+  className,
+}) => {
+  const nativeValue =
+    kind === 'date'
+      ? dateDisplayToISO(value)
+      : kind === 'time'
+        ? normalizeTime(value)
+        : datetimeDisplayToLocalInput(value);
+  const display =
+    kind === 'date'
+      ? dateDisplayValue(value)
+      : kind === 'time'
+        ? normalizeTime(value) || String(value ?? '').trim()
+        : datetimeDisplayValue(value);
+  const fallback =
+    kind === 'time' ? 'اختر الوقت' : kind === 'datetime' ? 'اختر التاريخ والوقت' : 'اختر التاريخ';
+
+  const handleNative = (raw: string) => {
+    if (!raw) {
+      onChange?.('');
+      return;
+    }
+    if (kind === 'date') {
+      const shown = isoToDateDisplay(raw);
+      if (shown) onChange?.(shown);
+    } else if (kind === 'time') {
+      const t = normalizeTime(raw);
+      if (t) onChange?.(t);
+    } else {
+      const shown = localInputToDatetimeDisplay(raw);
+      if (shown) onChange?.(shown);
+    }
+  };
+
+  return (
+    <span
+      className={`fm-picker fm-picker--${kind}${display ? '' : ' is-empty'}${className ? ` ${className}` : ''}`}
+    >
+      <span
+        className="fm-picker-display"
+        aria-hidden={readOnly ? undefined : true}
+        title={display || undefined}
+      >
+        {display || placeholder || fallback}
+      </span>
+      <span className="fm-picker-icon" aria-hidden="true">
+        <Icon name={kind === 'time' ? 'clock' : 'calendar'} size={14} />
+      </span>
+      <input
+        className="fm-picker-native"
+        type={kind === 'datetime' ? 'datetime-local' : kind}
+        value={nativeValue}
+        onChange={(e) => handleNative(e.target.value)}
+        disabled={readOnly}
+        aria-label={ariaLabel}
+        autoComplete="off"
+        onClick={(e) => {
+          if (readOnly) return;
+          const el = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
+          try {
+            el.showPicker?.();
+          } catch {
+            // Older browsers simply focus/open the native control themselves.
+          }
+        }}
+      />
+    </span>
+  );
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Letterhead and title                                                      */
@@ -213,6 +319,30 @@ export const FormSheet: React.FC<FormSheetProps> = ({
                         <span className="fm-tag-label">{field.label}</span>
                         {printMode ? (
                           <span className="fm-print-value fm-tag-value">{value}</span>
+                        ) : isPickerField(field) ? (
+                          <PickerInput
+                            kind={field.type as PickerKind}
+                            value={value}
+                            onChange={
+                              ro ? undefined : (v) => setTagField(tagIndex, field.key, v)
+                            }
+                            readOnly={ro}
+                            ariaLabel={`${tag.ar} — ${field.label}`}
+                            placeholder={fieldPlaceholder(field)}
+                            className="fm-tag-picker"
+                          />
+                        ) : field.key === 'reason' ? (
+                          <AutoGrow
+                            className="fm-input fm-tag-input fm-tag-area"
+                            value={value}
+                            onChange={
+                              ro ? undefined : (v) => setTagField(tagIndex, field.key, v)
+                            }
+                            readOnly={ro}
+                            ariaLabel={`${tag.ar} — ${field.label}`}
+                            placeholder={ro ? undefined : '—'}
+                            maxLength={300}
+                          />
                         ) : (
                           <input
                             className={`fm-input fm-tag-input${isLtrField(field) ? ' is-ltr' : ''}`}
@@ -268,8 +398,9 @@ export const FormSheet: React.FC<FormSheetProps> = ({
     }
     const value = row[col.key] ?? '';
     if (printMode) {
+      const shown = col.type === 'date' ? dateDisplayValue(value) : value;
       return (
-        <span className={`fm-print-cell${col.type === 'select' ? ' is-center' : ''}`}>{value}</span>
+        <span className={`fm-print-cell${col.type === 'select' ? ' is-center' : ''}`}>{shown}</span>
       );
     }
     if (col.type === 'select') {
@@ -303,7 +434,20 @@ export const FormSheet: React.FC<FormSheetProps> = ({
         />
       );
     }
-    const ltr = col.type === 'number' || col.type === 'date';
+    if (col.type === 'date') {
+      return (
+        <PickerInput
+          kind="date"
+          value={value}
+          onChange={ro ? undefined : (v) => setCell(rowIndex, col.key, v)}
+          readOnly={ro}
+          ariaLabel={aria}
+          placeholder="—"
+          className="fm-cell-picker"
+        />
+      );
+    }
+    const ltr = col.type === 'number';
     return (
       <input
         className={`fm-cell-input${ltr ? ' is-ltr' : ''}`}
@@ -312,7 +456,7 @@ export const FormSheet: React.FC<FormSheetProps> = ({
         readOnly={ro}
         aria-label={aria}
         inputMode={col.type === 'number' ? 'decimal' : undefined}
-        maxLength={col.type === 'date' ? 40 : 400}
+        maxLength={400}
         autoComplete="off"
       />
     );
@@ -344,6 +488,16 @@ export const FormSheet: React.FC<FormSheetProps> = ({
               <span className="fm-info-label">{field.label}</span>
               {printMode ? (
                 <span className="fm-print-value fm-info-print">{value}</span>
+              ) : isPickerField(field) ? (
+                <PickerInput
+                  kind={field.type as PickerKind}
+                  value={value}
+                  onChange={ro ? undefined : (v) => setField(field.key, v)}
+                  readOnly={ro}
+                  ariaLabel={field.label}
+                  placeholder={fieldPlaceholder(field)}
+                  className="fm-info-picker"
+                />
               ) : (
                 <input
                   className={`fm-input${isLtrField(field) ? ' is-ltr' : ''}`}
@@ -441,6 +595,7 @@ export const FormSheet: React.FC<FormSheetProps> = ({
 
       {hasTable && (
         <div className="fm-table-block">
+          <div className="fm-table-scroll">
           <table className="fm-table">
             <colgroup>
               <col style={{ width: `${serialWidth}%` }} />
@@ -488,6 +643,12 @@ export const FormSheet: React.FC<FormSheetProps> = ({
               </tfoot>
             )}
           </table>
+          </div>
+          {!printMode && (
+            <div className="fm-table-hint" aria-hidden="true">
+              اسحب الجدول أفقيًا لعرض كل الأعمدة
+            </div>
+          )}
           <span className="fm-sr-only">
             جدول يحتوي على {rowCount} صفًا و{columnCount} عمودًا.
           </span>

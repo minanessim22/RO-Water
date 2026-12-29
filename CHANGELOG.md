@@ -17,7 +17,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `from` / `to` date inputs. Incomplete or invalid input is ignored; the view keeps
   its previous fixed range and the domain falls back to the default 14-day window.
 - **Department forms & documents centre** built from
-  `Panorama_Warehouse_Forms.docx`: sidebar destination **النماذج والمستندات**
+  `Panorama_Warehouse_Forms.docx`: sidebar destination **Forms & Documents**
   (`view` = `forms`), an F-00 guide with the four document cycles and five fixed
   rules (clickable steps), and six department pages (Quality, Warehouse,
   Purchasing, Production, Sales, Finance & Approval) derived from form ownership
@@ -40,11 +40,29 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   screens, are restored on return, and are cleared on save, explicit discard,
   sign-out or account switch; the editor warns before a page unload while dirty.
 - Department-forms tests: 26 domain/registry tests plus 2 in-memory draft tests
-  (including one that makes every `localStorage` call throw); the suite now has
-  **226 tests** in **34 suites**
+  (including one that makes every `localStorage` call throw).
+- **Forms refinements — guides, English name, pickers and phone layout**: the
+  sidebar, hub title, eyebrow and breadcrumbs now use **Forms & Documents**.
+  Each F-00 cycle guide moved from the hub to the department page(s) taking part
+  in it via `cyclesForDepartment()` — Warehouse 4, Quality 3, Production 2,
+  Purchasing 1, Sales 1, Finance 0 — preserving the original cycle numbers and
+  clickable form steps; the hub keeps the five fixed rules.
+  Date/time/datetime fields are native pickers under a DD/MM/YYYY or HH:MM
+  display with a calendar/clock icon; new documents default document dates to
+  Cairo today and time fields to the current Cairo time (F-03 التاريخ والوقت,
+  F-10 productionDate/palletTime, F-13 tag dates, F-15 exitTime), while
+  delivery/expiry dates stay blank. Phone-width sheets fit the viewport:
+  single-column fields, stacked signatures, stacked F-13 tags with labels above
+  values, stacked F-10 label/value rows and 16px controls; only wide data tables
+  scroll horizontally inside the paper with a hint. Print output remains A4.
+- Forms refinement tests and QA: 4 new domain tests (cycle→department mapping,
+  date/time picker helpers, canonicalisation of legacy ISO values and the new
+  date/time defaults); the suite now has **230 tests** in **35 suites**
   (typecheck, build and full suite verified). Headless-Chrome QA with mocked
-  Supabase covered create/edit/save, session-draft restore, print media, one-page A4
-  PDFs for F-02/F-04/F-10/F-13/F-17, dark theme, mobile layout and viewer mode.
+  Supabase passed **39 checks**, covering guide placement, the English section
+  name, native picker defaults and saved values, a date picked through the native
+  input and saved, phone-width F-04/F-13/F-10 layouts with inner table scrolling,
+  viewer read-only mode, print media and one-page A4 PDFs for F-02/F-04/F-10/F-13/F-17.
 
 ### Security
 

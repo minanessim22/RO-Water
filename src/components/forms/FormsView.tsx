@@ -54,10 +54,6 @@ export const FormsView: React.FC = () => {
     <FormsHub
       canWrite={canWrite}
       onOpenDept={(dept) => setRoute({ kind: 'dept', dept })}
-      onOpenForm={(code) => {
-        const def = getForm(code);
-        if (def) setRoute({ kind: 'form', code, from: def.owner });
-      }}
     />
   );
 };

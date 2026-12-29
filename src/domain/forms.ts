@@ -42,7 +42,7 @@ export interface DepartmentDef {
 }
 
 export type Tone = 'info' | 'ok' | 'warn' | 'bad' | 'neutral';
-export type FieldType = 'text' | 'date' | 'time' | 'number';
+export type FieldType = 'text' | 'date' | 'time' | 'datetime' | 'number';
 
 export interface FormFieldDef {
   key: string;
@@ -50,6 +50,8 @@ export interface FormFieldDef {
   type?: FieldType;
   /** Prefill today's date (Cairo time, DD/MM/YYYY) for a brand-new document. */
   prefillToday?: boolean;
+  /** Prefill the current Cairo-local time (HH:MM) for a brand-new document. */
+  prefillNow?: boolean;
   placeholder?: string;
   /** Rendered larger — used by the pallet card. */
   strong?: boolean;
@@ -153,6 +155,124 @@ export function todayDMY(now: number = Date.now()): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 }
 
+function toLatinDigits(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function isValidYMD(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/** Current factory-local 24-hour time as HH:MM. */
+export function nowHHMM(now: number = Date.now()): string {
+  const p = parts(now, { hour: '2-digit', minute: '2-digit' });
+  return `${p.hour}:${p.minute}`;
+}
+
+/** Normalise a typed time ("9:05", "09:05:30", "2:30 PM", "٢:٣٠ م") to HH:MM, or ''. */
+export function normalizeTime(value: string): string {
+  const s = toLatinDigits(String(value ?? '').trim());
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm|a\.m\.?|p\.m\.?|ص|م)?$/i);
+  if (!m) return '';
+  let hour = Number(m[1]);
+  const minute = Number(m[2]);
+  let suffix = (m[3] || '').toLowerCase().replace(/\./g, '');
+  if (suffix === 'ص') suffix = 'am';
+  if (suffix === 'م') suffix = 'pm';
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || minute > 59) return '';
+  if (suffix === 'am' || suffix === 'pm') {
+    if (hour < 1 || hour > 12) return '';
+    if (hour === 12) hour = 0;
+    if (suffix === 'pm') hour += 12;
+  }
+  if (hour > 23) return '';
+  return `${pad2(hour)}:${pad2(minute)}`;
+}
+
+/**
+ * Parse a displayed/legacy date (DD/MM/YYYY, D-M-YYYY, YYYY-MM-DD, with Arabic
+ * digits allowed) into ISO YYYY-MM-DD; '' when it is not a real calendar date.
+ */
+export function dateDisplayToISO(value: string): string {
+  const s = toLatinDigits(String(value ?? '').trim());
+  if (!s) return '';
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) {
+    year = Number(m[1]);
+    month = Number(m[2]);
+    day = Number(m[3]);
+  } else {
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (!m) return '';
+    day = Number(m[1]);
+    month = Number(m[2]);
+    year = Number(m[3]);
+  }
+  return isValidYMD(year, month, day) ? `${year}-${pad2(month)}-${pad2(day)}` : '';
+}
+
+/** ISO YYYY-MM-DD to the displayed DD/MM/YYYY; '' for anything else. */
+export function isoToDateDisplay(iso: string): string {
+  const m = String(iso ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/** Canonical displayed date (DD/MM/YYYY) for valid legacy/ISO dates, else the trimmed raw text. */
+export function dateDisplayValue(value: string): string {
+  const iso = dateDisplayToISO(value);
+  return iso ? isoToDateDisplay(iso) : String(value ?? '').trim();
+}
+
+/** datetime-local value (YYYY-MM-DDTHH:MM) to the displayed DD/MM/YYYY HH:MM. */
+export function localInputToDatetimeDisplay(local: string): string {
+  const m = String(local ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return '';
+  const iso = dateDisplayToISO(`${m[1]}-${m[2]}-${m[3]}`);
+  const time = normalizeTime(`${m[4]}:${m[5]}`);
+  return iso && time ? `${isoToDateDisplay(iso)} ${time}` : '';
+}
+
+/** Displayed DD/MM/YYYY HH:MM (or legacy text) to a datetime-local input value. */
+export function datetimeDisplayToLocalInput(value: string): string {
+  const s = toLatinDigits(String(value ?? '').trim());
+  if (!s) return '';
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{1,2}):(\d{2})/);
+  if (iso) {
+    const date = dateDisplayToISO(`${iso[1]}-${iso[2]}-${iso[3]}`);
+    const time = normalizeTime(`${iso[4]}:${iso[5]}`);
+    return date && time ? `${date}T${time}` : '';
+  }
+  const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})[\s,]+(.+)$/);
+  if (!m) return '';
+  const date = dateDisplayToISO(`${m[1]}/${m[2]}/${m[3]}`);
+  const time = normalizeTime(m[4]);
+  return date && time ? `${date}T${time}` : '';
+}
+
+/** Canonical displayed date + time, or the trimmed raw text when it cannot be parsed. */
+export function datetimeDisplayValue(value: string): string {
+  const local = datetimeDisplayToLocalInput(value);
+  return local ? localInputToDatetimeDisplay(local) : String(value ?? '').trim();
+}
+
 /** Short Cairo-local label for "last updated" stamps (DD/MM HH:MM). */
 export function stampLabel(iso: string): string {
   const ms = Date.parse(iso);
@@ -170,6 +290,25 @@ function blankRow(def: FormDef): Record<string, string> {
   return row;
 }
 
+/** Default value of a header/tag field for a brand-new document. */
+function initialFieldValue(field: FormFieldDef, now: number): string {
+  if (field.prefillNow) return nowHHMM(now);
+  if (field.prefillToday) {
+    if (field.type === 'datetime') return `${todayDMY(now)} ${nowHHMM(now)}`;
+    if (field.type === 'time') return nowHHMM(now);
+    return todayDMY(now);
+  }
+  return '';
+}
+
+/** Canonical stored/display form of a date/time/datetime field value. */
+function canonicalFieldValue(field: FormFieldDef, value: string): string {
+  if (field.type === 'date') return dateDisplayValue(value);
+  if (field.type === 'time') return normalizeTime(value) || value.trim();
+  if (field.type === 'datetime') return datetimeDisplayValue(value);
+  return value;
+}
+
 /** A new, empty document for a form definition. */
 export function createBlankData(def: FormDef, now: number = Date.now()): FormData {
   const isTags = def.layout === 'tags';
@@ -178,7 +317,7 @@ export function createBlankData(def: FormDef, now: number = Date.now()): FormDat
   const fields: Record<string, string> = {};
   if (!isTags) {
     for (const f of def.fields) {
-      fields[f.key] = f.prefillToday ? todayDMY(now) : '';
+      fields[f.key] = initialFieldValue(f, now);
     }
   }
 
@@ -206,7 +345,7 @@ export function createBlankData(def: FormDef, now: number = Date.now()): FormDat
   if (isTags) {
     tags = (def.tags ?? []).map(() => {
       const tag: Record<string, string> = {};
-      for (const f of def.fields) tag[f.key] = '';
+      for (const f of def.fields) tag[f.key] = initialFieldValue(f, now);
       return tag;
     });
   }
@@ -226,13 +365,15 @@ export function createBlankData(def: FormDef, now: number = Date.now()): FormDat
  * for the current definition. Unknown keys, wrong types and out-of-range option
  * values are dropped; missing fields fall back to a blank document.
  */
-export function normalizeFormData(def: FormDef, raw: unknown): FormData {
-  const base = createBlankData(def);
+export function normalizeFormData(def: FormDef, raw: unknown, now: number = Date.now()): FormData {
+  const base = createBlankData(def, now);
   if (!isRecord(raw)) return base;
 
   if (def.layout !== 'tags' && isRecord(raw.fields)) {
     for (const f of def.fields) {
-      if (raw.fields[f.key] !== undefined) base.fields[f.key] = str(raw.fields[f.key]);
+      if (raw.fields[f.key] !== undefined) {
+        base.fields[f.key] = canonicalFieldValue(f, str(raw.fields[f.key]));
+      }
     }
   }
 
@@ -245,7 +386,10 @@ export function normalizeFormData(def: FormDef, raw: unknown): FormData {
       if (isRecord(src)) {
         for (const col of def.columns ?? []) {
           if (col.compute) continue;
-          if (src[col.key] !== undefined) row[col.key] = str(src[col.key], col.type === 'textarea' ? 800 : FIELD_MAX);
+          if (src[col.key] !== undefined) {
+            const v = str(src[col.key], col.type === 'textarea' ? 800 : FIELD_MAX);
+            row[col.key] = col.type === 'date' ? dateDisplayValue(v) : v;
+          }
         }
       }
       return row;
@@ -294,7 +438,7 @@ export function normalizeFormData(def: FormDef, raw: unknown): FormData {
       const tag = { ...blank };
       if (isRecord(src)) {
         for (const f of def.fields) {
-          if (src[f.key] !== undefined) tag[f.key] = str(src[f.key]);
+          if (src[f.key] !== undefined) tag[f.key] = canonicalFieldValue(f, str(src[f.key]));
         }
       }
       return tag;

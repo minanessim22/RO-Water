@@ -3,6 +3,7 @@ import {
   CYCLE_GUIDE,
   DEPARTMENTS,
   FORMS,
+  cyclesForDepartment,
   departmentFormCount,
   formsForDepartment,
   getDepartment,
@@ -12,9 +13,17 @@ import {
   NOTES_MAX,
   computeCell,
   createBlankData,
+  dateDisplayToISO,
+  dateDisplayValue,
+  datetimeDisplayToLocalInput,
+  datetimeDisplayValue,
   docMeta,
   fileBaseName,
   formatNumber,
+  isoToDateDisplay,
+  localInputToDatetimeDisplay,
+  normalizeTime,
+  nowHHMM,
   normalizeFormData,
   parseNumber,
   stampLabel,
@@ -240,6 +249,30 @@ describe('department forms registry', () => {
     expect(roles('F-15')).toEqual(['أمين المخزن', 'السائق', 'أمن البوابة', 'استلام العميل']);
     expect(roles('F-18')).toEqual(['لجنة الجرد', 'أمين المخزن', 'الحسابات', 'اعتماد الإدارة']);
   });
+
+  it('maps each F-00 cycle to the departments that take part in it', () => {
+    expect(cyclesForDepartment('quality').map((c) => c.id)).toEqual([
+      'purchase',
+      'issue',
+      'production',
+    ]);
+    expect(cyclesForDepartment('warehouse').map((c) => c.id)).toEqual([
+      'purchase',
+      'issue',
+      'production',
+      'sales',
+    ]);
+    expect(cyclesForDepartment('purchasing').map((c) => c.id)).toEqual(['purchase']);
+    expect(cyclesForDepartment('production').map((c) => c.id)).toEqual(['issue', 'production']);
+    expect(cyclesForDepartment('sales').map((c) => c.id)).toEqual(['sales']);
+    expect(cyclesForDepartment('finance')).toEqual([]);
+    for (const cycle of CYCLE_GUIDE.cycles) {
+      for (const step of cycle.steps) {
+        if (step.dept === 'العميل') expect((step.depts ?? []).length).toBe(0);
+        else expect((step.depts ?? []).length > 0).toBe(true);
+      }
+    }
+  });
 });
 
 describe('blank documents (createBlankData)', () => {
@@ -272,11 +305,28 @@ describe('blank documents (createBlankData)', () => {
     expect(createBlankData(form('F-02'), NOW).choices.receiptStatus).toBe(undefined);
   });
 
-  it('prefills only explicit date fields (F-11 production date, not F-02 delivery date)', () => {
+  it('prefills document dates with today and time fields with the current Cairo time', () => {
     expect(createBlankData(form('F-11'), NOW).fields.productionDate).toBe('28/12/2026');
     expect(createBlankData(form('F-02'), NOW).fields.date).toBe('28/12/2026');
     expect(createBlankData(form('F-02'), NOW).fields.deliveryDate).toBe('');
-    expect(createBlankData(form('F-10'), NOW).fields.productionDate).toBe('');
+    expect(createBlankData(form('F-14'), NOW).fields.deliveryDate).toBe('');
+
+    const f10 = createBlankData(form('F-10'), NOW);
+    expect(f10.fields.productionDate).toBe('28/12/2026');
+    expect(f10.fields.expiryDate).toBe('');
+    expect(f10.fields.palletTime).toBe('14:00');
+
+    expect(createBlankData(form('F-15'), NOW).fields.exitTime).toBe('14:00');
+    expect(createBlankData(form('F-03'), NOW).fields.dateTime).toBe('28/12/2026 14:00');
+
+    const f13 = createBlankData(form('F-13'), NOW);
+    expect(f13.tags?.map((tag) => tag.date)).toEqual([
+      '28/12/2026',
+      '28/12/2026',
+      '28/12/2026',
+      '28/12/2026',
+    ]);
+    expect(f13.tags?.[0].item).toBe('');
   });
 
   it('builds F-13 as four tags of six fields and no table rows or signatures', () => {
@@ -364,12 +414,14 @@ describe('number parsing and computed cells', () => {
   });
 });
 
+const FIXED_NOW = Date.UTC(2026, 11, 28, 12, 0, 0);
+
 describe('normalizeFormData', () => {
   it('returns a blank form for null, arrays, strings and numbers', () => {
     const def = form('F-04');
     const blank = createBlankData(def, Date.UTC(2026, 11, 28, 12));
     for (const bad of [null, undefined, 'x', 42, [], true]) {
-      const out = normalizeFormData(def, bad);
+      const out = normalizeFormData(def, bad, FIXED_NOW);
       expect(out.fields).toEqual(blank.fields);
       expect(out.rows).toEqual(blank.rows);
       expect(out.choices).toEqual(blank.choices);
@@ -478,6 +530,72 @@ describe('normalizeFormData', () => {
     data.sigs[0] = { name: 'محمد', sign: 'محمد', date: '28/12/2026' };
     const out = normalizeFormData(def, JSON.parse(JSON.stringify(data)));
     expect(out).toEqual(data);
+  });
+
+  it('canonicalises legacy ISO dates, times and datetimes into the displayed format', () => {
+    const f04 = form('F-04');
+    const out04 = normalizeFormData(f04, { fields: { date: '2026-12-28' } }, FIXED_NOW);
+    expect(out04.fields.date).toBe('28/12/2026');
+
+    const f03 = form('F-03');
+    expect(
+      normalizeFormData(f03, { fields: { dateTime: '2026-12-28T14:05' } }, FIXED_NOW).fields.dateTime
+    ).toBe('28/12/2026 14:05');
+
+    const f11 = form('F-11');
+    expect(
+      normalizeFormData(f11, { rows: [{ productionDate: '2026-12-27' }] }, FIXED_NOW).rows[0]
+        .productionDate
+    ).toBe('27/12/2026');
+
+    const f13 = form('F-13');
+    expect(
+      normalizeFormData(f13, { tags: [{ date: '2026-12-26' }] }, FIXED_NOW).tags![0].date
+    ).toBe('26/12/2026');
+
+    const f10 = form('F-10');
+    expect(
+      normalizeFormData(f10, { fields: { palletTime: '2:30 PM' } }, FIXED_NOW).fields.palletTime
+    ).toBe('14:30');
+  });
+});
+
+describe('date and time picker helpers', () => {
+  it('converts displayed dates to ISO and back, rejecting impossible dates', () => {
+    expect(dateDisplayToISO('28/12/2026')).toBe('2026-12-28');
+    expect(dateDisplayToISO('2/3/2026')).toBe('2026-03-02');
+    expect(dateDisplayToISO('2026-12-28')).toBe('2026-12-28');
+    expect(dateDisplayToISO('٢٨/١٢/٢٠٢٦')).toBe('2026-12-28');
+    expect(dateDisplayToISO('31/02/2026')).toBe('');
+    expect(dateDisplayToISO('29/02/2026')).toBe('');
+    expect(dateDisplayToISO('29/02/2028')).toBe('2028-02-29');
+    expect(dateDisplayToISO('hello')).toBe('');
+    expect(dateDisplayToISO('')).toBe('');
+    expect(isoToDateDisplay('2026-12-28')).toBe('28/12/2026');
+    expect(isoToDateDisplay('bad')).toBe('');
+    expect(dateDisplayValue('2026-12-28')).toBe('28/12/2026');
+    expect(dateDisplayValue('not a date')).toBe('not a date');
+  });
+
+  it('normalises times and datetime-local values for native pickers', () => {
+    expect(normalizeTime('9:05')).toBe('09:05');
+    expect(normalizeTime('09:05:30')).toBe('09:05');
+    expect(normalizeTime('2:30 PM')).toBe('14:30');
+    expect(normalizeTime('12:05 AM')).toBe('00:05');
+    expect(normalizeTime('12:05 PM')).toBe('12:05');
+    expect(normalizeTime('٢:٣٠ م')).toBe('14:30');
+    expect(normalizeTime('25:00')).toBe('');
+    expect(normalizeTime('9:60')).toBe('');
+    expect(normalizeTime('abc')).toBe('');
+    expect(nowHHMM(Date.UTC(2026, 11, 28, 12, 0, 0))).toBe('14:00');
+    expect(nowHHMM(Date.UTC(2026, 11, 28, 22, 30, 0))).toBe('00:30');
+    expect(datetimeDisplayToLocalInput('28/12/2026 14:05')).toBe('2026-12-28T14:05');
+    expect(datetimeDisplayToLocalInput('2026-12-28T14:05')).toBe('2026-12-28T14:05');
+    expect(datetimeDisplayToLocalInput('28/12/2026')).toBe('');
+    expect(localInputToDatetimeDisplay('2026-12-28T14:05')).toBe('28/12/2026 14:05');
+    expect(localInputToDatetimeDisplay('bad')).toBe('');
+    expect(datetimeDisplayValue('2026-12-28T09:05')).toBe('28/12/2026 09:05');
+    expect(datetimeDisplayValue('نص قديم')).toBe('نص قديم');
   });
 });
 
