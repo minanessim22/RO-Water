@@ -63,6 +63,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   name, native picker defaults and saved values, a date picked through the native
   input and saved, phone-width F-04/F-13/F-10 layouts with inner table scrolling,
   viewer read-only mode, print media and one-page A4 PDFs for F-02/F-04/F-10/F-13/F-17.
+- **Centre-aligned text**: all Forms & Documents page text is centred in every
+  language direction instead of alternating right/left — hub hero (decorative
+  paper-stack art removed), section headings/descriptions, department and form
+  cards, department hero, F-00 cycle guides/steps/notes, fixed rules,
+  breadcrumbs, and workspace toolbar, document picker and status text. Inside
+  the editable and printed paper, every field label sits above its value with
+  both centred (info grids, F-10 pallet rows, F-13 tag rows), and choice rows,
+  table cells/headers, notes, signature lines, copies and the footer are
+  centred. F-17 print spacing was tightened so the longest stock card still fits
+  one A4 page; headless QA was re-run after the centring change (39/39 checks,
+  no console issues) and PDFs for F-02/F-04/F-10/F-13/F-17 remain one page each.
 
 ### Security
 
