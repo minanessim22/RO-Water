@@ -1232,8 +1232,8 @@ button.fm-opt:hover:not(:disabled) { border-color: rgba(14, 124, 134, 0.22); bac
 .fm-sheet--print .fm-table { min-width: 0; }
 .fm-sheet--print .fm-table { font-size: 9.1pt; line-height: 1.35; }
 .fm-sheet--print .fm-table th { padding: 4px 2px; font-size: 8.2pt; }
-.fm-sheet--print .fm-table tbody td { height: 24px; }
-.fm-sheet--print .fm-table td.fm-serial { height: 24px; }
+.fm-sheet--print .fm-table tbody td { height: 25px; }
+.fm-sheet--print .fm-table td.fm-serial { height: 25px; }
 .fm-sheet--print .fm-serial { font-size: 8.6pt; }
 .fm-sheet--print .fm-print-cell { min-height: 22px; padding: 3px 4px; font-size: 9pt; line-height: 1.45; }
 .fm-sheet--print .fm-calc-value { min-height: 22px; padding: 3px 4px; font-size: 9.1pt; }
@@ -1250,8 +1250,8 @@ button.fm-opt:hover:not(:disabled) { border-color: rgba(14, 124, 134, 0.22); bac
 .fm-sheet--print .fm-sig-label { padding-bottom: 1px; font-size: 8pt; }
 .fm-sheet--print .fm-sig-value { flex: 1 1 auto; min-width: 0; min-height: 1.3em; padding: 1px 2px 1px; border-bottom: 1px dotted #8fa3ac; color: #15242c; font-size: 9pt; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .fm-sheet--print .fm-sig-value.is-date { direction: ltr; text-align: right; font-family: Inter, Cairo, sans-serif; font-size: 8.2pt; }
-.fm-sheet--print .fm-copies { margin-top: 6px; padding-top: 4px; border-color: #d5e0e4; font-size: 9pt; }
-.fm-sheet--print .fm-footline { margin-top: 4px; padding-top: 3px; border-color: #d5e0e4; font-size: 7.3pt; }
+.fm-sheet--print .fm-copies { margin-top: 8px; padding-top: 5px; border-color: #d5e0e4; font-size: 9pt; }
+.fm-sheet--print .fm-footline { margin-top: 6px; padding-top: 4px; border-color: #d5e0e4; font-size: 7.3pt; }
 
 /* pallet card in print */
 .fm-sheet--print.fm-sheet--pallet .fm-info { gap: 0; margin-bottom: 6px; }
@@ -1429,9 +1429,11 @@ button.fm-opt:hover:not(:disabled) { border-color: rgba(14, 124, 134, 0.22); bac
   .fm-copies { margin-top: 10px; padding-top: 7px; font-size: 11.5px; line-height: 1.75; }
   .fm-footline { margin-top: 8px; font-size: 8.5px; }
 
-  .fm-sheet--pallet .fm-info-item { flex-direction: column; align-items: stretch; gap: 2px; min-height: 0; padding: 6px 0; }
-  .fm-sheet--pallet .fm-info-label { max-width: none; padding-bottom: 0; font-size: 11px; }
-  .fm-sheet--pallet .fm-info-item:first-child { min-height: 0; }
+  /* Phones keep the same inline form language as the sheet: label on the
+     right, value centred on its dotted line. No stretched label/value rows. */
+  .fm-sheet--pallet .fm-info-item { min-height: 36px; gap: 6px; padding: 5px 0; }
+  .fm-sheet--pallet .fm-info-label { max-width: 48%; padding-bottom: 6px; font-size: 10.5px; line-height: 1.45; }
+  .fm-sheet--pallet .fm-info-item:first-child { min-height: 46px; }
   .fm-sheet--pallet .fm-info-item:first-child .fm-input { font-size: 22px; }
   .fm-sheet--pallet .fm-info-item:first-child .fm-picker-display { font-size: 18px; }
 
@@ -1445,9 +1447,10 @@ button.fm-opt:hover:not(:disabled) { border-color: rgba(14, 124, 134, 0.22); bac
   .fm-tag-titles strong { font-size: 26px; }
   .fm-tag-titles span { font-size: 10px; }
   .fm-tag-fields { gap: 10px; }
-  .fm-tag-row { flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; }
-  .fm-tag-label { flex: 0 0 auto; padding-bottom: 0; font-size: 11.5px; }
-  .fm-tag-input { width: 100%; font-size: 16px; }
+  .fm-tag-row { gap: 6px; min-height: 32px; }
+  .fm-tag-label { flex-basis: 40%; padding-bottom: 6px; font-size: 11px; line-height: 1.45; }
+  .fm-tag-input { font-size: 16px; }
+  .fm-tag-area { min-height: 32px; }
   .fm-tag-picker { min-height: 38px; padding: 6px 4px; font-size: 15px; }
   .fm-tag-picker .fm-picker-display { font-size: 15px; }
   .fm-tags-note { margin-top: 10px; font-size: 10px; line-height: 1.7; }
@@ -1455,130 +1458,28 @@ button.fm-opt:hover:not(:disabled) { border-color: rgba(14, 124, 134, 0.22); bac
   .fm-kbd { display: none; }
 }
 
-/* Long stock card (F-17): keep all 18 movement rows, notes and both
-   signatures together with the copies/footer on a single A4 page. */
-.fm-sheet--print[data-form-code="F-17"] .fm-print-cell { min-height: 18px; padding: 1px 4px; line-height: 1.35; }
-.fm-sheet--print[data-form-code="F-17"] .fm-table th { padding: 3px 2px; }
-.fm-sheet--print[data-form-code="F-17"] .fm-info-item { padding: 1px 0; }
-.fm-sheet--print[data-form-code="F-17"] .fm-sig-line { gap: 0; }
-.fm-sheet--print[data-form-code="F-17"] .fm-sig { padding: 4px 5px; }
-
-/* ============================================================================
-   Centred form content — every label/value, table cell, choice, note,
-   signature, tag row and footer inside the paper is centred on screen, on
-   phones and in the print copy. The official paper layout stays intact, only
-   the text/values move to the middle instead of sticking to the start edge.
-   ========================================================================== */
-.fm-sheet .fm-info { gap: 4px 22px; }
-.fm-sheet .fm-info-item {
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-height: 0;
-  padding: 2px 0;
-  text-align: center;
-}
-.fm-sheet .fm-info-label {
-  max-width: none;
-  padding-bottom: 0;
-  text-align: center;
-}
-.fm-sheet .fm-input,
-.fm-sheet .fm-input.is-ltr { text-align: center; }
-.fm-sheet .fm-info-picker {
-  width: 100%;
-  justify-content: center;
-}
-.fm-sheet .fm-info .fm-picker-display { text-align: center; }
-.fm-sheet .fm-choice-row {
-  display: block;
-  text-align: center;
-}
-.fm-sheet .fm-choice-label {
-  display: inline;
-  margin-inline-end: 6px;
-  padding-inline-end: 0;
-}
-.fm-sheet .fm-choice-body {
-  display: inline-flex;
-  flex: none;
-  justify-content: center;
-  vertical-align: middle;
-}
-.fm-sheet .fm-table th,
-.fm-sheet .fm-table td { text-align: center; }
-.fm-sheet .fm-cell-input,
-.fm-sheet .fm-cell-area { text-align: center; }
-.fm-sheet .fm-print-cell { text-align: center; }
-.fm-sheet .fm-total-label { text-align: center; }
-.fm-sheet .fm-notes-label { text-align: center; }
-.fm-sheet .fm-notes-input,
-.fm-sheet .fm-notes-print { text-align: center; }
-.fm-sheet .fm-sig-line {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 1px;
-}
-.fm-sheet .fm-sig-label {
-  padding-bottom: 0;
-  text-align: center;
-}
+/* ----------------------------------------------------------------------------
+   Value-on-dots alignment: the original form layout is kept (label at the
+   RTL/start edge, value on the dotted line beside it; tables, choices, notes,
+   signatures, copies and footer stay in their original places). Only the
+   written value is centred inside its dotted-line area, on screen and in the
+   print copy.
+   ------------------------------------------------------------------------- */
+.fm-sheet .fm-info .fm-input,
+.fm-sheet .fm-info .fm-input.is-ltr { text-align: center; }
+.fm-sheet .fm-info-picker { justify-content: center; }
+.fm-sheet .fm-info .fm-picker-display { flex: 0 1 auto; text-align: center; }
+.fm-sheet .fm-tag-input,
+.fm-sheet .fm-tag-input.is-ltr { text-align: center; }
+.fm-sheet .fm-tag-area { text-align: start; }
+.fm-sheet .fm-tag-picker { justify-content: center; }
+.fm-sheet .fm-tag-picker .fm-picker-display { flex: 0 1 auto; text-align: center; }
 .fm-sheet .fm-sig-input,
-.fm-sheet .fm-sig-input.is-date,
+.fm-sheet .fm-sig-input.is-date { text-align: center; }
 .fm-sheet .fm-sig-value,
 .fm-sheet .fm-sig-value.is-date { text-align: center; }
-.fm-sheet .fm-tag-row {
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-height: 0;
-}
-.fm-sheet .fm-tag-label {
-  flex: none;
-  max-width: none;
-  padding-bottom: 0;
-  text-align: center;
-}
-.fm-sheet .fm-tag-input,
-.fm-sheet .fm-tag-input.is-ltr,
-.fm-sheet .fm-tag-area { text-align: center; }
-.fm-sheet .fm-tag-picker {
-  width: 100%;
-  justify-content: center;
-}
-.fm-sheet .fm-tag-picker .fm-picker-display { text-align: center; }
-.fm-sheet .fm-print-value { text-align: center; }
-.fm-sheet .fm-copies { text-align: center; }
-.fm-sheet .fm-footline {
-  justify-content: center;
-  gap: 4px 14px;
-  text-align: center;
-}
-.fm-sheet .fm-footline span:last-child { text-align: center; }
-.fm-sheet .fm-tags-heading {
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-}
-.fm-sheet.fm-sheet--pallet .fm-info-item {
-  flex-direction: column;
-  align-items: center;
-  min-height: 0;
-  padding: 5px 2px;
-  text-align: center;
-}
-.fm-sheet.fm-sheet--pallet .fm-info-label {
-  max-width: none;
-  padding-bottom: 0;
-  text-align: center;
-}
-.fm-sheet.fm-sheet--pallet .fm-info-item:first-child { min-height: 0; }
-.fm-sheet.fm-sheet--pallet .fm-info-item:first-child .fm-input {
-  font-size: 24px;
-  text-align: center;
-}
-.fm-sheet.fm-sheet--pallet .fm-info-item:first-child .fm-picker-display { text-align: center; }
+.fm-sheet .fm-info .fm-print-value,
+.fm-sheet .fm-tag-row .fm-print-value { text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   .fm-dept-card,
