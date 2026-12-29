@@ -506,7 +506,7 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
           <Icon name="arrow-right" size={16} /> رجوع
         </button>
         <nav className="fm-breadcrumb" aria-label="مسار التنقل">
-          <span>النماذج والمستندات</span>
+          <span>Forms &amp; Documents</span>
           <Icon name="chevron-left" size={13} />
           <span>{deptInfo?.ar ?? ''}</span>
           <Icon name="chevron-left" size={13} />
@@ -718,9 +718,6 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
             </div>
           )}
           <div className="fm-paper-scroll">
-            <div className="fm-paper-hint" aria-hidden="true">
-              اسحب أفقيًا لعرض الورقة كاملة
-            </div>
             <FormSheet
               def={def}
               data={current.data}

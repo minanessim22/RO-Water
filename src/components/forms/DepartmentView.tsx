@@ -1,7 +1,12 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
 import type { DeptId, FormDef } from '../../domain/forms.ts';
-import { formsForDepartment, getDepartment } from '../../domain/formRegistry.ts';
+import {
+  cyclesForDepartment,
+  formsForDepartment,
+  getDepartment,
+} from '../../domain/formRegistry.ts';
+import { CycleCards } from './CycleGuide.tsx';
 import { Icon } from './FormIcons.tsx';
 
 interface DepartmentViewProps {
@@ -54,6 +59,7 @@ export const DepartmentView: React.FC<DepartmentViewProps> = ({ deptId, onBack, 
   const dept = getDepartment(deptId);
   if (!dept) return null;
   const { owned, shared } = formsForDepartment(deptId);
+  const cycles = cyclesForDepartment(deptId);
 
   return (
     <div className={`fm-view fm-dept-page fm-dept-${dept.id}`} dir="rtl" lang="ar">
@@ -62,7 +68,7 @@ export const DepartmentView: React.FC<DepartmentViewProps> = ({ deptId, onBack, 
           <Icon name="arrow-right" size={16} /> كل الإدارات
         </button>
         <nav className="fm-breadcrumb" aria-label="مسار التنقل">
-          <span>النماذج والمستندات</span>
+          <span>Forms &amp; Documents</span>
           <Icon name="chevron-left" size={13} />
           <b>{dept.ar}</b>
         </nav>
@@ -140,6 +146,23 @@ export const DepartmentView: React.FC<DepartmentViewProps> = ({ deptId, onBack, 
 
       {owned.length === 0 && shared.length === 0 && (
         <div className="fm-empty">لا توجد نماذج مرتبطة بهذه الإدارة حاليًا.</div>
+      )}
+
+      {cycles.length > 0 && (
+        <section className="fm-guide fm-dept-guide" aria-labelledby="fm-dept-guide-title">
+          <div className="fm-section-head">
+            <div>
+              <span className="fm-kicker">الدليل · F-00</span>
+              <h2 id="fm-dept-guide-title">دليل الدورة المستندية</h2>
+            </div>
+            <p>
+              الدورات التي تشارك فيها {dept.ar} — اضغط على أي خطوة لفتح نموذجها.
+            </p>
+          </div>
+          <div className="fm-cycles">
+            <CycleCards cycles={cycles} onOpenForm={onOpenForm} />
+          </div>
+        </section>
       )}
 
       <div className="fm-dept-foot">

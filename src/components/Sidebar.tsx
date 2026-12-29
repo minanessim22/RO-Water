@@ -212,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             <NavItem
               id="navFormsBtn"
               icon="📄"
-              label="النماذج والمستندات"
+              label="Forms & Documents"
               active={currentView === 'forms'}
               onClick={() => go(() => setView('forms'))}
             />

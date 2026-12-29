@@ -16,7 +16,9 @@ export type IconName =
   | 'lock'
   | 'info'
   | 'warn'
-  | 'close';
+  | 'close'
+  | 'calendar'
+  | 'clock';
 
 interface IconProps {
   name: IconName;
@@ -236,6 +238,23 @@ export const Icon: React.FC<IconProps> = ({ name, size = 18, className }) => {
       break;
     case 'close':
       body = <path d="m6 6 12 12M18 6 6 18" />;
+      break;
+    case 'calendar':
+      body = (
+        <>
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+          <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+          <path d="M8 13h2M14 13h2M8 17h2M14 17h2" />
+        </>
+      );
+      break;
+    case 'clock':
+      body = (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7.5V12l3 1.8" />
+        </>
+      );
       break;
     default:
       body = null;

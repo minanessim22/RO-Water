@@ -6,31 +6,31 @@ import {
   DEPARTMENTS,
   FORMS,
   departmentFormCount,
-  getForm,
 } from '../../domain/formRegistry.ts';
+import { RulesList } from './CycleGuide.tsx';
 import { DropletMark, Icon } from './FormIcons.tsx';
 
 interface FormsHubProps {
   canWrite: boolean;
   onOpenDept: (dept: DeptId) => void;
-  onOpenForm: (code: string) => void;
 }
 
 /**
- * Documents centre landing page: hero, one card per department and the F-00
- * document-cycle guide (clickable steps + the five fixed rules).
+ * Documents centre landing page: hero, one card per department and the five
+ * system-wide F-00 rules. Each document-cycle guide now lives on the department
+ * page(s) that take part in it (see DepartmentView / cyclesForDepartment).
  */
-export const FormsHub: React.FC<FormsHubProps> = ({ canWrite, onOpenDept, onOpenForm }) => (
+export const FormsHub: React.FC<FormsHubProps> = ({ canWrite, onOpenDept }) => (
   <div className="fm-view fm-hub" dir="rtl" lang="ar">
     <header className="fm-hero">
       <div className="fm-hero-copy">
         <span className="fm-eyebrow">
-          <span className="fm-eyebrow-dot" aria-hidden="true" /> مركز المستندات · F-00
+          <span className="fm-eyebrow-dot" aria-hidden="true" /> Documents Centre · F-00
         </span>
-        <h1>النماذج والمستندات</h1>
+        <h1>Forms &amp; Documents</h1>
         <p>
-          الدورة المستندية لنظام المخازن — لكل إدارة صفحتها ونماذجها. عبّئ النموذج، احفظه،
-          اطبعه أو استخرجه PDF بضغطة واحدة.
+          الدورة المستندية لنظام المخازن — لكل إدارة صفحتها ونماذجها ودليل دورتها. عبّئ النموذج،
+          احفظه، اطبعه أو استخرجه PDF بضغطة واحدة.
         </p>
         <div className="fm-hero-chips">
           <span>
@@ -111,8 +111,8 @@ export const FormsHub: React.FC<FormsHubProps> = ({ canWrite, onOpenDept, onOpen
           <h2 id="fm-depts-title">اختر الإدارة</h2>
         </div>
         <p>
-          كل إدارة لها صفحتها: نماذجها الأساسية، والنماذج المشتركة التي تشارك في توقيعها أو
-          اعتمادها.
+          كل إدارة لها صفحتها: نماذجها، النماذج المشتركة التي تشارك في توقيعها أو اعتمادها، ودليل
+          الدورات المستندية التي تشارك فيها.
         </p>
       </div>
       <div className="fm-dept-grid">
@@ -151,76 +151,19 @@ export const FormsHub: React.FC<FormsHubProps> = ({ canWrite, onOpenDept, onOpen
       </div>
     </section>
 
-    <section className="fm-guide" aria-labelledby="fm-guide-title">
+    <section className="fm-guide fm-guide--rules" aria-labelledby="fm-guide-title">
       <div className="fm-section-head">
         <div>
           <span className="fm-kicker">الدليل · F-00</span>
-          <h2 id="fm-guide-title">الدورة المستندية لنظام المخازن</h2>
+          <h2 id="fm-guide-title">قواعد ثابتة</h2>
         </div>
-        <p>{CYCLE_GUIDE.subtitle}</p>
-      </div>
-      <div className="fm-cycles">
-        {CYCLE_GUIDE.cycles.map((cycle, cycleIndex) => (
-          <article className="fm-cycle" key={cycle.id}>
-            <h3>
-              <span className="fm-cycle-no">{cycleIndex + 1}</span>
-              {cycle.title}
-            </h3>
-            <ol className="fm-steps">
-              {cycle.steps.map((step, stepIndex) => {
-                const form = step.code ? getForm(step.code) : undefined;
-                const content = (
-                  <>
-                    <span className={`fm-step-code${form ? '' : ' is-soft'}`}>
-                      {step.code ?? '—'}
-                    </span>
-                    <span className="fm-step-ar">{step.ar}</span>
-                    <span className="fm-step-dept">{step.dept}</span>
-                  </>
-                );
-                const key = `${cycle.id}-${stepIndex}`;
-                return (
-                  <li key={key}>
-                    {form ? (
-                      <button
-                        type="button"
-                        className="fm-step is-link"
-                        onClick={() => onOpenForm(form.code)}
-                        title={`فتح النموذج ${form.code} — ${form.ar}`}
-                      >
-                        {content}
-                      </button>
-                    ) : (
-                      <span className="fm-step">{content}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            {cycle.note && (
-              <p className="fm-cycle-note">
-                <Icon name="info" size={15} />
-                <span>{cycle.note}</span>
-              </p>
-            )}
-          </article>
-        ))}
+        <p>
+          القواعد الخمس التي تحكم الدورة المستندية. أدلة دورات الشراء والصرف والإنتاج والبيع أصبحت
+          داخل صفحة كل إدارة معنية بها.
+        </p>
       </div>
       <div className="fm-rules">
-        <h3>
-          <span className="fm-rules-ico">
-            <Icon name="shield" size={20} />
-          </span>
-          قواعد ثابتة
-        </h3>
-        <ol>
-          {CYCLE_GUIDE.rules.map((rule, index) => (
-            <li key={rule}>
-              <span className="fm-rule-no">{index + 1}</span>
-              <span>{rule}</span>
-            </li>
-          ))}
-        </ol>
+        <RulesList />
       </div>
     </section>
 

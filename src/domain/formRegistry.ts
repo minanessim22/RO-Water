@@ -208,7 +208,7 @@ export const FORMS: FormDef[] = [
       'تسجيل استلام الشحنة من المورد بكمياتها وأرقام التشغيلات، وطلب فحص الجودة.',
     fields: [
       f('noteNo', 'رقم المحضر'),
-      f('dateTime', 'التاريخ والوقت'),
+      f('dateTime', 'التاريخ والوقت', { type: 'datetime', prefillToday: true }),
       f('supplier', 'المورد'),
       f('poRef', 'رقم أمر الشراء'),
       f('supplierNote', 'إذن تسليم المورد'),
@@ -508,12 +508,12 @@ export const FORMS: FormDef[] = [
     fields: [
       f('palletNo', 'رقم الباليتة / Pallet No.'),
       f('cartons', 'عدد الكراتين / Cartons on pallet', { type: 'number' }),
-      f('productionDate', 'تاريخ الإنتاج / Production date', { type: 'date' }),
+      f('productionDate', 'تاريخ الإنتاج / Production date', { type: 'date', prefillToday: true }),
       f('expiryDate', 'تاريخ الانتهاء / Expiry date', { type: 'date' }),
       f('product', 'الصنف / الحجم / Product / size'),
       f('batch', 'رقم التشغيلة / Batch No.'),
       f('shiftLine', 'الوردية / الخط / Shift / Line'),
-      f('palletTime', 'وقت الرص / Time', { type: 'time' }),
+      f('palletTime', 'وقت الرص / Time', { type: 'time', prefillNow: true }),
     ],
     choices: [
       { key: 'qualityStatus', label: 'حالة الجودة', kind: 'single', options: QUALITY_ROWS },
@@ -636,7 +636,7 @@ export const FORMS: FormDef[] = [
       f('palletBatch', 'رقم الباليتة / التشغيلة'),
       f('qty', 'الكمية'),
       f('reason', 'السبب'),
-      f('date', 'التاريخ', { type: 'date' }),
+      f('date', 'التاريخ', { type: 'date', prefillToday: true }),
       f('qc', 'مسؤول الجودة'),
     ],
     tags: [
@@ -698,7 +698,7 @@ export const FORMS: FormDef[] = [
       f('salesOrderRef', 'رقم أمر البيع'),
       f('customer', 'العميل'),
       f('deliveryAddress', 'عنوان التسليم'),
-      f('exitTime', 'وقت الخروج', { type: 'time' }),
+      f('exitTime', 'وقت الخروج', { type: 'time', prefillNow: true }),
       f('carNo', 'رقم السيارة'),
       f('driver', 'السائق'),
     ],
@@ -859,6 +859,8 @@ export interface CycleStep {
   ar: string;
   dept: string;
   code?: string;
+  /** Internal departments that take part in this step (drives guide placement). */
+  depts?: DeptId[];
 }
 
 export interface CycleDef {
@@ -887,11 +889,11 @@ export const CYCLE_GUIDE: CycleGuide = {
       id: 'purchase',
       title: 'دورة الشراء والإضافة',
       steps: [
-        { ar: 'طلب شراء', dept: 'المخزن', code: 'F-01' },
-        { ar: 'أمر شراء', dept: 'المشتريات', code: 'F-02' },
-        { ar: 'استلام وطلب فحص', dept: 'المخزن', code: 'F-03' },
-        { ar: 'إذن إضافة', dept: 'المخزن', code: 'F-05' },
-        { ar: 'فحص وقرار', dept: 'الجودة', code: 'F-04' },
+        { ar: 'طلب شراء', dept: 'المخزن', code: 'F-01', depts: ['warehouse'] },
+        { ar: 'أمر شراء', dept: 'المشتريات', code: 'F-02', depts: ['purchasing'] },
+        { ar: 'استلام وطلب فحص', dept: 'المخزن', code: 'F-03', depts: ['warehouse'] },
+        { ar: 'إذن إضافة', dept: 'المخزن', code: 'F-05', depts: ['warehouse'] },
+        { ar: 'فحص وقرار', dept: 'الجودة', code: 'F-04', depts: ['quality'] },
       ],
       note: 'بعد القرار: مقبول = متاح للصرف · HOLD = يعزل لحين قرار · مرفوض = مرتجع للمورد F-06',
     },
@@ -899,33 +901,33 @@ export const CYCLE_GUIDE: CycleGuide = {
       id: 'issue',
       title: 'دورة الصرف للمصنع',
       steps: [
-        { ar: 'طلب صرف', dept: 'المصنع', code: 'F-07' },
-        { ar: 'إذن صرف (مقبول فقط)', dept: 'المخزن', code: 'F-08' },
-        { ar: 'استلام بالتوقيع', dept: 'المصنع', code: 'F-08' },
-        { ar: 'ارتجاع الفائض', dept: 'المصنع', code: 'F-09' },
-        { ar: 'إعادة فحص', dept: 'الجودة', code: 'F-04' },
+        { ar: 'طلب صرف', dept: 'المصنع', code: 'F-07', depts: ['production'] },
+        { ar: 'إذن صرف (مقبول فقط)', dept: 'المخزن', code: 'F-08', depts: ['warehouse'] },
+        { ar: 'استلام بالتوقيع', dept: 'المصنع', code: 'F-08', depts: ['production'] },
+        { ar: 'ارتجاع الفائض', dept: 'المصنع', code: 'F-09', depts: ['production'] },
+        { ar: 'إعادة فحص', dept: 'الجودة', code: 'F-04', depts: ['quality'] },
       ],
     },
     {
       id: 'production',
       title: 'دورة الإنتاج التام',
       steps: [
-        { ar: 'بطاقة باليتة', dept: 'الإنتاج', code: 'F-10' },
-        { ar: 'إذن إضافة إنتاج', dept: 'المصنع ← المخزن', code: 'F-11' },
-        { ar: 'تحت الفحص', dept: 'الجودة', code: 'F-13' },
-        { ar: 'قرار الإفراج', dept: 'الجودة', code: 'F-12' },
-        { ar: 'متاح للبيع', dept: 'المخزن', code: 'F-13' },
+        { ar: 'بطاقة باليتة', dept: 'الإنتاج', code: 'F-10', depts: ['production'] },
+        { ar: 'إذن إضافة إنتاج', dept: 'المصنع ← المخزن', code: 'F-11', depts: ['production', 'warehouse'] },
+        { ar: 'تحت الفحص', dept: 'الجودة', code: 'F-13', depts: ['quality'] },
+        { ar: 'قرار الإفراج', dept: 'الجودة', code: 'F-12', depts: ['quality'] },
+        { ar: 'متاح للبيع', dept: 'المخزن', code: 'F-13', depts: ['warehouse'] },
       ],
     },
     {
       id: 'sales',
       title: 'دورة البيع والتسليم',
       steps: [
-        { ar: 'أمر بيع', dept: 'المبيعات', code: 'F-14' },
-        { ar: 'تجهيز: الأقدم أولاً', dept: 'المخزن', code: 'FEFO' },
-        { ar: 'إذن صرف وتسليم', dept: 'المخزن', code: 'F-15' },
-        { ar: 'استلام العميل', dept: 'العميل', code: 'F-15' },
-        { ar: 'مرتجع إن وجد', dept: 'المبيعات', code: 'F-16' },
+        { ar: 'أمر بيع', dept: 'المبيعات', code: 'F-14', depts: ['sales'] },
+        { ar: 'تجهيز: الأقدم أولاً', dept: 'المخزن', code: 'FEFO', depts: ['warehouse'] },
+        { ar: 'إذن صرف وتسليم', dept: 'المخزن', code: 'F-15', depts: ['warehouse'] },
+        { ar: 'استلام العميل', dept: 'العميل', code: 'F-15', depts: [] },
+        { ar: 'مرتجع إن وجد', dept: 'المبيعات', code: 'F-16', depts: ['sales'] },
       ],
     },
   ],
@@ -972,4 +974,15 @@ export function formsForDepartment(id: DeptId): { owned: FormDef[]; shared: Form
 export function departmentFormCount(id: DeptId): number {
   const { owned, shared } = formsForDepartment(id);
   return owned.length + shared.length;
+}
+
+/**
+ * F-00 cycles that involve a department (any step whose `depts` includes it).
+ * Guides are shown on each department page that actually takes part in them:
+ * Warehouse 4, Quality 3, Production 2, Purchasing 1, Sales 1, Finance 0.
+ */
+export function cyclesForDepartment(id: DeptId): CycleDef[] {
+  return CYCLE_GUIDE.cycles.filter((cycle) =>
+    cycle.steps.some((step) => (step.depts ?? []).includes(id))
+  );
 }
