@@ -19,6 +19,7 @@ import { LineSampleView } from './components/views/LineSampleView.tsx';
 import { TimesheetView } from './components/views/TimesheetView.tsx';
 import { AnalyticsView } from './components/views/AnalyticsView.tsx';
 import { ProductionView } from './components/views/ProductionView.tsx';
+import { HomeView } from './components/views/HomeView.tsx';
 import { FormsView } from './components/forms/FormsView.tsx';
 
 import { dlabel } from './domain/tz.ts';
@@ -161,6 +162,8 @@ export const AppContent: React.FC = () => {
               />
               <span id="conn">{connStatus}</span>
             </div>
+
+            {currentView === 'home' && <HomeView />}
 
             {currentView === 'main' && (
               <div id="mainView">

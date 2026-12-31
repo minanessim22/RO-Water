@@ -9,7 +9,7 @@ import { dateISO } from '../domain/tz.ts';
 import { emailFromSession, userIdFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
 
-export type ViewType = 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'forms' | 'login';
+export type ViewType = 'home' | 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'forms' | 'login';
 
 export type ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm';
 
@@ -113,7 +113,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [session, setSessionState] = useState<AuthSession | null>(() => supabase.loadSession());
   const [role, setRole] = useState<'viewer' | 'editor' | null>(null);
   const [hasTs, setHasTs] = useState(false);
-  const [currentView, setViewRaw] = useState<ViewType>('main');
+  const [currentView, setViewRaw] = useState<ViewType>('home');
   const [formsEpoch, setFormsEpoch] = useState(0);
   const [serverRows, setServerRows] = useState<LogRow[]>([]);
   const [queue, setQueue] = useState<LogRow[]>(() => OfflineStorage.loadQueue());
@@ -168,11 +168,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setView = useCallback(
     (v: ViewType) => {
-      if (v === 'calc' && !canWrite) v = 'main';
-      if (v === 'time' && !(session && hasTs)) v = 'main';
-      if (v === 'stats' && !session) v = 'main';
-      if (v === 'prod' && !session) v = 'main';
-      if (v === 'forms' && !session) v = 'main';
+      if (v === 'calc' && !canWrite) v = 'home';
+      if (v === 'time' && !(session && hasTs)) v = 'home';
+      if (v === 'stats' && !session) v = 'home';
+      if (v === 'prod' && !session) v = 'home';
+      if (v === 'forms' && !session) v = 'home';
       setViewRaw(v);
       // Choosing "النماذج والمستندات" again (even while already there) returns
       // to the documents hub instead of leaving a form editor open.
@@ -275,6 +275,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLimits({});
       setEditingItem(null);
       setLoginRequired(false);
+      setViewRaw('home');
       // A shared device must not hand the next account this user's caches,
       // pending writes (logs, production reports, timesheet, schedule) or
       // unsaved in-memory form drafts.
@@ -297,6 +298,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setSessionState(sess);
       setLoginRequired(false);
+      setViewRaw('home');
       const roleInfo = await loadRole();
       if (roleInfo.r !== 'viewer' && roleInfo.r !== 'editor') {
         await signOut(

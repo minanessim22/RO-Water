@@ -158,7 +158,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             <NavItem
               id="navHomeBtn"
               icon="🏠"
-              label="Overview"
+              label="Home"
+              active={currentView === 'home'}
+              onClick={() => go(() => setView('home'))}
+            />
+            <NavItem
+              id="navWaterBtn"
+              icon="💧"
+              label="Water Station"
               active={currentView === 'main'}
               onClick={() => go(() => setView('main'))}
             />
@@ -172,7 +179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             <NavItem
               id="navProdBtn"
               icon="🏭"
-              label="Daily production"
+              label="Daily Production"
               active={currentView === 'prod'}
               onClick={() => go(() => setView('prod'))}
             />
@@ -224,7 +231,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
               <NavItem
                 id="navTsBtn"
                 icon="⏱"
-                label="My timesheet"
+                label="My Timesheet"
                 active={currentView === 'time'}
                 onClick={() => go(() => setView('time'))}
               />

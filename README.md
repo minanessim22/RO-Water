@@ -25,6 +25,7 @@ rollback target.
 ## ✨ Highlights
 
 - **Offline-first by design** — Supabase cache plus `localStorage` queues; the generated service worker precaches the shell, self-hosted fonts and hashed assets.
+- **Factory operations home** — the default landing page after sign-in: a water-inspired hero with today's date, access and offline status, a bento grid of five workspace cards (**Water Station**, **Daily Production**, **Analysis**, **Forms & Documents**, **My Timesheet**) and quick shortcuts (Line sample, Blend calculator, History, Export Excel, TDS limits). My Timesheet is shown locked when the account has no timesheet access; editor-only shortcuts stay hidden for viewers. Light/dark and phone layouts included.
 - **Shift log** — transfers, RO cycles, tank levels, TDS measurements and notes, with a safe two-tap delete and editable history.
 - **Lab analyses** — line samples against configurable TDS limits with Excel/PNG export.
 - **Daily production report** — cartons → litres, opening/ending final-tank balance, water waste, and a saved-report history with Excel and clipboard-report exports.
@@ -61,7 +62,7 @@ RO-Water/
 │   ├── store/           # AppContext (log/session state) and useProductionDays
 │   ├── components/      # UI components
 │   │   ├── modals/            # Pop-ups built on native <dialog>
-│   │   ├── views/             # Login, analyses, calculator, timesheet, analytics and production screens
+│   │   ├── views/             # Login, home hub, analyses, calculator, timesheet, analytics and production screens
 │   │   ├── charts/            # Library-free SVG charts (area, bar, heatmap, sparkline, gauge)
 │   │   └── forms/             # Documents centre: hub, department pages, paper sheet, workspace and print CSS
 │   ├── export/          # Excel export (xlsx from CDN with SRI at export time), CSV, PNG and the clipboard report
@@ -88,7 +89,7 @@ RO-Water/
 ## 🧭 System Blueprint (EGM)
 
 ### System Overview
-Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns the log/session state, while the saved daily production reports live in `src/store/useProductionDays.ts` (inside the same React tree, but outside the context); `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard from `src/domain/analytics.ts` plus the saved production reports from `src/domain/production.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts, and `src/export/productionExport.ts` also writes the clipboard-ready production report; `src/components/forms/*` renders the department documents centre from the data-only `src/domain/formRegistry.ts`, with saved rows stored in the Supabase `form_documents` table. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` once its test job passes.
+Static single-page PWA built by Vite from `src/` and published as `dist/`. `src/main.tsx` mounts React (`src/App.tsx`); `src/store/AppContext.tsx` owns the log/session state, while the saved daily production reports live in `src/store/useProductionDays.ts` (inside the same React tree, but outside the context); `src/api/supabase.ts` speaks the Supabase REST/auth contract; `src/offline/*` owns `localStorage` queues and single-flight sync; `src/domain/*` is pure business logic; `src/components/views/HomeView.tsx` renders the default **Factory operations hub** (`view = 'home'`, styled by `home.css`) with the five workspace cards, live today's-entry count for Water Station and permission-aware shortcuts; `src/components/views/AnalyticsView.tsx` renders the analytics dashboard from `src/domain/analytics.ts` plus the saved production reports from `src/domain/production.ts`; `src/export/*` produces XLSX/CSV/PNG artifacts, and `src/export/productionExport.ts` also writes the clipboard-ready production report; `src/components/forms/*` renders the department documents centre from the data-only `src/domain/formRegistry.ts`, with saved rows stored in the Supabase `form_documents` table. `scripts/generate-sw.mjs` derives the service worker from the Vite build manifest, and `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` once its test job passes.
 
 ```mermaid
 flowchart LR
