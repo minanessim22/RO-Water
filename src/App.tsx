@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from './store/AppContext.tsx';
 import { Header } from './components/Header.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
+import { ThemeToggle } from './components/ThemeToggle.tsx';
 import { StatusGrid } from './components/StatusGrid.tsx';
 import { EntryForm } from './components/EntryForm.tsx';
 import { LogList } from './components/LogList.tsx';
@@ -30,6 +31,7 @@ export const AppContent: React.FC = () => {
     loginRequired,
     isBooting,
     currentView,
+    setView,
     formsEpoch,
     selectedDay,
     connStatus,
@@ -40,7 +42,13 @@ export const AppContent: React.FC = () => {
   } = useApp();
 
   const [navOpen, setNavOpen] = useState(false);
-  const showNav = !!session && !loginRequired;
+  // The rail belongs to the Water Station workspace only. Home is a
+  // sidebar-free launcher, and the other top-level modules use the Home
+  // return control in the top bar instead of repeating their menus here.
+  const hasSidebar =
+    !!session &&
+    !loginRequired &&
+    (currentView === 'main' || currentView === 'samp' || currentView === 'calc');
 
   const closeNav = () => {
     setNavOpen(false);
@@ -48,8 +56,8 @@ export const AppContent: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!showNav) setNavOpen(false);
-  }, [showNav]);
+    if (!hasSidebar) setNavOpen(false);
+  }, [hasSidebar]);
 
   // Scroll reveal observer matching app.js
   useEffect(() => {
@@ -83,10 +91,14 @@ export const AppContent: React.FC = () => {
 
   return (
     <div className="shell">
-      {showNav && <Sidebar open={navOpen} onClose={closeNav} />}
+      {hasSidebar && <Sidebar open={navOpen} onClose={closeNav} />}
 
       <div className="shell-main">
-        <Header navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
+        <Header
+          navOpen={navOpen}
+          onToggleNav={() => setNavOpen((v) => !v)}
+          showNav={hasSidebar}
+        />
 
         <main id="mainContent">
         {isBooting ? (
@@ -153,6 +165,40 @@ export const AppContent: React.FC = () => {
           <LoginView />
         ) : (
           <div id="appView">
+            <div
+              className={`view-topbar${currentView === 'home' ? ' view-topbar--home' : ''}${hasSidebar ? ' view-topbar--with-sidebar' : ''}`}
+            >
+              {currentView !== 'home' ? (
+                <button
+                  type="button"
+                  id="homeReturnBtn"
+                  className="home-return-btn"
+                  onClick={() => setView('home')}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M4 11.2 12 4l8 7.2V20a1 1 0 0 1-1 1h-4.5v-5.8h-5V21H5a1 1 0 0 1-1-1v-8.8Z" />
+                  </svg>
+                  Home
+                </button>
+              ) : (
+                <span className="view-topbar-spacer" />
+              )}
+              {!hasSidebar && (
+                <div className="view-topbar-theme">
+                  <ThemeToggle compact />
+                </div>
+              )}
+            </div>
+
             <div className="sub">
               <span
                 className={`dot${isOnline ? ' live' : ' err'}`}

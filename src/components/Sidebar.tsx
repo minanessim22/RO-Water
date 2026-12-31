@@ -39,7 +39,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   const {
     role,
     canWrite,
-    hasTs,
     currentView,
     userName,
     userEmail,
@@ -48,8 +47,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
     signOut,
     discardQueue,
     pendingCount,
-    openHistoryModal,
-    openExcelModal,
     openLimitsModal,
     activeModal,
   } = useApp();
@@ -154,14 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
 
         <div className="side-scroll">
           <div className="side-group">
-            <span className="side-label">Operations</span>
-            <NavItem
-              id="navHomeBtn"
-              icon="🏠"
-              label="Home"
-              active={currentView === 'home'}
-              onClick={() => go(() => setView('home'))}
-            />
+            <span className="side-label">Water Station</span>
             <NavItem
               id="navWaterBtn"
               icon="💧"
@@ -170,27 +160,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
               onClick={() => go(() => setView('main'))}
             />
             <NavItem
-              id="navStatsBtn"
-              icon="📈"
-              label="Analytics"
-              active={currentView === 'stats'}
-              onClick={() => go(() => setView('stats'))}
-            />
-            <NavItem
-              id="navProdBtn"
-              icon="🏭"
-              label="Daily Production"
-              active={currentView === 'prod'}
-              onClick={() => go(() => setView('prod'))}
-            />
-          </div>
-
-          <div className="side-group">
-            <span className="side-label">Measurements</span>
-            <NavItem
               id="navSampBtn"
-              icon="💧"
-              label="Line sample"
+              icon="🧪"
+              label="Line Sample"
               active={currentView === 'samp'}
               onClick={() => go(() => setView('samp'))}
             />
@@ -203,40 +175,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
                 onClick={() => go(() => setView('calc'))}
               />
             )}
-          </div>
-
-          <div className="side-group">
-            <span className="side-label">Reports</span>
-            <NavItem id="navHistBtn" icon="🕒" label="History" onClick={() => go(openHistoryModal)} />
-            <NavItem id="navXlBtn" icon="📊" label="Export Excel" onClick={() => go(openExcelModal)} />
             {canWrite && (
-              <NavItem id="navLimBtn" icon="⚙️" label="TDS limits" onClick={() => go(openLimitsModal)} />
+              <NavItem
+                id="navLimBtn"
+                icon="⚙️"
+                label="TDS Limits"
+                active={activeModal === 'limits'}
+                onClick={() => go(openLimitsModal)}
+              />
             )}
           </div>
-
-          <div className="side-group">
-            <span className="side-label">Documents</span>
-            <NavItem
-              id="navFormsBtn"
-              icon="📄"
-              label="Forms & Documents"
-              active={currentView === 'forms'}
-              onClick={() => go(() => setView('forms'))}
-            />
-          </div>
-
-          {hasTs && (
-            <div className="side-group">
-              <span className="side-label">Work</span>
-              <NavItem
-                id="navTsBtn"
-                icon="⏱"
-                label="My Timesheet"
-                active={currentView === 'time'}
-                onClick={() => go(() => setView('time'))}
-              />
-            </div>
-          )}
         </div>
 
         <div className="side-foot">

@@ -5,6 +5,8 @@ import { ThemeToggle } from './ThemeToggle.tsx';
 export interface HeaderProps {
   navOpen: boolean;
   onToggleNav: () => void;
+  /** The hamburger only renders for views that actually own a sidebar. */
+  showNav?: boolean;
 }
 
 /**
@@ -13,7 +15,7 @@ export interface HeaderProps {
  * sidebar is always visible). The bar still hides on downward scroll like the
  * legacy app, and never hides while the drawer or a modal is open.
  */
-export const Header: React.FC<HeaderProps> = ({ navOpen, onToggleNav }) => {
+export const Header: React.FC<HeaderProps> = ({ navOpen, onToggleNav, showNav = true }) => {
   const { activeModal } = useApp();
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
 
@@ -47,19 +49,21 @@ export const Header: React.FC<HeaderProps> = ({ navOpen, onToggleNav }) => {
       role="banner"
       id="appHeader"
     >
-      <button
-        type="button"
-        className="hamburger"
-        id="navToggle"
-        aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
-        aria-expanded={navOpen}
-        aria-controls="sideNav"
-        onClick={onToggleNav}
-      >
-        <span />
-        <span />
-        <span />
-      </button>
+      {showNav && (
+        <button
+          type="button"
+          className="hamburger"
+          id="navToggle"
+          aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
+          aria-expanded={navOpen}
+          aria-controls="sideNav"
+          onClick={onToggleNav}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+      )}
 
       <div className="brand">
         <svg viewBox="0 0 48 48" aria-hidden="true">
