@@ -8,6 +8,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Factory operations home**: the app now opens on a polished **Home** view
+  after sign-in (`view = 'home'`) with a water-inspired hero showing the user's
+  name, Cairo date, access level and offline status. A bento grid links the five
+  main workspaces — **Water Station** (featured, with today's shift-log entry
+  count), **Daily Production**, **Analysis**, **Forms & Documents** and
+  **My Timesheet** — plus quick shortcuts for Line sample, Blend calculator,
+  History, Export Excel and TDS limits. The sidebar gains **Home** while the
+  existing overview becomes its own **Water Station** destination; My Timesheet
+  stays visible but locked for accounts without access and editor-only shortcuts
+  are hidden for viewers. Includes light/dark styling and a one-column phone
+  layout; verified by 23 headless-Chrome checks (0 console issues) and the
+  existing Forms browser suite.
 - Analytics **Average Transfer Time** card: weighted minutes per ton (sum of
   transfer minutes ÷ sum of tons), same-day End → next Start gap mean and median,
   completed-transfer count, total litres and total minutes for the selected range,
