@@ -59,6 +59,20 @@ export async function listFormDocs(formCode: string): Promise<FormDocRow[]> {
   return Array.isArray(rows) ? rows : [];
 }
 
+/**
+ * Newest saved documents across every form and department. Used by the
+ * Forms & Documents register (search + multi-filter); callers should not
+ * assume the list fits any particular form. Capped at 1,000 rows to stay
+ * within PostgREST's default response limit.
+ */
+export async function listAllFormDocs(): Promise<FormDocRow[]> {
+  const rows = await supabase.api<FormDocRow[]>(
+    'GET',
+    'form_documents?select=*&order=updated_at.desc&limit=1000'
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
 export async function saveFormDoc(input: SaveFormDocInput): Promise<FormDocRow> {
   const body = {
     form_code: input.form_code,

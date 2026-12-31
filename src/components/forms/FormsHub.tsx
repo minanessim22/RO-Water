@@ -9,6 +9,7 @@ import {
 } from '../../domain/formRegistry.ts';
 import { RulesList } from './CycleGuide.tsx';
 import { Icon } from './FormIcons.tsx';
+import { SavedDocsRegister } from './SavedDocsRegister.tsx';
 
 interface FormsHubProps {
   canWrite: boolean;
@@ -102,6 +103,8 @@ export const FormsHub: React.FC<FormsHubProps> = ({ canWrite, onOpenDept }) => (
         })}
       </div>
     </section>
+
+    <SavedDocsRegister />
 
     <section className="fm-guide fm-guide--rules" aria-labelledby="fm-guide-title">
       <div className="fm-section-head">

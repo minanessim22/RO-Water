@@ -3078,3 +3078,82 @@ button.sec.hist-mini {
 .card.login {
   margin: 0 auto 0.85rem;
 }
+
+/* ============================================================================
+   Top bar for the sidebar-free Home launcher and the Home return control
+   used by every other top-level module. Water Station keeps its compact rail;
+   the top-bar theme switch appears only where the rail (and its own toggle)
+   is absent. On phones the sticky Header already carries brand + theme, so
+   only the Home return button remains.
+   ========================================================================== */
+.view-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.35rem;
+  margin: 0 0 0.55rem;
+}
+.view-topbar--home {
+  justify-content: flex-end;
+}
+.view-topbar-spacer {
+  flex: 1 1 auto;
+}
+.home-return-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.82rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  color: var(--text-secondary);
+  font: 600 0.78rem/1.4 Inter, 'Cairo', system-ui, sans-serif;
+  box-shadow: var(--elev-card);
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease),
+    border-color 160ms var(--ease),
+    background-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+.home-return-btn svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.home-return-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+.home-return-btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+.view-topbar-theme {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.view-topbar-theme .theme-toggle.is-compact {
+  width: 2.35rem;
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  height: 2.35rem;
+}
+@media (max-width: 899px) {
+  .view-topbar {
+    min-height: 2.25rem;
+    margin-bottom: 0.35rem;
+  }
+  .view-topbar--home {
+    display: none;
+  }
+  .view-topbar-theme {
+    display: none;
+  }
+}

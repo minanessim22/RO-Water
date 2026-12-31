@@ -21,6 +21,7 @@ import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../offline/form
 import { useApp } from '../../store/AppContext.tsx';
 import { FormSheet } from './FormSheet.tsx';
 import { Icon } from './FormIcons.tsx';
+import { SavedDocsRegister } from './SavedDocsRegister.tsx';
 
 interface FormWorkspaceProps {
   def: FormDef;
@@ -255,7 +256,12 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
       setSaveError('');
       setConflict(false);
       setNotice('');
-      const sentData = cur.data;
+      // Persist the complete canonical form shape (fields, rows, choices,
+      // notes, signatures and F-13 tags) so nothing filled on the paper can be
+      // dropped by a partial payload. `rawData` keeps the local dirty-check
+      // identity; the server row is re-normalized when it returns.
+      const rawData = cur.data;
+      const sentData = normalizeFormData(def, rawData);
       try {
         const meta = docMeta(def, sentData);
         const row = await saveFormDoc({
@@ -269,7 +275,7 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
           data: sentData,
         });
         const normalized = normalizeFormData(def, row.data);
-        const unchanged = currentRef.current.data === sentData;
+        const unchanged = currentRef.current.data === rawData;
         setDocs((prev) => {
           const rest = prev.filter((r) => r.id !== row.id);
           return [row, ...rest]
@@ -738,6 +744,17 @@ export const FormWorkspace: React.FC<FormWorkspaceProps> = ({ def, dept, canWrit
             )}
         </>
       )}
+
+      <SavedDocsRegister
+        docs={docs}
+        loading={loadingDocs}
+        error={docsError}
+        onRetry={() => {
+          void refreshDocs();
+        }}
+        scopeFormCode={def.code}
+        embedded
+      />
 
       {!loadingDocs && canWrite && label && (
         <span className="fm-sr-only">رقم المستند الحالي: {label}</span>

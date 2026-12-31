@@ -8,18 +8,32 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Factory operations home**: the app now opens on a polished **Home** view
-  after sign-in (`view = 'home'`) with a water-inspired hero showing the user's
-  name, Cairo date, access level and offline status. A bento grid links the five
-  main workspaces — **Water Station** (featured, with today's shift-log entry
-  count), **Daily Production**, **Analysis**, **Forms & Documents** and
-  **My Timesheet** — plus quick shortcuts for Line sample, Blend calculator,
-  History, Export Excel and TDS limits. The sidebar gains **Home** while the
-  existing overview becomes its own **Water Station** destination; My Timesheet
-  stays visible but locked for accounts without access and editor-only shortcuts
-  are hidden for viewers. Includes light/dark styling and a one-column phone
-  layout; verified by 23 headless-Chrome checks (0 console issues) and the
-  existing Forms browser suite.
+- **Factory operations home, sidebar-free**: the app opens on a polished
+  **Home** view after sign-in (`view = 'home'`) with a water-inspired hero
+  showing the user's name, Cairo date, access level and offline status. A bento
+  grid links the five main workspaces — **Water Station** (featured, with
+  today's shift-log entry count), **Daily Production**, **Analysis**,
+  **Forms & Documents** and **My Timesheet** — plus quick shortcuts for
+  Line Sample, Blend calculator, History, Export Excel and TDS Limits.
+  Home has **no sidebar**. The rail is reserved for the Water Station workspace
+  and lists only **Water Station**, **Line Sample**, **Blend calculator** and
+  **TDS Limits** (editor-only tools hidden for viewers); every other view uses
+  a top-bar **Home** return control, with a top-bar theme switch where no rail
+  exists. My Timesheet stays visible but locked for accounts without access.
+  Includes light/dark styling and a one-column phone layout; verified by
+  **25 headless-Chrome checks** (0 console issues).
+- **Saved-documents register + complete form save**: saving a form now sends
+  the complete canonical `FormData` payload (`fields`, all table rows,
+  `choices`, `notes`, `sigs`, and F-13 `tags`). A **Saved documents** register
+  appears on the Forms & Documents hub and under each paper workspace, updating
+  immediately after Save. It provides a search button (Arabic-normalised across
+  every field/table cell/choice/note/signature/tag and metadata), a multi-select
+  filter panel (forms + departments) with an inclusive document-date range,
+  refresh/empty/error states, and an expandable **عرض الكل** view showing every
+  value on the saved paper. Backed by new helpers in `src/domain/formRecords.ts`
+  with **5 new domain tests** (suite: **235 tests / 37 suites**). Expanded
+  headless-Chrome Forms QA passed **48 checks** with 0 console issues; all five
+  tested PDFs remain one A4 page each.
 - Analytics **Average Transfer Time** card: weighted minutes per ton (sum of
   transfer minutes ÷ sum of tons), same-day End → next Start gap mean and median,
   completed-transfer count, total litres and total minutes for the selected range,
@@ -29,7 +43,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `from` / `to` date inputs. Incomplete or invalid input is ignored; the view keeps
   its previous fixed range and the domain falls back to the default 14-day window.
 - **Department forms & documents centre** built from
-  `Panorama_Warehouse_Forms.docx`: sidebar destination **Forms & Documents**
+  `Panorama_Warehouse_Forms.docx`: **Forms & Documents** destination on Home
   (`view` = `forms`), an F-00 guide with the four document cycles and five fixed
   rules (clickable steps), and six department pages (Quality, Warehouse,
   Purchasing, Production, Sales, Finance & Approval) derived from form ownership
@@ -54,7 +68,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Department-forms tests: 26 domain/registry tests plus 2 in-memory draft tests
   (including one that makes every `localStorage` call throw).
 - **Forms refinements — guides, English name, pickers and phone layout**: the
-  sidebar, hub title, eyebrow and breadcrumbs now use **Forms & Documents**.
+  hub title, eyebrow and breadcrumbs now use **Forms & Documents**.
   Each F-00 cycle guide moved from the hub to the department page(s) taking part
   in it via `cyclesForDepartment()` — Warehouse 4, Quality 3, Production 2,
   Purchasing 1, Sales 1, Finance 0 — preserving the original cycle numbers and
@@ -70,9 +84,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   remains A4.
 - Forms refinement tests and QA: 4 new domain tests (cycle→department mapping,
   date/time picker helpers, canonicalisation of legacy ISO values and the new
-  date/time defaults); the suite now has **230 tests** in **35 suites**
-  (typecheck, build and full suite verified). Headless-Chrome QA with mocked
-  Supabase passed **40 checks**, covering guide placement, the English section
+  date/time defaults); the suite then had **230 tests** in **35 suites**
+  (typecheck, build and full suite verified at that point). Headless-Chrome QA
+  with mocked Supabase passed **40 checks** then, covering guide placement, the English section
   name, native picker defaults and saved values, a date picked through the native
   input and saved, phone-width F-04/F-13/F-10 layouts with inner table scrolling,
   viewer read-only mode, print media and one-page A4 PDFs for F-02/F-04/F-10/F-13/F-17.
