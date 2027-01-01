@@ -195,7 +195,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (v === 'inventory' && !session) v = 'home';
       if (v === 'admin' && !isAdmin) v = 'home';
       setViewRaw(v);
-      // Choosing "النماذج والمستندات" again (even while already there) returns
+  // Choosing "Forms & Documents" again (even while already there) returns
       // to the documents hub instead of leaving a form editor open.
       if (v === 'forms') setFormsEpoch((n) => n + 1);
     },

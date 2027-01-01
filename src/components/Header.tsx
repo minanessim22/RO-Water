@@ -78,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({ navOpen, onToggleNav, showNav = 
           />
         </svg>
         <div>
-          <h1 dir="rtl">محطة مصنع بانوراما</h1>
+          <h1>Panorama Factory Station</h1>
           <div className="sub2">Panorama Factory Station · Shift Log</div>
         </div>
       </div>

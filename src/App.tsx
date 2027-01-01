@@ -272,7 +272,7 @@ export const AppContent: React.FC = () => {
                   <EntryForm />
                   <LogList />
                   <div className="foot">
-                    محطة مصنع بانوراما · Panorama Factory Station
+                    Panorama Factory Station
                   </div>
                 </div>
               </div>

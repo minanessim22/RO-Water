@@ -571,9 +571,6 @@ export const InventoryView: React.FC = () => {
           <span className="inv-eyebrow">
             <span className="inv-eyebrow-dot" aria-hidden="true" />
             Inventory &amp; traceability
-            <span className="inv-eyebrow-ar" lang="ar" dir="rtl">
-              المخزون والتتبع
-            </span>
           </span>
           <h1>Every batch, every movement, fully traceable.</h1>
           <p className="inv-hero-lead">

@@ -8,6 +8,32 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **English interface everywhere except Forms & Documents**:
+  - The public batch trace page (`/?trace=<code>`) is now **English LTR**:
+    status labels, expiry hints, dates, batch/quantity meta, warehouse, staff
+    mode badge, movement timeline (English movement labels), actions
+    (**Record movement**, **Print label**, **Open in Inventory**), locked
+    staff section, not-found / loading / error+retry states, footer, document
+    title and aria labels. The hero shows the English product name when set
+    (Arabic name as data fallback) and the warehouse's English name when
+    available; trace CSS uses Inter-first typography and LTR layout.
+  - App chrome in English: browser title and PWA manifest name
+    (`Panorama Factory Station — Shift Log`), Water Station header and footer
+    (`Panorama Factory Station`), the Inventory eyebrow no longer shows an
+    Arabic subtitle, and inventory Arabic-name placeholders are now English
+    hints. (The rest of the app was already English.)
+  - **Forms & Documents stays Arabic and unchanged**: hub, department pages,
+    form sheets, saved-documents register, printed forms and form exports.
+  - **Supabase migration** `20270101134329_public_trace_english_warehouse.sql`
+    updates `get_public_batch_trace` to return the warehouse's English name
+    when available (falling back to Arabic); the returned keys and the public
+    whitelist are unchanged.
+  - **Tests/QA** — typecheck OK; **282 tests / 50 suites**. Trace QA was
+    updated for English/LTR and passed **22/22** (public view, hidden
+    internals, expired/unknown/empty/error+retry, phone + dark, staff timeline
+    with English labels, QR decode, quick movement, open in Inventory, viewer
+    read-only, 0 console issues); regressions: QR 24/24, Inventory 48/48,
+    Home 26/26, Admin 85/85, Forms 48/48 (Arabic documents).
 - **Administrator user management, audit log and per-warehouse inventory**:
   - **Add / delete users** on Users & access (Team access tab): an **Add user**
     dialog takes e-mail, password (8–72 characters), role (default Pending)
