@@ -30,7 +30,7 @@ import type {
   InventoryWarehouse,
   StockStatusFilter,
 } from '../../domain/inventory.ts';
-import { fetchInventory } from '../../api/inventory.ts';
+import { deleteMovement, fetchInventory } from '../../api/inventory.ts';
 import type { InventorySnapshot } from '../../api/inventory.ts';
 import { InvIcon } from './icons.tsx';
 import type { InvIconName } from './icons.tsx';
@@ -40,6 +40,7 @@ import {
   ItemDialog,
   LabelDialog,
   MovementDialog,
+  MovementEditDialog,
   WarehouseDialog,
 } from './InventoryDialogs.tsx';
 import type { SavedOutcome } from './InventoryDialogs.tsx';
@@ -52,6 +53,7 @@ type DialogState =
   | { type: 'warehouse'; warehouse: InventoryWarehouse | null }
   | { type: 'batch'; batch: InventoryBatch }
   | { type: 'movement'; batchId?: string }
+  | { type: 'movement-edit'; movement: InventoryMovement }
   | { type: 'label'; batch: InventoryBatch }
   | null;
 
@@ -306,7 +308,7 @@ const BatchTracePanel: React.FC<{
  * hidden for viewers and the database enforces editor-only writes as well.
  */
 export const InventoryView: React.FC = () => {
-  const { canWrite, role } = useApp();
+  const { canWrite, isAdmin, role } = useApp();
   const today = useMemo(() => dateISO(Date.now()), []);
 
   const [data, setData] = useState<InventorySnapshot | null>(null);
@@ -321,6 +323,8 @@ export const InventoryView: React.FC = () => {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [pendingBatchLink, setPendingBatchLink] = useState<string | null>(null);
+  const [pendingDeleteMovementId, setPendingDeleteMovementId] = useState<string | null>(null);
+  const [deletingMovementId, setDeletingMovementId] = useState<string | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
@@ -492,6 +496,33 @@ export const InventoryView: React.FC = () => {
   };
 
   const openMovement = () => setDialog({ type: 'movement', batchId: selectedBatch?.id });
+
+  const handleDeleteMovement = async (movement: InventoryMovement) => {
+    if (deletingMovementId) return;
+    if (pendingDeleteMovementId !== movement.id) {
+      setPendingDeleteMovementId(movement.id);
+      setNotice(null);
+      return;
+    }
+    setPendingDeleteMovementId(null);
+    setDeletingMovementId(movement.id);
+    try {
+      await deleteMovement(movement.id);
+      const batch = movements.find((entry) => entry.id === movement.id)?.batch_id;
+      setNotice({
+        tone: 'ok',
+        text: `Movement deleted. The batch balance was recalculated from the remaining ledger.${
+          batch ? ` (${batches.find((b) => b.id === batch)?.batch_no ?? ''})` : ''
+        }`,
+      });
+      if (batch) setSelectedBatchId(batch);
+      await load(true);
+    } catch (error) {
+      setNotice({ tone: 'error', text: inventoryErrorMessage(error) });
+    } finally {
+      setDeletingMovementId(null);
+    }
+  };
 
   return (
     <div className="inv-page">
@@ -908,8 +939,17 @@ export const InventoryView: React.FC = () => {
                       <span className="inv-count">{visibleMovements.length}</span>
                     </div>
                     <div className="inv-ledger-note">
-                      <InvIcon name="lock" />
-                      Append-only · no edit or delete
+                      {isAdmin ? (
+                        <>
+                          <InvIcon name="edit" />
+                          Admin override · balance recalculated from the ledger
+                        </>
+                      ) : (
+                        <>
+                          <InvIcon name="lock" />
+                          Append-only · no edit or delete
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -962,6 +1002,11 @@ export const InventoryView: React.FC = () => {
                             <th scope="col">Reference</th>
                             <th scope="col">Recorded by</th>
                             <th scope="col">Note</th>
+                            {isAdmin && (
+                              <th scope="col" className="inv-action-cell">
+                                <span className="inv-sr">Actions</span>
+                              </th>
+                            )}
                           </tr>
                         </thead>
                         <tbody>
@@ -1033,6 +1078,42 @@ export const InventoryView: React.FC = () => {
                                     <span className="inv-dash">—</span>
                                   )}
                                 </td>
+                                {isAdmin && (
+                                  <td className="inv-action-cell">
+                                    <div className="inv-row-actions">
+                                      <button
+                                        type="button"
+                                        className="inv-trace-btn"
+                                        onClick={() => {
+                                          setPendingDeleteMovementId(null);
+                                          setDialog({ type: 'movement-edit', movement });
+                                        }}
+                                        aria-label={`Edit movement ${meta.en} of batch ${batch?.batch_no ?? ''}`}
+                                      >
+                                        <InvIcon name="edit" />
+                                        <span>Edit</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className={`inv-trace-btn${
+                                          pendingDeleteMovementId === movement.id ? ' is-danger' : ''
+                                        }`}
+                                        onClick={() => void handleDeleteMovement(movement)}
+                                        disabled={deletingMovementId === movement.id}
+                                        aria-label={`Delete movement ${meta.en} of batch ${batch?.batch_no ?? ''}`}
+                                      >
+                                        <InvIcon name="close" />
+                                        <span>
+                                          {deletingMovementId === movement.id
+                                            ? 'Deleting…'
+                                            : pendingDeleteMovementId === movement.id
+                                              ? 'Confirm delete'
+                                              : 'Delete'}
+                                        </span>
+                                      </button>
+                                    </div>
+                                  </td>
+                                )}
                               </tr>
                             );
                           })}
@@ -1345,6 +1426,9 @@ export const InventoryView: React.FC = () => {
           batch={dialog.batch}
           item={itemById.get(dialog.batch.item_id)}
           warehouse={warehouseById.get(dialog.batch.warehouse_id)}
+          isAdmin={isAdmin}
+          items={items}
+          warehouses={warehouses}
           onClose={() => setDialog(null)}
           onSaved={handleSaved}
         />
@@ -1355,6 +1439,17 @@ export const InventoryView: React.FC = () => {
           items={items}
           warehouses={warehouses}
           initialBatchId={dialog.batchId}
+          onClose={() => setDialog(null)}
+          onSaved={handleSaved}
+        />
+      )}
+      {dialog?.type === 'movement-edit' && (
+        <MovementEditDialog
+          movement={dialog.movement}
+          batch={batches.find((entry) => entry.id === dialog.movement.batch_id)}
+          item={itemById.get(
+            batches.find((entry) => entry.id === dialog.movement.batch_id)?.item_id ?? ''
+          )}
           onClose={() => setDialog(null)}
           onSaved={handleSaved}
         />

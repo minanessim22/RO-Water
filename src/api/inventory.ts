@@ -7,7 +7,10 @@
  * only ways to change stock are:
  *   - createMovement() on an existing batch;
  *   - createBatchWithMovement() (one atomic RPC: new batch + first movement).
- * Ledger rows are append-only (no update/delete helpers, and RLS allows none).
+ * Ledger rows are append-only for editors and viewers (RLS allows none).
+ * Administrators may override a movement (update/delete) or correct a batch's
+ * item, warehouse and batch number; the database keeps the balance derived
+ * from the whole ledger and rejects a negative result.
  */
 import { supabase } from './supabase.ts';
 import { num } from '../domain/inventory.ts';
@@ -293,22 +296,30 @@ export interface BatchDetailsInput {
   expiry_date: string;
   qc_ref: string;
   notes: string;
+  /** Administrator corrections to the batch identity (all optional). */
+  item_id?: string;
+  warehouse_id?: string;
+  batch_no?: string;
 }
 
 export async function updateBatchDetails(
   id: string,
   input: BatchDetailsInput
 ): Promise<InventoryBatch | null> {
+  const body: Row = {
+    status: input.status,
+    production_date: strOrNull(input.production_date),
+    expiry_date: strOrNull(input.expiry_date),
+    qc_ref: strOrNull(input.qc_ref),
+    notes: strOrNull(input.notes),
+  };
+  if (input.item_id !== undefined) body.item_id = input.item_id;
+  if (input.warehouse_id !== undefined) body.warehouse_id = input.warehouse_id;
+  if (input.batch_no !== undefined) body.batch_no = input.batch_no.trim().toUpperCase();
   const rows = await supabase.api<Row[]>(
     'PATCH',
     `inventory_batches?id=eq.${encodeURIComponent(id)}`,
-    {
-      status: input.status,
-      production_date: strOrNull(input.production_date),
-      expiry_date: strOrNull(input.expiry_date),
-      qc_ref: strOrNull(input.qc_ref),
-      notes: strOrNull(input.notes),
-    },
+    body,
     true,
     REP
   );
@@ -316,7 +327,7 @@ export async function updateBatchDetails(
 }
 
 // ---------------------------------------------------------------------------
-// Movements — append-only ledger
+// Movements — append-only ledger (administrator override helpers at the end)
 // ---------------------------------------------------------------------------
 
 export interface MovementInput {
@@ -342,6 +353,51 @@ export async function createMovement(input: MovementInput): Promise<InventoryMov
     REP
   );
   return rows && rows[0] ? mapMovement(rows[0]) : null;
+}
+
+export interface MovementUpdateInput {
+  kind: MovementKind;
+  qty: number;
+  ref_no: string;
+  note: string;
+}
+
+/**
+ * Administrator override: edit one ledger movement. The database trigger
+ * recalculates the batch balance from all movements and rejects a negative
+ * result (INVENTORY_BALANCE_WOULD_BE_NEGATIVE). `moved_at` and the original
+ * author stamp are preserved.
+ */
+export async function updateMovement(
+  id: string,
+  input: MovementUpdateInput
+): Promise<InventoryMovement | null> {
+  const rows = await supabase.api<Row[]>(
+    'PATCH',
+    `inventory_movements?id=eq.${encodeURIComponent(id)}`,
+    {
+      kind: input.kind,
+      qty: input.qty,
+      ref_no: strOrNull(input.ref_no),
+      note: strOrNull(input.note),
+    },
+    true,
+    REP
+  );
+  if (!rows || !rows[0]) throw new Error('movement_update_failed');
+  return mapMovement(rows[0]);
+}
+
+/** Administrator override: delete one ledger movement (balance is recalculated). */
+export async function deleteMovement(id: string): Promise<void> {
+  const rows = await supabase.api<Row[]>(
+    'DELETE',
+    `inventory_movements?id=eq.${encodeURIComponent(id)}`,
+    undefined,
+    true,
+    REP
+  );
+  if (!rows || !rows[0]) throw new Error('movement_delete_failed');
 }
 
 export interface NewBatchMovementInput {

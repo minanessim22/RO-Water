@@ -1,0 +1,892 @@
+/* ============================================================================
+   Administrator — Users & access workspace
+   Uses the shared Clean Light / dark tokens so both themes follow the app.
+   ========================================================================== */
+
+.adm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 0.4rem;
+  animation: fadeUp var(--dur) var(--ease) both;
+}
+
+.adm-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.2rem;
+  padding: 1.25rem 1.35rem 1.3rem;
+  border: 1px solid color-mix(in srgb, var(--primary-accent) 22%, var(--border-subtle));
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(440px 280px at 94% 0%, color-mix(in srgb, #5ed4dc 24%, transparent), transparent 68%),
+    radial-gradient(380px 250px at 0% 100%, color-mix(in srgb, #3c7fa6 12%, transparent), transparent 72%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--surface-2) 94%, #d9f5f6) 0%,
+      var(--surface-2) 52%,
+      color-mix(in srgb, var(--surface-2) 88%, var(--primary-accent) 7%) 100%
+    );
+  box-shadow:
+    0 28px 54px -42px color-mix(in srgb, var(--primary-accent) 52%, transparent),
+    var(--elev-card);
+}
+
+.adm-hero-copy {
+  flex: 1 1 340px;
+  min-width: 0;
+  max-width: 60rem;
+}
+
+.adm-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--primary-accent) 20%, var(--border-subtle));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 68%, transparent);
+  color: color-mix(in srgb, var(--primary-accent) 82%, var(--text-primary));
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.adm-eyebrow-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--primary-accent);
+  box-shadow: 0 0 0 0.15rem color-mix(in srgb, var(--primary-accent) 18%, transparent);
+}
+
+.adm-hero h1 {
+  margin: 0.55rem 0 0;
+  color: var(--text-primary);
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+}
+
+.adm-hero p {
+  margin: 0.5rem 0 0;
+  max-width: 66ch;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.7;
+}
+
+.adm-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: none;
+}
+
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.78rem;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+.adm-btn .inv-ico {
+  width: 0.98rem;
+  height: 0.98rem;
+}
+
+.adm-btn:hover:not(:disabled) {
+  background: var(--surface-hi);
+  border-color: var(--border-strong);
+}
+
+.adm-btn:focus-visible,
+.adm-select:focus-visible,
+.adm-search input:focus-visible,
+.adm-check input:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.adm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.adm-btn--primary {
+  border-color: transparent;
+  background: var(--primary-btn);
+  color: var(--text-on-primary);
+}
+
+.adm-btn--primary:hover:not(:disabled) {
+  background: var(--primary-btn-hover);
+  border-color: transparent;
+}
+
+.adm-btn--ghost {
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+}
+
+.adm-btn--sm {
+  min-height: 2rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.7rem;
+  border-radius: 0.65rem;
+}
+
+.adm-spin {
+  animation: admSpin 0.8s linear infinite;
+}
+
+@keyframes admSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------ notices ----------------------------------- */
+.adm-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.62rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.85rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.adm-notice > .inv-ico {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.14rem;
+}
+
+.adm-notice > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-notice--ok {
+  background: var(--ok-fill);
+  color: var(--ok-text);
+  border-color: color-mix(in srgb, var(--ok-text) 22%, transparent);
+}
+
+.adm-notice--error {
+  background: var(--bad-fill);
+  color: var(--bad-text);
+  border-color: color-mix(in srgb, var(--bad-text) 24%, transparent);
+}
+
+.adm-notice-close {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.adm-notice-close:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.adm-notice-close .inv-ico {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* --------------------------------- cards ---------------------------------- */
+.adm-card {
+  min-width: 0;
+  padding: 0.9rem 0.95rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.1rem;
+  background: var(--surface-2);
+  box-shadow: var(--elev-card);
+}
+
+.adm-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.adm-kpi {
+  --adm-tone: var(--primary-accent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.8rem 0.9rem 0.78rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  background: var(--surface-2);
+  box-shadow: var(--elev-card);
+}
+
+.adm-kpi::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -40px;
+  top: -52px;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--adm-tone) 18%, transparent), transparent 70%);
+}
+
+.adm-kpi--blue {
+  --adm-tone: #3f66c4;
+}
+
+.adm-kpi--amber {
+  --adm-tone: #b07c1e;
+}
+
+.adm-kpi--rose {
+  --adm-tone: #b85555;
+}
+
+.adm-kpi-label {
+  color: var(--text-tertiary);
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+}
+
+.adm-kpi-value {
+  margin-top: 0.3rem;
+  color: var(--text-primary);
+  font-family: 'Inter', 'Cairo', sans-serif;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-kpi-hint {
+  margin-top: 0.32rem;
+  color: var(--text-tertiary);
+  font-size: 0.6rem;
+  line-height: 1.45;
+}
+
+/* -------------------------------- toolbar --------------------------------- */
+.adm-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  margin-bottom: 0.7rem;
+}
+
+.adm-toolbar > div:first-child {
+  min-width: 0;
+  flex: 1 1 300px;
+}
+
+.adm-toolbar h2 {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.adm-toolbar p {
+  margin: 0.25rem 0 0;
+  max-width: 70ch;
+  color: var(--text-tertiary);
+  font-size: 0.68rem;
+  line-height: 1.6;
+}
+
+.adm-search {
+  position: relative;
+  flex: 0 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.adm-search > .inv-ico {
+  position: absolute;
+  inset-inline-start: 0.68rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.adm-search input {
+  width: 100%;
+  height: 2.35rem;
+  min-height: 0;
+  margin: 0;
+  padding-inline: 2.05rem 2.2rem;
+  border: 1px solid var(--border-input);
+  border-radius: 0.75rem;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  box-shadow: none;
+  appearance: none;
+}
+
+.adm-search input::-webkit-search-cancel-button {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.adm-search input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 0.8;
+}
+
+.adm-search input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-accent) 17%, transparent);
+}
+
+.adm-search-clear {
+  position: absolute;
+  inset-inline-end: 0.4rem;
+  width: 1.65rem;
+  height: 1.65rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.adm-search-clear:hover {
+  background: var(--surface-hi);
+  color: var(--text-primary);
+}
+
+.adm-search-clear .inv-ico {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* --------------------------------- table ---------------------------------- */
+.adm-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.9rem;
+  background: var(--surface-2);
+}
+
+.adm-table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+
+.adm-table thead th {
+  padding: 0.58rem 0.68rem;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-tertiary);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.adm-table tbody td {
+  padding: 0.6rem 0.68rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  vertical-align: middle;
+  line-height: 1.45;
+}
+
+.adm-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.adm-table tbody tr.is-self td {
+  background: color-mix(in srgb, var(--surface-hi) 42%, transparent);
+}
+
+.adm-table .adm-actions {
+  width: 1%;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.adm-user {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.adm-avatar {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--primary-accent) 22%, var(--border-subtle));
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--primary-accent) 11%, var(--surface-2));
+  color: color-mix(in srgb, var(--primary-accent) 84%, var(--text-primary));
+  font-family: 'Inter', 'Cairo', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.adm-user-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.adm-user-text b {
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.adm-user-text span {
+  color: var(--text-tertiary);
+  font-size: 0.61rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.adm-select {
+  width: 100%;
+  min-width: 9.5rem;
+  min-height: 2.3rem;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border-input);
+  border-radius: 0.64rem;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.adm-select:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-accent) 17%, transparent);
+}
+
+.adm-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.adm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.3rem;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary-accent);
+  cursor: pointer;
+}
+
+.adm-check.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.adm-check.is-disabled input {
+  cursor: not-allowed;
+}
+
+.adm-sr {
+  position: static;
+  display: inline-block;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* ------------------------- empty / states / guide ------------------------- */
+.adm-empty,
+.adm-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.8rem 1rem;
+  text-align: center;
+}
+
+.adm-state-ico {
+  width: 2.9rem;
+  height: 2.9rem;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.15rem;
+  border-radius: 0.95rem;
+  background: color-mix(in srgb, var(--primary-accent) 11%, var(--surface-2));
+  color: color-mix(in srgb, var(--primary-accent) 82%, var(--text-primary));
+}
+
+.adm-state-ico .inv-ico {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.adm-empty h3,
+.adm-state h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.adm-empty p,
+.adm-state p {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+  line-height: 1.65;
+}
+
+.adm-empty .adm-btn,
+.adm-state .adm-btn {
+  margin-top: 0.45rem;
+}
+
+.adm-spinner {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2.5px solid var(--border-strong);
+  border-top-color: var(--primary-accent);
+  border-radius: 50%;
+  animation: admSpin 0.8s linear infinite;
+}
+
+.adm-guide h2 {
+  margin-bottom: 0.6rem;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.adm-role-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.adm-role-card {
+  --adm-tone: var(--primary-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.62rem 0.68rem;
+  border: 1px solid var(--border-subtle);
+  border-top: 2px solid color-mix(in srgb, var(--adm-tone) 65%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--surface-1) 55%, transparent);
+}
+
+.adm-role-card--blue {
+  --adm-tone: #3f66c4;
+}
+
+.adm-role-card--teal {
+  --adm-tone: #0e7c86;
+}
+
+.adm-role-card--amber {
+  --adm-tone: #b07c1e;
+}
+
+.adm-role-card--gray {
+  --adm-tone: #7a8b93;
+}
+
+.adm-role-tag {
+  color: color-mix(in srgb, var(--adm-tone) 82%, var(--text-primary));
+  font-family: 'Inter', 'Cairo', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.adm-role-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.67rem;
+  line-height: 1.55;
+}
+
+.adm-role-card small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--text-tertiary);
+  font-size: 0.6rem;
+  line-height: 1.55;
+}
+
+/* ------------------------------- responsive ------------------------------- */
+@media (max-width: 1000px) {
+  .adm-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adm-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .adm-page {
+    gap: 0.65rem;
+  }
+
+  .adm-hero {
+    padding: 0.95rem 0.9rem 1rem;
+    border-radius: 1.15rem;
+  }
+
+  .adm-hero h1 {
+    font-size: clamp(1.32rem, 6.4vw, 1.68rem);
+  }
+
+  .adm-hero p {
+    font-size: 0.76rem;
+    line-height: 1.65;
+  }
+
+  .adm-hero-actions {
+    width: 100%;
+  }
+
+  .adm-hero-actions .adm-btn {
+    flex: 1 1 auto;
+  }
+
+  .adm-kpi {
+    padding: 0.68rem 0.72rem 0.66rem;
+    border-radius: 0.9rem;
+  }
+
+  .adm-kpi-value {
+    font-size: 1.42rem;
+  }
+
+  .adm-kpi-hint {
+    font-size: 0.55rem;
+  }
+
+  .adm-card {
+    padding: 0.72rem 0.68rem 0.8rem;
+    border-radius: 0.95rem;
+  }
+
+  .adm-toolbar {
+    align-items: stretch;
+  }
+
+  .adm-search {
+    flex: 1 1 100%;
+  }
+
+  .adm-role-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Phone: each account becomes a card instead of a horizontally scrolling row. */
+  .adm-table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .adm-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .adm-table thead {
+    display: none;
+  }
+
+  .adm-table tbody {
+    display: block;
+  }
+
+  .adm-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 0.6rem;
+    margin-bottom: 0.55rem;
+    padding: 0.72rem 0.68rem 0.78rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.85rem;
+    background: var(--surface-2);
+  }
+
+  .adm-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .adm-table tbody tr.is-self {
+    background: color-mix(in srgb, var(--surface-hi) 42%, var(--surface-2));
+  }
+
+  .adm-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  .adm-table tbody tr.is-self td {
+    background: transparent;
+  }
+
+  .adm-table tbody td:nth-child(1) {
+    grid-column: 1 / -1;
+    padding-bottom: 0.15rem;
+  }
+
+  .adm-table tbody td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .adm-table tbody td:nth-child(2)::before {
+    content: 'Role';
+    display: block;
+    margin-bottom: 0.22rem;
+    color: var(--text-tertiary);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .adm-table tbody td:nth-child(3) {
+    grid-column: 1 / 2;
+    justify-self: start;
+  }
+
+  .adm-table tbody td:nth-child(3)::before {
+    content: 'Timesheet';
+    display: block;
+    margin-bottom: 0.1rem;
+    color: var(--text-tertiary);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .adm-table tbody td:nth-child(3) .adm-check {
+    min-height: 2.1rem;
+  }
+
+  .adm-table .adm-actions {
+    grid-column: 2 / 3;
+    width: auto;
+    align-self: end;
+    justify-self: end;
+    padding-bottom: 0.1rem;
+  }
+
+  .adm-table .adm-select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-spinner,
+  .adm-spin {
+    animation: none;
+  }
+}

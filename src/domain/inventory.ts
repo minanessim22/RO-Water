@@ -444,6 +444,9 @@ export function inventoryErrorMessage(error: unknown): string {
   if (haystack.includes('INVENTORY_INSUFFICIENT_STOCK')) {
     return 'Not enough stock in this batch. Check the on-hand quantity before issuing.';
   }
+  if (haystack.includes('INVENTORY_BALANCE_WOULD_BE_NEGATIVE')) {
+    return 'This change would make the batch balance negative. Adjust or remove later movements first.';
+  }
   if (haystack.includes('INVENTORY_BATCH_NOT_AVAILABLE')) {
     return 'This batch is on hold or blocked. Set its status to Available before issuing stock.';
   }

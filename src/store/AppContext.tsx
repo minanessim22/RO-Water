@@ -8,6 +8,12 @@ import { syncTimesheetQueue } from '../offline/timesheetSync.ts';
 import { dateISO } from '../domain/tz.ts';
 import { emailFromSession, userIdFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
+import {
+  canEditRole,
+  isAdminRole,
+  normalizeAppRole,
+  type AppRole,
+} from '../domain/roles.ts';
 
 export type ViewType =
   | 'home'
@@ -19,6 +25,7 @@ export type ViewType =
   | 'prod'
   | 'forms'
   | 'inventory'
+  | 'admin'
   | 'login';
 
 export type ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm';
@@ -33,7 +40,8 @@ export interface ConfirmState {
 
 export interface AppContextType {
   session: AuthSession | null;
-  role: 'viewer' | 'editor' | null;
+  role: AppRole | null;
+  isAdmin: boolean;
   hasTs: boolean;
   canWrite: boolean;
   userEmail: string;
@@ -121,7 +129,7 @@ function uuid(): string {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSessionState] = useState<AuthSession | null>(() => supabase.loadSession());
-  const [role, setRole] = useState<'viewer' | 'editor' | null>(null);
+  const [role, setRole] = useState<AppRole | null>(null);
   const [hasTs, setHasTs] = useState(false);
   const [currentView, setViewRaw] = useState<ViewType>('home');
   const [formsEpoch, setFormsEpoch] = useState(0);
@@ -162,7 +170,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const pollIntervalRef = useRef<any>(null);
 
-  const canWrite = role === 'editor';
+  const canWrite = canEditRole(role);
+  const isAdmin = isAdminRole(role);
 
   const userEmail = useMemo(() => emailFromSession(session), [session]);
 
@@ -184,12 +193,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (v === 'prod' && !session) v = 'home';
       if (v === 'forms' && !session) v = 'home';
       if (v === 'inventory' && !session) v = 'home';
+      if (v === 'admin' && !isAdmin) v = 'home';
       setViewRaw(v);
       // Choosing "النماذج والمستندات" again (even while already there) returns
       // to the documents hub instead of leaving a form editor open.
       if (v === 'forms') setFormsEpoch((n) => n + 1);
     },
-    [canWrite, session, hasTs]
+    [canWrite, session, hasTs, isAdmin]
   );
 
   const setSelectedDay = useCallback((d: string) => {
@@ -197,16 +207,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedDayState(d);
   }, []);
 
-  const loadRole = useCallback(async (): Promise<{ r: 'viewer' | 'editor' | null; ts: boolean }> => {
+  const loadRole = useCallback(async (): Promise<{ r: AppRole | null; ts: boolean }> => {
     try {
+      // Always filter to the signed-in user's own row. RLS lets administrators
+      // read every user_roles row, so an unfiltered query would otherwise
+      // return somebody else's role first.
+      const current = supabase.getSession();
+      const uid = current ? userIdFromSession(current) : '';
+      if (!uid) return { r: null, ts: false };
+      const filter = `&user_id=eq.${encodeURIComponent(uid)}`;
       let r: any;
       try {
-        r = await supabase.api('GET', 'user_roles?select=role,timesheet');
+        r = await supabase.api('GET', `user_roles?select=role,timesheet${filter}`);
       } catch (e: any) {
         if (e.net) throw e;
-        r = await supabase.api('GET', 'user_roles?select=role');
+        r = await supabase.api('GET', `user_roles?select=role${filter}`);
       }
-      const fetchedRole = r && r[0] ? (r[0].role as 'viewer' | 'editor') : null;
+      const fetchedRole = r && r[0] ? normalizeAppRole(r[0].role) : null;
       const fetchedTs = !!(r && r[0] && r[0].timesheet);
       return { r: fetchedRole, ts: fetchedTs };
     } catch {
@@ -311,7 +328,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLoginRequired(false);
       setViewRaw('home');
       const roleInfo = await loadRole();
-      if (roleInfo.r !== 'viewer' && roleInfo.r !== 'editor') {
+      if (!roleInfo.r) {
         await signOut(
           roleInfo.r
             ? 'Your account has not been approved yet. Please contact the administrator.'
@@ -320,7 +337,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       setRole(roleInfo.r);
-      setHasTs(roleInfo.ts);
+      // Administrators can read/write every timesheet row, so the personal
+      // timesheet module is always available to them.
+      setHasTs(roleInfo.ts || roleInfo.r === 'admin');
       await reload();
       startPoll();
     },
@@ -522,8 +541,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           const cached = OfflineStorage.loadCache();
           if (cached && cached.role) {
-            setRole(cached.role as 'viewer' | 'editor');
-            setHasTs(!!cached.ts);
+            const cachedRole = normalizeAppRole(cached.role);
+            setRole(cachedRole);
+            setHasTs(!!cached.ts || cachedRole === 'admin');
             setServerRows(cached.rows || []);
             setLimits(cached.limits || {});
             setIsOnline(false);
@@ -590,6 +610,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => ({
       session,
       role,
+      isAdmin,
       hasTs,
       canWrite,
       userEmail,
@@ -635,6 +656,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [
       session,
       role,
+      isAdmin,
       hasTs,
       canWrite,
       userEmail,

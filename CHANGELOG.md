@@ -8,6 +8,53 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Administrator role with users & access management and inventory overrides**:
+  a full-access `admin` role for `public.app_role` that inherits every editor
+  permission across all modules.
+  - **Users & access** — a new admin-only Home quick action opens a workspace
+    (view `'admin'`, no sidebar) listing every account with e-mail, role and
+    the timesheet flag. Administrators change a role (Pending / Viewer /
+    Editor / Administrator) or enable/disable timesheet access; changes save
+    via `PATCH public.user_roles` and apply immediately. An admin's own row is
+    shown as **You** and disabled; the last administrator cannot be demoted or
+    deleted (server guard `LAST_ADMIN_REQUIRED`, explained in plain language).
+    Administrators can also read/write every timesheet row.
+  - **Access-aware UI** — the admin role is accepted by the session/role
+    loader (own-row filtered query so an admin never picks up another
+    account's role), the Home hero shows **Administrator access**, the Water
+    Station badge reads **Admin**, all editor controls stay available (forms,
+    production, calculator, TDS limits, inventory, trace page), and
+    editors/viewers see no admin controls.
+  - **Inventory overrides** — the Movement ledger gets administrator-only
+    **Edit** and **Delete** actions (delete is a two-tap confirm) plus an
+    "Admin override" note; the edit dialog changes movement type, quantity,
+    reference and note while keeping the original date and author. Batch
+    status/dates now also lets an administrator correct item, warehouse and
+    batch number. Every movement edit/delete recomputes the batch balance from
+    the whole ledger and is refused with `INVENTORY_BALANCE_WOULD_BE_NEGATIVE`
+    if it would go negative; on-hand quantity still cannot be typed over and
+    `public_code` stays immutable. The error is mapped to a friendly message.
+  - **Supabase migrations** — `20270101124953_admin_role_enum.sql` adds the
+    enum value; `20270101125013_administrator_role.sql` adds
+    `can_view()`/`can_edit()`/`is_admin()` helpers and rewrites every RLS
+    policy to use them, adds admin policies for `user_roles`, all `timesheet`
+    rows and movement update/delete, the last-admin guard trigger, the
+    `inventory_movements_admin_sync` balance-recompute trigger, and lets the
+    batch trigger accept identity fixes from administrators. No existing table
+    or query changed. Verified against production inside rolled-back
+    transactions as an authenticated admin context (balance 100 → 60 → 110 →
+    150, public code fixed, negative rejected, editor 0 rows, last-admin guard;
+    no test rows retained).
+  - **Tests/QA** — new `src/domain/roles.ts` + `tests/domain/roles.test.ts`
+    (6 tests) and a negative-balance error test; suite now **271 tests / 47
+    suites**. New headless-Chrome Administrator QA passed **51/51** (admin Home
+    and sidebar badge, Users & access list/KPIs/search/role + timesheet save,
+    own-row lock and last-admin error mapping, batch identity correction,
+    movement edit/delete with live balance recalculation, negative-balance
+    rejection, editor and viewer hiding of admin controls, plus 390px phone /
+    dark-theme checks where account rows become cards and the override dialog
+    fits the viewport; 0 unexpected console errors); regressions: Trace 22/22,
+    QR 24/24, Inventory 48/48, Home 26/26, Forms 48/48.
 - **Factory operations home, sidebar-free**: the app opens on a polished
   **Home** view after sign-in (`view = 'home'`) with a water-inspired hero
   showing the user's name, Cairo date, access level and offline status. A bento
@@ -52,7 +99,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   - **Movements** — an append-only ledger (receipt, production, issue/sale,
     adjustment in/out, return) with signed quantities, references, users and
     notes, searchable by item, batch, kind, reference, note or user; no
-    edit/delete controls.
+    edit/delete controls for editors/viewers (administrators get override
+    controls — see the Administrator role entry).
   - **KPIs** — active items, in-stock batches (quarantine count), low-stock
     items below their reorder point and expiry alerts (expired + expiring
     within 30 days). Quantities are never summed across different units.

@@ -15,7 +15,8 @@ export type InvIconName =
   | 'check'
   | 'lock'
   | 'history'
-  | 'label';
+  | 'label'
+  | 'users';
 
 const PATHS: Record<InvIconName, React.ReactNode> = {
   search: (
@@ -83,6 +84,13 @@ const PATHS: Record<InvIconName, React.ReactNode> = {
     <>
       <path d="M20.5 13.5 13.5 20.5a2 2 0 0 1-2.8 0L3.5 13.3V3.5h9.8l7.2 7.2a2 2 0 0 1 0 2.8Z" />
       <circle cx="7.8" cy="7.8" r="1.2" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.2 20c.6-3.2 2.9-5 5.8-5s5.2 1.8 5.8 5" />
+      <path d="M16 5.6a3 3 0 0 1 0 5.4M17.5 15.3c2 .5 3.2 2.2 3.5 4.7" />
     </>
   ),
 };
