@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ModalDialog } from '../modals/ModalDialog.tsx';
 import { InvIcon } from './icons.tsx';
+import { QrCode } from './QrCode.tsx';
 import {
   BATCH_STATUSES,
   BATCH_STATUS_META,
@@ -11,6 +13,7 @@ import {
   WAREHOUSE_KINDS,
   WAREHOUSE_KIND_META,
   expiryState,
+  formatInventoryDate,
   formatQty,
   inventoryErrorMessage,
   parseInventoryNumber,
@@ -1211,5 +1214,200 @@ export const MovementDialog: React.FC<{
         </div>
       </div>
     </InvSheet>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// QR label dialog: label preview, copy count and the printable A4 sheet
+// ---------------------------------------------------------------------------
+
+const LABELS_PER_PAGE = 10;
+
+export const LabelDialog: React.FC<{
+  batch: InventoryBatch;
+  item: InventoryItem | undefined;
+  warehouse: InventoryWarehouse | undefined;
+  traceUrl: string;
+  onClose: () => void;
+}> = ({ batch, item, warehouse, traceUrl, onClose }) => {
+  const [copiesRaw, setCopiesRaw] = useState('1');
+  const copies = Math.min(30, Math.max(1, Math.floor(Number(copiesRaw) || 1)));
+  const pages = Math.max(1, Math.ceil(copies / LABELS_PER_PAGE));
+
+  // The label sheet lives in a hidden body-level print copy while this dialog
+  // is open (same pattern as the forms workspace). The class only affects
+  // @media print, never the screen; it is removed when the dialog closes.
+  useEffect(() => {
+    document.body.classList.add('has-inv-print');
+    return () => {
+      document.body.classList.remove('has-inv-print');
+    };
+  }, []);
+
+  const setCopies = (value: number) => setCopiesRaw(String(Math.min(30, Math.max(1, value))));
+
+  const handlePrint = () => {
+    const prevTitle = document.title;
+    document.title = `RO-Water_labels_${batch.batch_no}`;
+    let restored = false;
+    const restore = () => {
+      if (restored) return;
+      restored = true;
+      document.title = prevTitle;
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+    try {
+      window.print();
+    } catch {
+      restore();
+      return;
+    }
+    // Some browsers never fire afterprint when the dialog is dismissed early.
+    window.setTimeout(restore, 60000);
+  };
+
+  const itemName = item?.name_ar ?? '—';
+  const unit = item?.unit ?? '';
+  const warehouseName = warehouse?.name_ar ?? '—';
+  const warehouseCode = warehouse?.code ?? '';
+
+  return (
+    <>
+      <InvSheet
+        kicker="Batch labels · QR trace"
+        title={`Print labels · ${batch.batch_no}`}
+        subtitle="Every label carries a scannable QR that opens this batch's trace after sign-in."
+        onClose={onClose}
+        onSubmit={(event) => {
+          event.preventDefault();
+          handlePrint();
+        }}
+        error=""
+        submitLabel="Print labels"
+      >
+        <div
+          className="inv-label-preview"
+          aria-label={`Label preview for batch ${batch.batch_no}`}
+        >
+          <div className="inv-label-preview-qr">
+            <QrCode value={traceUrl} label={`Trace QR for batch ${batch.batch_no}`} />
+          </div>
+          <div className="inv-label-preview-info">
+            <span className="inv-label-preview-brand">RO-WATER · PANORAMA</span>
+            <b className="inv-label-preview-batch">{batch.batch_no}</b>
+            <span className="inv-label-preview-item" dir="auto">
+              {itemName}
+            </span>
+            <span className="inv-label-preview-meta" dir="auto">
+              {formatQty(batch.qty_on_hand)} {unit} · {warehouseName} ({warehouseCode})
+            </span>
+            <span className="inv-label-preview-dates">
+              Prod {formatInventoryDate(batch.production_date)} · Exp{' '}
+              {formatInventoryDate(batch.expiry_date)}
+            </span>
+          </div>
+        </div>
+
+        <div className="inv-label-options">
+          <label className="inv-field inv-label-copies">
+            <span className="inv-field-label">Copies</span>
+            <div className="inv-copies-control">
+              <button
+                type="button"
+                onClick={() => setCopies(copies - 1)}
+                aria-label="Fewer copies"
+                disabled={copies <= 1}
+              >
+                −
+              </button>
+              <input
+                name="copies"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={30}
+                value={copiesRaw}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/[^0-9]/g, '');
+                  if (!digits) {
+                    setCopiesRaw('');
+                    return;
+                  }
+                  setCopiesRaw(String(Math.min(30, Number(digits))));
+                }}
+                onBlur={() => setCopiesRaw(String(copies))}
+                aria-label="Number of label copies"
+              />
+              <button
+                type="button"
+                onClick={() => setCopies(copies + 1)}
+                aria-label="More copies"
+                disabled={copies >= 30}
+              >
+                +
+              </button>
+            </div>
+            <span className="inv-field-hint">1–30 labels per print run.</span>
+          </label>
+          <div className="inv-label-sheet-info">
+            <b>
+              {copies} {copies === 1 ? 'label' : 'labels'} · {pages} A4{' '}
+              {pages === 1 ? 'page' : 'pages'}
+            </b>
+            <span>
+              Each label is 92 × 50 mm, 2 columns × 5 rows per page ({LABELS_PER_PAGE} per
+              page). Print at 100% and cut along the dashed guides.
+            </span>
+          </div>
+        </div>
+      </InvSheet>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div className="inv-print-root" aria-hidden="true">
+            {Array.from({ length: pages }, (_, pageIndex) => {
+              const onPage = Math.min(
+                LABELS_PER_PAGE,
+                copies - pageIndex * LABELS_PER_PAGE
+              );
+              return (
+                <div className="inv-label-page" key={pageIndex}>
+                  {Array.from({ length: onPage }, (_, labelIndex) => (
+                    <div className="inv-label" key={labelIndex}>
+                      <div className="inv-label-qr">
+                        <QrCode value={traceUrl} label="" />
+                      </div>
+                      <div className="inv-label-info">
+                        <div className="inv-label-brand">RO-WATER · PANORAMA FACTORY</div>
+                        <div className="inv-label-batch">{batch.batch_no}</div>
+                        <div className="inv-label-item" dir="auto">
+                          {itemName}
+                        </div>
+                        <div className="inv-label-meta" dir="auto">
+                          {item?.sku ?? ''} · {warehouseName} ({warehouseCode})
+                        </div>
+                        <div className="inv-label-row">
+                          <span className="inv-label-qty">
+                            {formatQty(batch.qty_on_hand)}{' '}
+                            <small dir="auto">{unit}</small>
+                          </span>
+                          <span className="inv-label-qc">{batch.qc_ref}</span>
+                        </div>
+                        <div className="inv-label-dates">
+                          Prod {formatInventoryDate(batch.production_date)} · Exp{' '}
+                          {formatInventoryDate(batch.expiry_date)}
+                        </div>
+                        <div className="inv-label-scan">SCAN TO TRACE →</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>,
+          document.body
+        )}
+    </>
   );
 };

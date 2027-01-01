@@ -75,12 +75,47 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     against live Supabase inside rolled-back transactions as real
     editor/viewer/anon contexts; no test rows were retained.
   - **Tests/QA** — `src/domain/inventory.ts` with **20 new domain tests**
-    (suite now **255 tests / 43 suites**); headless-Chrome Inventory QA
+    (the suite then had **255 tests / 43 suites**); headless-Chrome Inventory QA
     passed **48/48 checks** (editor journey, client + mapped database
     validation errors, viewer read-only, dark theme, 390px phone without page
     overflow, and 0 unexpected console logs — the only two logged HTTP errors
     are the intentional 409/400 mock negative paths). Home QA was updated for
     six cards and passes **26/26**; Forms QA still passes **48/48**.
+- **Batch QR labels + trace deep links (Inventory)**: each batch now has a
+  scannable QR and a printable label:
+  - **QR in the trace panel** — the selected batch shows an SVG QR (white quiet
+    zone, dark modules, scannable in light and dark themes) plus **Print
+    labels**. The payload is `<origin>/?batch=<batch-id>` built by
+    `batchTraceUrl()`.
+  - **Label dialog** — preview, **Copies** 1–30 (clamped; 10 labels per A4
+    page), and a print-only body copy hidden on screen. Each 92 × 50 mm label
+    shows the QR, `RO-WATER · PANORAMA FACTORY`, batch number, Arabic item
+    name, SKU · warehouse, quantity + unit, QC reference, production/expiry
+    dates and `SCAN TO TRACE`. The sheet prints as 2 × 5 labels on A4 with
+    dashed cut guides (12 labels = 2 pages, 10 = 1); `window.print()` sets a
+    label file title and restores it on `afterprint`; viewers can print labels
+    too.
+  - **Deep links** — scanning with a phone camera opens
+    `https://panorama.qd.je/?batch=<id>`; after sign-in the app routes to
+    Inventory, consumes and cleans the query parameter, selects that batch and
+    shows a confirmation notice. Unknown ids show a clear error while stock
+    stays usable.
+  - **Offline, dependency-free QR** — vendored Project Nayuki QR generator
+    (`src/vendor/qrcodegen.js`, MIT, compiled to ESM JS with a `.d.ts`) behind
+    `src/domain/qr.ts` and `QrCode.tsx`; no external service, no npm
+    dependency change.
+  - **Tests/QA** — `tests/domain/qr.test.ts` adds **7 domain tests** (matrix
+    square/finder patterns/path, determinism, ECC levels, safe failures, trace
+    URLs); suite now **262 tests / 45 suites**. Headless-Chrome QR QA passed
+    **23/23 checks**, including real jsQR decoding of the on-screen, preview,
+    print and dark-theme QR; copy clamping; print media + PDF page counts
+    (12 labels = 2 pages, 10 = 1); valid/invalid/viewer deep links; 390px
+    phone; 0 console errors. Existing Inventory QA (48/48), Home QA (26/26)
+    and Forms QA (48/48) still pass.
+- **Roadmap**: e-commerce (B2B/B2C storefronts) was dropped from the plan by
+  owner decision; the focus stays on internal factory operations (inventory,
+  traceability, production, quality, maintenance and management reporting).
+  No e-commerce code exists in the app.
 - Analytics **Average Transfer Time** card: weighted minutes per ton (sum of
   transfer minutes ÷ sum of tons), same-day End → next Start gap mean and median,
   completed-transfer count, total litres and total minutes for the selected range,

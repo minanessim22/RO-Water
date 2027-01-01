@@ -390,6 +390,28 @@ export function batchTraceEvents(movements: InventoryMovement[], batchId: string
     });
 }
 
+/**
+ * Deep link that opens the Inventory workspace on one batch after sign-in
+ * (`<base>/?batch=<id>`). The batch id is opaque; the app looks it up in the
+ * inventory lists it is allowed to read. Returns '' for an empty base or id.
+ */
+export function batchTraceUrl(batchId: string, base: string): string {
+  const id = String(batchId ?? '').trim();
+  const raw = String(base ?? '').trim();
+  if (!id || !raw) return '';
+  try {
+    const url = new URL(raw);
+    url.search = '';
+    url.hash = '';
+    url.pathname = url.pathname.replace(/[^/]*$/, '');
+    if (!url.pathname.endsWith('/')) url.pathname += '/';
+    return `${url.toString()}?batch=${encodeURIComponent(id)}`;
+  } catch {
+    const clean = raw.replace(/[?#].*$/, '').replace(/\/+$/, '');
+    return clean ? `${clean}/?batch=${encodeURIComponent(id)}` : '';
+  }
+}
+
 /** Turn Supabase/PostgREST errors into a readable message the UI can show. */
 export function inventoryErrorMessage(error: unknown): string {
   const anyError = error as { message?: string; status?: number; net?: boolean } | null;
