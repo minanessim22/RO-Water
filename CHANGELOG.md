@@ -8,6 +8,45 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Administrator user management, audit log and per-warehouse inventory**:
+  - **Add / delete users** on Users & access (Team access tab): an **Add user**
+    dialog takes e-mail, password (8–72 characters), role (default Pending)
+    and the timesheet flag; the password is hashed on the database (bcrypt via
+    pgcrypto) and never shown again. **Delete** uses a two-tap confirm and
+    removes the auth user, its identity and its access row; your own row has
+    no Delete button and self-deletion is refused (`CANNOT_DELETE_SELF`); the
+    last administrator cannot be removed (`LAST_ADMIN_REQUIRED`). Duplicate
+    e-mail, weak password, invalid e-mail/role and vanished-account errors are
+    mapped to plain messages. New accounts work with GoTrue immediately;
+    Pending accounts cannot sign in until a role is chosen.
+  - **Audit log** tab in Users & access (admin-only, read-only): every
+    administrator override and access change with actor, Cairo timestamp,
+    action badge and before → after lines. Covers movement edit/delete, batch
+    identity/details, access updates, direct access removal and user
+    creation/deletion; category chips (All / Inventory movements / Batches /
+    Users & access), free-text search, refresh, empty and error states.
+  - **Warehouse separation in Inventory**: a warehouse scope bar (All
+    warehouses + one chip per warehouse with its batch count) filters the
+    Stock and Movements lists, tab/status counts and KPIs to the chosen
+    warehouse (raw materials, finished goods, packaging, …); Master data
+    stays global; scoped empty states; the record-movement batch list follows
+    the scope. Available to all signed-in roles.
+  - **Supabase migrations** `20270101131947_audit_log.sql`,
+    `20270101131952_admin_user_management.sql`,
+    `20270101132032_admin_create_user_fix.sql`,
+    `20270101132042_admin_create_user_fix_identities.sql`: append-only
+    `audit_log` table (admin-only SELECT, no API writes) with movement/batch/
+    access triggers; `admin_create_user` / `admin_delete_user` admin-checked
+    SECURITY DEFINER RPCs; generated auth columns excluded from the inserts.
+    Verified on production inside rolled-back transactions and with a
+    temporary auth account that signed in through GoTrue and was then deleted
+    (no rows retained).
+  - **Tests/QA** — new `tests/domain/audit.test.ts` (11 tests); suite now
+    **282 tests / 50 suites**. Headless-Chrome Administrator QA passed
+    **85/85** (incl. add/delete user, audit filters/search, per-warehouse
+    lists for admin and viewer, phone 390px dark checks; 0 unexpected console
+    errors); regressions: Trace 22/22, QR 24/24, Inventory 48/48, Home 26/26,
+    Forms 48/48.
 - **Administrator role with users & access management and inventory overrides**:
   a full-access `admin` role for `public.app_role` that inherits every editor
   permission across all modules.

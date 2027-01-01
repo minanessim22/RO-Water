@@ -1,8 +1,10 @@
 /**
- * Administrator-only user/role management (`public.user_roles`).
- * RLS lets administrators read every row and update role/timesheet; regular
- * accounts only see their own row. The API never touches passwords or auth
- * users — only the access row.
+ * Administrator-only user/role management.
+ * RLS lets administrators read every `user_roles` row and update role /
+ * timesheet; regular accounts only see their own row. Creating and deleting
+ * sign-in accounts goes through the admin-checked SECURITY DEFINER RPCs
+ * `admin_create_user` / `admin_delete_user` (the auth schema is never touched
+ * directly from the browser, and passwords are hashed server-side).
  */
 import { supabase } from './supabase.ts';
 import { normalizeStoredRole, type StoredRole } from '../domain/roles.ts';
@@ -54,4 +56,48 @@ export async function updateUserAccess(
   );
   if (!rows || !rows[0]) throw new Error('access_update_failed');
   return mapUserAccess(rows[0]);
+}
+
+export interface CreateUserInput {
+  email: string;
+  password: string;
+  role: StoredRole;
+  timesheet: boolean;
+}
+
+/**
+ * Create a sign-in account (e-mail + password) and its access row. Validates
+ * and hashes the password on the database; errors carry the server message
+ * (`USER_EMAIL_TAKEN`, `USER_PASSWORD_TOO_SHORT`, …) for the UI to map.
+ */
+export async function createUserAccess(input: CreateUserInput): Promise<UserAccess> {
+  const raw = await supabase.api<Row>(
+    'POST',
+    'rpc/admin_create_user',
+    {
+      p_email: input.email.trim(),
+      p_password: input.password,
+      p_role: input.role,
+      p_timesheet: input.timesheet,
+    },
+    true,
+    REP
+  );
+  if (!raw) throw new Error('user_create_failed');
+  return mapUserAccess(raw);
+}
+
+/**
+ * Permanently delete a sign-in account. The database removes the auth user
+ * (cascading its identity and access row) and refuses self-deletion and
+ * removing the last administrator.
+ */
+export async function deleteUserAccess(userId: string): Promise<void> {
+  await supabase.api<unknown>(
+    'POST',
+    'rpc/admin_delete_user',
+    { p_user_id: userId },
+    true,
+    REP
+  );
 }
