@@ -9,7 +9,17 @@ import { dateISO } from '../domain/tz.ts';
 import { emailFromSession, userIdFromSession } from '../domain/jwt.ts';
 import { build } from '../domain/buildMsg.ts';
 
-export type ViewType = 'home' | 'main' | 'calc' | 'samp' | 'time' | 'stats' | 'prod' | 'forms' | 'login';
+export type ViewType =
+  | 'home'
+  | 'main'
+  | 'calc'
+  | 'samp'
+  | 'time'
+  | 'stats'
+  | 'prod'
+  | 'forms'
+  | 'inventory'
+  | 'login';
 
 export type ActiveModal = 'none' | 'history' | 'excel' | 'limits' | 'tank' | 'confirm';
 
@@ -173,6 +183,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (v === 'stats' && !session) v = 'home';
       if (v === 'prod' && !session) v = 'home';
       if (v === 'forms' && !session) v = 'home';
+      if (v === 'inventory' && !session) v = 'home';
       setViewRaw(v);
       // Choosing "النماذج والمستندات" again (even while already there) returns
       // to the documents hub instead of leaving a form editor open.

@@ -6,6 +6,7 @@ import './home.css';
 
 type IconName =
   | 'water'
+  | 'inventory'
   | 'production'
   | 'analysis'
   | 'forms'
@@ -22,6 +23,12 @@ const ICONS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 3.2c3.1 4.1 5.7 7.1 5.7 10.4a5.7 5.7 0 0 1-11.4 0C6.3 10.3 8.9 7.3 12 3.2Z" />
       <path d="M9.2 13.9a2.9 2.9 0 0 0 2.9 2.9" />
+    </>
+  ),
+  inventory: (
+    <>
+      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+      <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
     </>
   ),
   production: (
@@ -154,8 +161,8 @@ export const HomeView: React.FC = () => {
             Welcome back, <span>{friendlyName(userName)}</span>.
           </h1>
           <p className="home-hero-lead">
-            One calm place to run the water station, track daily production, review
-            performance, and keep every factory document moving.
+            One calm place to run the water station, trace inventory and daily production,
+            review performance, and keep every factory document moving.
           </p>
 
           <div className="home-hero-actions">
@@ -215,7 +222,7 @@ export const HomeView: React.FC = () => {
             <span className="home-kicker">Workspaces</span>
             <h2 id="home-modules-title">Everything your factory runs on</h2>
           </div>
-          <span className="home-section-note">Five workspaces · one connected factory</span>
+          <span className="home-section-note">Six workspaces · one connected factory</span>
         </div>
 
         <div className="home-grid">
@@ -241,6 +248,31 @@ export const HomeView: React.FC = () => {
             <span className="home-card-meta">
               <span className="home-card-meta-dot" />
               {waterMeta}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="home-card home-card--inventory home-card--featured"
+            onClick={() => setView('inventory')}
+          >
+            <span className="home-card-top">
+              <span className="home-card-ico">
+                <HomeIcon name="inventory" />
+              </span>
+              <span className="home-card-open">
+                <HomeIcon name="arrow" />
+              </span>
+            </span>
+            <span className="home-card-kicker">Inventory</span>
+            <span className="home-card-title">Inventory &amp; Traceability</span>
+            <span className="home-card-desc">
+              Batch stock, an immutable movement ledger, master data — and a full
+              trace for every lot from first receipt to latest issue.
+            </span>
+            <span className="home-card-meta">
+              <span className="home-card-meta-dot" />
+              Batches · movements · traceability
             </span>
           </button>
 

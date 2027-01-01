@@ -22,6 +22,7 @@ import { AnalyticsView } from './components/views/AnalyticsView.tsx';
 import { ProductionView } from './components/views/ProductionView.tsx';
 import { HomeView } from './components/views/HomeView.tsx';
 import { FormsView } from './components/forms/FormsView.tsx';
+import { InventoryView } from './components/inventory/InventoryView.tsx';
 
 import { dlabel } from './domain/tz.ts';
 
@@ -263,6 +264,7 @@ export const AppContent: React.FC = () => {
             {currentView === 'stats' && <AnalyticsView />}
             {currentView === 'prod' && <ProductionView />}
             {currentView === 'forms' && <FormsView key={formsEpoch} />}
+            {currentView === 'inventory' && <InventoryView />}
           </div>
         )}
         </main>

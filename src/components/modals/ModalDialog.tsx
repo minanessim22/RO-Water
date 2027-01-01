@@ -6,6 +6,8 @@ export interface ModalDialogProps {
   children: React.ReactNode;
   id?: string;
   className?: string;
+  /** Accessible name for the dialog when it has no labelled heading. */
+  ariaLabel?: string;
 }
 
 export const ModalDialog: React.FC<ModalDialogProps> = ({
@@ -14,6 +16,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
   children,
   id,
   className = '',
+  ariaLabel,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -53,6 +56,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       ref={dialogRef}
       id={id}
       className={`modal-dialog ${className}`}
+      aria-label={ariaLabel}
       onClick={handleDialogClick}
       onCancel={handleCancel}
     >
