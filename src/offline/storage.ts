@@ -42,6 +42,8 @@ async function ownerDigest(userId: string): Promise<string> {
 
 export interface PlantLogCache {
   role: string | null;
+  /** Per-user page access snapshot (missing = all pages, older caches). */
+  pages?: string[] | null;
   rows: LogRow[];
   limits: AppLimits;
   ts: boolean;

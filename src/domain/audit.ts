@@ -5,6 +5,7 @@
  */
 import { MOVEMENT_META } from './inventory.ts';
 import { normalizeStoredRole, ROLE_META } from './roles.ts';
+import { PAGE_KEYS, PAGE_META, normalizePages } from './pages.ts';
 
 export type AuditTone = 'teal' | 'blue' | 'amber' | 'rose' | 'gray';
 export type AuditCategory = 'movements' | 'batches' | 'access' | 'other';
@@ -74,6 +75,13 @@ const asRole = (value: unknown): string => ROLE_META[normalizeStoredRole(value)]
 
 const asToggle = (value: unknown): string => (value === true ? 'Enabled' : 'Disabled');
 
+const asPages = (value: unknown): string => {
+  const list = normalizePages(value);
+  if (list.length === 0) return 'None';
+  if (list.length === PAGE_KEYS.length) return 'All pages';
+  return list.map((key) => PAGE_META[key].label).join(', ');
+};
+
 /**
  * Readable change lines for one audit entry. `details` is whatever the trigger
  * stored (`before`/`after` objects, or flat fields for user.create). Unknown
@@ -128,6 +136,7 @@ export function auditChangeLines(action: string, details: unknown): AuditChangeL
   if (action === 'access.update') {
     pushDiff('Role', asRole(before.role), asRole(after.role));
     pushDiff('Timesheet', asToggle(before.timesheet), asToggle(after.timesheet));
+    pushDiff('Pages', asPages(before.pages), asPages(after.pages));
     return lines;
   }
 
@@ -135,6 +144,7 @@ export function auditChangeLines(action: string, details: unknown): AuditChangeL
     lines.push({ label: 'E-mail', before: asText(d.email) });
     lines.push({ label: 'Role', before: asRole(d.role) });
     lines.push({ label: 'Timesheet', before: asToggle(d.timesheet) });
+    if (d.pages !== undefined) lines.push({ label: 'Pages', before: asPages(d.pages) });
     return lines;
   }
 
@@ -143,6 +153,7 @@ export function auditChangeLines(action: string, details: unknown): AuditChangeL
     lines.push({ label: 'E-mail', before: asText(snapshot.email) });
     lines.push({ label: 'Role', before: asRole(snapshot.role) });
     lines.push({ label: 'Timesheet', before: asToggle(snapshot.timesheet) });
+    if (snapshot.pages !== undefined) lines.push({ label: 'Pages', before: asPages(snapshot.pages) });
     return lines;
   }
 

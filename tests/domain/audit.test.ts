@@ -132,6 +132,52 @@ describe('audit - change lines', () => {
     assert.deepEqual(auditChangeLines('movement.update', 'not-an-object'), []);
     assert.deepEqual(auditChangeLines('made.up', { before: { x: 1 }, after: { x: 2 } }), []);
   });
+
+  test('access update lists page access changes with friendly page labels', () => {
+    const lines = auditChangeLines('access.update', {
+      before: {
+        role: 'viewer',
+        timesheet: false,
+        pages: ['water', 'inventory', 'production', 'analysis', 'forms', 'timesheet'],
+      },
+      after: { role: 'viewer', timesheet: false, pages: ['inventory', 'forms'] },
+    });
+    assert.deepEqual(lines, [
+      {
+        label: 'Pages',
+        before: 'All pages',
+        after: 'Inventory & Traceability, Forms & Documents',
+      },
+    ]);
+
+    const cleared = auditChangeLines('access.update', {
+      before: { role: 'viewer', timesheet: false, pages: ['forms'] },
+      after: { role: 'viewer', timesheet: false, pages: [] },
+    });
+    assert.deepEqual(cleared, [{ label: 'Pages', before: 'Forms & Documents', after: 'None' }]);
+  });
+
+  test('removed access keeps the recorded pages, and legacy entries without pages stay quiet', () => {
+    const removed = auditChangeLines('access.delete', {
+      before: { email: 'old@x.test', role: 'viewer', timesheet: false, pages: ['water', 'forms'] },
+    });
+    assert.deepEqual(removed, [
+      { label: 'E-mail', before: 'old@x.test' },
+      { label: 'Role', before: 'Viewer' },
+      { label: 'Timesheet', before: 'Disabled' },
+      { label: 'Pages', before: 'Water Station, Forms & Documents' },
+    ]);
+    // Older audit entries had no pages field: normalising both sides to "all"
+    // keeps them from showing a misleading pages change.
+    const legacy = auditChangeLines('access.update', {
+      before: { role: 'viewer', timesheet: false },
+      after: { role: 'editor', timesheet: true },
+    });
+    assert.deepEqual(legacy, [
+      { label: 'Role', before: 'Viewer', after: 'Editor' },
+      { label: 'Timesheet', before: 'Disabled', after: 'Enabled' },
+    ]);
+  });
 });
 
 describe('audit - filtering', () => {

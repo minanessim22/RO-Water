@@ -119,6 +119,7 @@ export const HomeView: React.FC = () => {
     role,
     hasTs,
     canWrite,
+    canAccessPage,
     items,
     setView,
     openHistoryModal,
@@ -144,6 +145,21 @@ export const HomeView: React.FC = () => {
     []
   );
 
+  const canWater = canAccessPage('water');
+  const canInventory = canAccessPage('inventory');
+  const canProduction = canAccessPage('production');
+  const canAnalysis = canAccessPage('analysis');
+  const canForms = canAccessPage('forms');
+  const canTimesheet = canAccessPage('timesheet');
+  const workspaceCount = [
+    canWater,
+    canInventory,
+    canProduction,
+    canAnalysis,
+    canForms,
+    canTimesheet,
+  ].filter(Boolean).length;
+  const showQuickActions = canWater || role === 'admin';
   const accessLabel = roleAccessLabel(role);
   const waterMeta =
     todayEntries === 0
@@ -166,21 +182,27 @@ export const HomeView: React.FC = () => {
             review performance, and keep every factory document moving.
           </p>
 
-          <div className="home-hero-actions">
-            <button type="button" className="home-cta" onClick={() => setView('main')}>
-              <HomeIcon name="water" />
-              Open Water Station
-              <HomeIcon name="arrow" className="home-cta-arrow" />
-            </button>
-            <button
-              type="button"
-              className="home-cta home-cta--ghost"
-              onClick={() => setView('prod')}
-            >
-              <HomeIcon name="production" />
-              Daily Production
-            </button>
-          </div>
+          {(canWater || canProduction) && (
+            <div className="home-hero-actions">
+              {canWater && (
+                <button type="button" className="home-cta" onClick={() => setView('main')}>
+                  <HomeIcon name="water" />
+                  Open Water Station
+                  <HomeIcon name="arrow" className="home-cta-arrow" />
+                </button>
+              )}
+              {canProduction && (
+                <button
+                  type="button"
+                  className="home-cta home-cta--ghost"
+                  onClick={() => setView('prod')}
+                >
+                  <HomeIcon name="production" />
+                  Daily Production
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="home-hero-meta">
             <span className="home-meta-pill">
@@ -212,7 +234,7 @@ export const HomeView: React.FC = () => {
           </span>
           <span className="home-art-chip home-art-chip--bottom">
             <HomeIcon name="hub" />
-            One workspace
+            {workspaceCount === 1 ? '1 workspace' : `${workspaceCount} workspaces`}
           </span>
         </div>
       </section>
@@ -223,10 +245,15 @@ export const HomeView: React.FC = () => {
             <span className="home-kicker">Workspaces</span>
             <h2 id="home-modules-title">Everything your factory runs on</h2>
           </div>
-          <span className="home-section-note">Six workspaces · one connected factory</span>
+          <span className="home-section-note">
+            {workspaceCount === 6
+              ? 'Six workspaces · one connected factory'
+              : `${workspaceCount} of 6 workspaces · one connected factory`}
+          </span>
         </div>
 
         <div className="home-grid">
+          {canWater && (
           <button
             type="button"
             className="home-card home-card--water home-card--featured"
@@ -251,7 +278,9 @@ export const HomeView: React.FC = () => {
               {waterMeta}
             </span>
           </button>
+          )}
 
+          {canInventory && (
           <button
             type="button"
             className="home-card home-card--inventory home-card--featured"
@@ -276,7 +305,9 @@ export const HomeView: React.FC = () => {
               Batches · movements · traceability
             </span>
           </button>
+          )}
 
+          {canProduction && (
           <button
             type="button"
             className="home-card home-card--production"
@@ -301,7 +332,9 @@ export const HomeView: React.FC = () => {
               Cartons · litres · waste
             </span>
           </button>
+          )}
 
+          {canAnalysis && (
           <button
             type="button"
             className="home-card home-card--analysis"
@@ -326,7 +359,9 @@ export const HomeView: React.FC = () => {
               7D · 14D · 30D · ALL
             </span>
           </button>
+          )}
 
+          {canForms && (
           <button
             type="button"
             className="home-card home-card--forms"
@@ -351,7 +386,9 @@ export const HomeView: React.FC = () => {
               {FORMS.length} forms · {DEPARTMENTS.length} departments
             </span>
           </button>
+          )}
 
+          {canTimesheet && (
           <button
             type="button"
             className="home-card home-card--timesheet"
@@ -378,47 +415,63 @@ export const HomeView: React.FC = () => {
               {hasTs ? 'Attendance & overtime' : 'Not enabled for this account'}
             </span>
           </button>
+          )}
+
+          {workspaceCount === 0 && (
+            <div className="home-no-access">
+              <b>No pages are enabled for your account yet.</b>
+              <span>Contact an administrator to request access to the pages you need.</span>
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="home-quick" aria-labelledby="home-quick-title">
-        <div className="home-quick-head">
-          <h2 id="home-quick-title">Quick actions</h2>
-          <span>Shortcuts to the tools you use most</span>
-        </div>
-        <div className="home-quick-list">
-          <button type="button" className="home-quick-btn" onClick={() => setView('samp')}>
-            <span className="home-quick-emoji" aria-hidden="true">💧</span>
-            Line sample
-          </button>
-          {canWrite && (
-            <button type="button" className="home-quick-btn" onClick={() => setView('calc')}>
-              <span className="home-quick-emoji" aria-hidden="true">🧮</span>
-              Blend calculator
-            </button>
-          )}
-          <button type="button" className="home-quick-btn" onClick={openHistoryModal}>
-            <span className="home-quick-emoji" aria-hidden="true">🕒</span>
-            History
-          </button>
-          <button type="button" className="home-quick-btn" onClick={openExcelModal}>
-            <span className="home-quick-emoji" aria-hidden="true">⬇</span>
-            Export Excel
-          </button>
-          {canWrite && (
-            <button type="button" className="home-quick-btn" onClick={openLimitsModal}>
-              <span className="home-quick-emoji" aria-hidden="true">⚙️</span>
-              TDS limits
-            </button>
-          )}
-          {role === 'admin' && (
-            <button type="button" className="home-quick-btn" onClick={() => setView('admin')}>
-              <span className="home-quick-emoji" aria-hidden="true">🛡️</span>
-              Users &amp; access
-            </button>
-          )}
-        </div>
-      </section>
+      {showQuickActions && (
+        <section className="home-quick" aria-labelledby="home-quick-title">
+          <div className="home-quick-head">
+            <h2 id="home-quick-title">Quick actions</h2>
+            <span>Shortcuts to the tools you use most</span>
+          </div>
+          <div className="home-quick-list">
+            {canWater && (
+              <button type="button" className="home-quick-btn" onClick={() => setView('samp')}>
+                <span className="home-quick-emoji" aria-hidden="true">💧</span>
+                Line sample
+              </button>
+            )}
+            {canWater && canWrite && (
+              <button type="button" className="home-quick-btn" onClick={() => setView('calc')}>
+                <span className="home-quick-emoji" aria-hidden="true">🧮</span>
+                Blend calculator
+              </button>
+            )}
+            {canWater && (
+              <button type="button" className="home-quick-btn" onClick={openHistoryModal}>
+                <span className="home-quick-emoji" aria-hidden="true">🕒</span>
+                History
+              </button>
+            )}
+            {canWater && (
+              <button type="button" className="home-quick-btn" onClick={openExcelModal}>
+                <span className="home-quick-emoji" aria-hidden="true">⬇</span>
+                Export Excel
+              </button>
+            )}
+            {canWater && canWrite && (
+              <button type="button" className="home-quick-btn" onClick={openLimitsModal}>
+                <span className="home-quick-emoji" aria-hidden="true">⚙️</span>
+                TDS limits
+              </button>
+            )}
+            {role === 'admin' && (
+              <button type="button" className="home-quick-btn" onClick={() => setView('admin')}>
+                <span className="home-quick-emoji" aria-hidden="true">🛡️</span>
+                Users &amp; access
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <p className="home-foot">Panorama Factory Station · Operations Hub</p>
     </div>
