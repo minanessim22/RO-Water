@@ -73,6 +73,7 @@ export function mapBatch(row: Row): InventoryBatch {
     item_id: str(row.item_id),
     warehouse_id: str(row.warehouse_id),
     batch_no: str(row.batch_no),
+    public_code: str(row.public_code),
     production_date: strOrNull(row.production_date),
     expiry_date: strOrNull(row.expiry_date),
     status: (str(row.status) || 'available') as BatchStatus,
@@ -105,6 +106,67 @@ export interface InventorySnapshot {
   warehouses: InventoryWarehouse[];
   batches: InventoryBatch[];
   movements: InventoryMovement[];
+}
+
+/** Whitelisted public facts returned by the anon-callable trace RPC. */
+export interface PublicTrace {
+  found: boolean;
+  batch_no: string;
+  item_name_ar: string;
+  item_name_en: string;
+  item_kind: ItemKind;
+  unit: string;
+  production_date: string | null;
+  expiry_date: string | null;
+  status: BatchStatus;
+  qty_on_hand: number;
+  warehouse_name: string;
+  updated_at: string;
+}
+
+const EMPTY_PUBLIC_TRACE: PublicTrace = {
+  found: false,
+  batch_no: '',
+  item_name_ar: '',
+  item_name_en: '',
+  item_kind: 'finished',
+  unit: '',
+  production_date: null,
+  expiry_date: null,
+  status: 'available',
+  qty_on_hand: 0,
+  warehouse_name: '',
+  updated_at: '',
+};
+
+/**
+ * Public trace-page lookup. Works without a session (the RPC is granted to
+ * anon) and returns ONLY whitelisted facts — never notes, QC references,
+ * movements, users or internal IDs. Unknown codes return { found: false }.
+ */
+export async function fetchPublicTrace(code: string): Promise<PublicTrace> {
+  const raw = await supabase.api<Row | null>(
+    'POST',
+    'rpc/get_public_batch_trace',
+    { p_code: String(code ?? '').trim() },
+    true,
+    REP
+  );
+  if (!raw || raw.found !== true) return { ...EMPTY_PUBLIC_TRACE };
+  return {
+    found: true,
+    batch_no: str(raw.batch_no),
+    item_name_ar: str(raw.item_name_ar),
+    item_name_en: str(raw.item_name_en),
+    item_kind: (str(raw.item_kind) || 'finished') as ItemKind,
+    unit: str(raw.unit),
+    production_date: strOrNull(raw.production_date),
+    expiry_date: strOrNull(raw.expiry_date),
+    status: (str(raw.status) || 'available') as BatchStatus,
+    qty_on_hand: num(raw.qty_on_hand),
+    warehouse_name: str(raw.warehouse_name),
+    updated_at: str(raw.updated_at),
+  };
 }
 
 /** Load the full inventory workspace in one parallel round-trip. */

@@ -9,7 +9,6 @@ import {
   STOCK_STATUS_FILTERS,
   WAREHOUSE_KIND_META,
   batchTraceEvents,
-  batchTraceUrl,
   daysUntil,
   effectiveBatchStatus,
   filterMovements,
@@ -21,6 +20,7 @@ import {
   isLowStock,
   movementSigned,
   normalizeInventorySearch,
+  publicTraceUrl,
   summarizeInventory,
 } from '../../domain/inventory.ts';
 import type {
@@ -135,8 +135,8 @@ const BatchTracePanel: React.FC<{
   const days = daysUntil(batch.expiry_date, today);
   const expiryHint =
     days == null ? '' : days < 0 ? `${Math.abs(days)}d overdue` : days <= EXPIRY_WARNING_DAYS ? `${days}d left` : '';
-  const traceUrl = batchTraceUrl(
-    batch.id,
+  const traceUrl = publicTraceUrl(
+    batch.public_code,
     typeof window !== 'undefined' ? window.location.origin + window.location.pathname : ''
   );
 
@@ -176,23 +176,28 @@ const BatchTracePanel: React.FC<{
       </div>
 
       <div className="inv-trace-body">
-        <div className="inv-trace-qr">
-          <div className="inv-trace-qr-code">
-            <QrCode value={traceUrl} label={`Trace QR for batch ${batch.batch_no}`} />
+        {traceUrl && (
+          <div className="inv-trace-qr">
+            <div className="inv-trace-qr-code">
+              <QrCode value={traceUrl} label={`Trace QR for batch ${batch.batch_no}`} />
+            </div>
+            <div className="inv-trace-qr-copy">
+              <b>Scan to trace this batch</b>
+              <span>
+                Printed labels open this batch&apos;s public trace page. Staff sign in for the
+                full history.
+              </span>
+              <button
+                type="button"
+                className="inv-btn inv-btn--ghost inv-btn--sm"
+                onClick={() => onPrintLabels(batch)}
+              >
+                <InvIcon name="label" />
+                Print labels
+              </button>
+            </div>
           </div>
-          <div className="inv-trace-qr-copy">
-            <b>Scan to trace this batch</b>
-            <span>Printed labels carry this QR and open the batch after sign-in.</span>
-            <button
-              type="button"
-              className="inv-btn inv-btn--ghost inv-btn--sm"
-              onClick={() => onPrintLabels(batch)}
-            >
-              <InvIcon name="label" />
-              Print labels
-            </button>
-          </div>
-        </div>
+        )}
 
         <dl className="inv-meta">
           <div>
@@ -1359,8 +1364,8 @@ export const InventoryView: React.FC = () => {
           batch={dialog.batch}
           item={itemById.get(dialog.batch.item_id)}
           warehouse={warehouseById.get(dialog.batch.warehouse_id)}
-          traceUrl={batchTraceUrl(
-            dialog.batch.id,
+          traceUrl={publicTraceUrl(
+            dialog.batch.public_code,
             typeof window !== 'undefined'
               ? window.location.origin + window.location.pathname
               : ''

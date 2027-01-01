@@ -2348,6 +2348,17 @@ dialog.inv-dialog {
   line-height: 1.45;
 }
 
+.inv-label-preview-code {
+  color: #0e7c86;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.45;
+  direction: ltr;
+  text-align: start;
+}
+
 .inv-label-options {
   display: grid;
   grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);

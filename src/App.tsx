@@ -23,6 +23,7 @@ import { ProductionView } from './components/views/ProductionView.tsx';
 import { HomeView } from './components/views/HomeView.tsx';
 import { FormsView } from './components/forms/FormsView.tsx';
 import { InventoryView } from './components/inventory/InventoryView.tsx';
+import { TracePage } from './components/trace/TracePage.tsx';
 
 import { dlabel } from './domain/tz.ts';
 
@@ -43,6 +44,12 @@ export const AppContent: React.FC = () => {
   } = useApp();
 
   const [navOpen, setNavOpen] = useState(false);
+  // Scanned label links (/?trace=<public_code>) render the dedicated trace
+  // page instead of the normal app shell, Home or the login gate.
+  const [traceCode] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('trace');
+  });
   // The rail belongs to the Water Station workspace only. Home is a
   // sidebar-free launcher, and the other top-level modules use the Home
   // return control in the top bar instead of repeating their menus here.
@@ -97,6 +104,10 @@ export const AppContent: React.FC = () => {
 
     return () => observer.disconnect();
   }, [currentView, selectedDay, items, session, isBooting]);
+
+  if (traceCode !== null) {
+    return <TracePage code={traceCode} />;
+  }
 
   return (
     <div className="shell">
