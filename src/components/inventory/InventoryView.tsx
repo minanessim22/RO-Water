@@ -317,6 +317,7 @@ export const InventoryView: React.FC = () => {
   const [loadError, setLoadError] = useState('');
 
   const [tab, setTab] = useState<TabId>('stock');
+  const [warehouseScope, setWarehouseScope] = useState<'all' | string>('all');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StockStatusFilter>('all');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -393,14 +394,53 @@ export const InventoryView: React.FC = () => {
     [warehouses]
   );
 
+  // Warehouse separation: the Stock and Movements lists, the status counts and
+  // the KPIs follow the selected warehouse. "All warehouses" keeps the old
+  // combined view. Master data stays global.
+  const scopedWarehouse = warehouseScope === 'all' ? null : warehouseById.get(warehouseScope) ?? null;
+  const scopedBatches = useMemo(
+    () =>
+      warehouseScope === 'all'
+        ? batches
+        : batches.filter((batch) => batch.warehouse_id === warehouseScope),
+    [batches, warehouseScope]
+  );
+  const scopedMovements = useMemo(() => {
+    if (warehouseScope === 'all') return movements;
+    const batchIds = new Set(scopedBatches.map((batch) => batch.id));
+    return movements.filter((movement) => batchIds.has(movement.batch_id));
+  }, [movements, scopedBatches, warehouseScope]);
+  const warehouseCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const batch of batches) {
+      counts.set(batch.warehouse_id, (counts.get(batch.warehouse_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [batches]);
+
   const summary = useMemo(
-    () => summarizeInventory(items, batches, today),
-    [items, batches, today]
+    () => summarizeInventory(items, scopedBatches, today),
+    [items, scopedBatches, today]
   );
-  const lowIds = useMemo(
-    () => new Set(items.filter((item) => isLowStock(item, batches)).map((item) => item.id)),
-    [items, batches]
+  const activeItemsInScope = useMemo(
+    () =>
+      warehouseScope === 'all'
+        ? summary.activeItems
+        : new Set(
+            scopedBatches
+              .map((batch) => itemById.get(batch.item_id))
+              .filter((item): item is InventoryItem => !!item && item.active)
+              .map((item) => item.id)
+          ).size,
+    [warehouseScope, summary.activeItems, scopedBatches, itemById]
   );
+  const lowIds = useMemo(() => {
+    const pool =
+      warehouseScope === 'all'
+        ? items
+        : items.filter((item) => scopedBatches.some((batch) => batch.item_id === item.id));
+    return new Set(pool.filter((item) => isLowStock(item, scopedBatches)).map((item) => item.id));
+  }, [items, scopedBatches, warehouseScope]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<StockStatusFilter, number> = {
@@ -414,7 +454,7 @@ export const InventoryView: React.FC = () => {
     };
     for (const filter of STOCK_STATUS_FILTERS) {
       counts[filter.value] = filterStockBatches(
-        batches,
+        scopedBatches,
         items,
         warehouses,
         { query, status: filter.value },
@@ -422,16 +462,16 @@ export const InventoryView: React.FC = () => {
       ).length;
     }
     return counts;
-  }, [batches, items, warehouses, query, today]);
+  }, [scopedBatches, items, warehouses, query, today]);
 
   const visibleBatches = useMemo(
-    () => filterStockBatches(batches, items, warehouses, { query, status }, today),
-    [batches, items, warehouses, query, status, today]
+    () => filterStockBatches(scopedBatches, items, warehouses, { query, status }, today),
+    [scopedBatches, items, warehouses, query, status, today]
   );
 
   const visibleMovements = useMemo(
-    () => filterMovements(movements, batches, items, query),
-    [movements, batches, items, query]
+    () => filterMovements(scopedMovements, scopedBatches, items, query),
+    [scopedMovements, scopedBatches, items, query]
   );
 
   const tokens = useMemo(
@@ -485,8 +525,8 @@ export const InventoryView: React.FC = () => {
     : undefined;
 
   const tabs: Array<{ id: TabId; label: string; icon: InvIconName; count: number }> = [
-    { id: 'stock', label: 'Stock', icon: 'box', count: batches.length },
-    { id: 'movements', label: 'Movements', icon: 'history', count: movements.length },
+    { id: 'stock', label: 'Stock', icon: 'box', count: scopedBatches.length },
+    { id: 'movements', label: 'Movements', icon: 'history', count: scopedMovements.length },
     { id: 'master', label: 'Master data', icon: 'layers', count: items.length + warehouses.length },
   ];
 
@@ -622,8 +662,12 @@ export const InventoryView: React.FC = () => {
               icon="box"
               tone="teal"
               label="Active items"
-              value={String(summary.activeItems)}
-              hint={`${items.length} total · ${warehouses.filter((w) => w.active).length} active warehouses`}
+              value={String(activeItemsInScope)}
+              hint={
+                scopedWarehouse
+                  ? `${scopedWarehouse.name_ar} · ${scopedWarehouse.code}`
+                  : `${items.length} total · ${warehouses.filter((w) => w.active).length} active warehouses`
+              }
             />
             <KpiCard
               icon="layers"
@@ -636,7 +680,7 @@ export const InventoryView: React.FC = () => {
               icon="alert"
               tone="amber"
               label="Low-stock items"
-              value={String(summary.lowStockItems.length)}
+              value={String(warehouseScope === 'all' ? summary.lowStockItems.length : lowIds.size)}
               hint="Below their reorder point"
             />
             <KpiCard
@@ -680,6 +724,43 @@ export const InventoryView: React.FC = () => {
                 <InvIcon name="refresh" className={refreshing ? 'is-spinning' : ''} />
                 Refresh
               </button>
+            </div>
+
+            <div className="inv-wh-bar">
+              <span className="inv-wh-label">
+                <InvIcon name="layers" />
+                Warehouse
+              </span>
+              <div
+                className="inv-wh-chips"
+                role="group"
+                aria-label="Filter inventory by warehouse"
+              >
+                <button
+                  type="button"
+                  className={`inv-wh-chip${warehouseScope === 'all' ? ' is-active' : ''}`}
+                  aria-pressed={warehouseScope === 'all'}
+                  onClick={() => setWarehouseScope('all')}
+                >
+                  All warehouses
+                  <b>{batches.length}</b>
+                </button>
+                {warehouses.map((warehouse) => (
+                  <button
+                    key={warehouse.id}
+                    type="button"
+                    className={`inv-wh-chip${
+                      warehouseScope === warehouse.id ? ' is-active' : ''
+                    }`}
+                    aria-pressed={warehouseScope === warehouse.id}
+                    onClick={() => setWarehouseScope(warehouse.id)}
+                  >
+                    <span dir="auto">{warehouse.name_ar}</span>
+                    <small className="inv-mono">{warehouse.code}</small>
+                    <b>{warehouseCounts.get(warehouse.id) ?? 0}</b>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="inv-tabs" role="tablist" aria-label="Inventory views">
@@ -745,11 +826,19 @@ export const InventoryView: React.FC = () => {
                   </div>
 
                   {visibleBatches.length === 0 ? (
-                    batches.length === 0 ? (
+                    scopedBatches.length === 0 ? (
                       <EmptyState
                         icon="box"
-                        title="No stock batches yet"
-                        text="Open the first batch and record its opening receipt, production or adjustment. Every later quantity change is another movement."
+                        title={
+                          scopedWarehouse
+                            ? `No stock in ${scopedWarehouse.name_ar}`
+                            : 'No stock batches yet'
+                        }
+                        text={
+                          scopedWarehouse
+                            ? `Open the first batch in ${scopedWarehouse.name_ar} (${scopedWarehouse.code}) and record its opening receipt, production or adjustment.`
+                            : 'Open the first batch and record its opening receipt, production or adjustment. Every later quantity change is another movement.'
+                        }
                         action={
                           canWrite ? (
                             <button
@@ -954,11 +1043,19 @@ export const InventoryView: React.FC = () => {
                   </div>
 
                   {visibleMovements.length === 0 ? (
-                    movements.length === 0 ? (
+                    scopedMovements.length === 0 ? (
                       <EmptyState
                         icon="history"
-                        title="No movements yet"
-                        text="Every receipt, production, issue, return and adjustment will appear here in order. Ledger entries never change or disappear."
+                        title={
+                          scopedWarehouse
+                            ? `No movements in ${scopedWarehouse.name_ar} yet`
+                            : 'No movements yet'
+                        }
+                        text={
+                          scopedWarehouse
+                            ? `Every receipt, production, issue, return and adjustment for ${scopedWarehouse.name_ar} (${scopedWarehouse.code}) will appear here in order.`
+                            : 'Every receipt, production, issue, return and adjustment will appear here in order. Ledger entries never change or disappear.'
+                        }
                         action={
                           canWrite ? (
                             <button
@@ -1435,7 +1532,7 @@ export const InventoryView: React.FC = () => {
       )}
       {dialog?.type === 'movement' && (
         <MovementDialog
-          batches={batches}
+          batches={scopedBatches}
           items={items}
           warehouses={warehouses}
           initialBatchId={dialog.batchId}
