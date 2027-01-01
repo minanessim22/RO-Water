@@ -9,6 +9,7 @@ import {
   STOCK_STATUS_FILTERS,
   WAREHOUSE_KIND_META,
   batchTraceEvents,
+  batchTraceUrl,
   daysUntil,
   effectiveBatchStatus,
   filterMovements,
@@ -33,9 +34,11 @@ import { fetchInventory } from '../../api/inventory.ts';
 import type { InventorySnapshot } from '../../api/inventory.ts';
 import { InvIcon } from './icons.tsx';
 import type { InvIconName } from './icons.tsx';
+import { QrCode } from './QrCode.tsx';
 import {
   BatchDialog,
   ItemDialog,
+  LabelDialog,
   MovementDialog,
   WarehouseDialog,
 } from './InventoryDialogs.tsx';
@@ -49,6 +52,7 @@ type DialogState =
   | { type: 'warehouse'; warehouse: InventoryWarehouse | null }
   | { type: 'batch'; batch: InventoryBatch }
   | { type: 'movement'; batchId?: string }
+  | { type: 'label'; batch: InventoryBatch }
   | null;
 
 const EMPTY_SNAPSHOT: InventorySnapshot = {
@@ -115,7 +119,8 @@ const BatchTracePanel: React.FC<{
   today: string;
   canWrite: boolean;
   onEdit: (batch: InventoryBatch) => void;
-}> = ({ batch, item, warehouse, movements, today, canWrite, onEdit }) => {
+  onPrintLabels: (batch: InventoryBatch) => void;
+}> = ({ batch, item, warehouse, movements, today, canWrite, onEdit, onPrintLabels }) => {
   const statusKey = effectiveBatchStatus(batch, today);
   const statusMeta = EFFECTIVE_STATUS_META[statusKey];
   const events = useMemo(() => batchTraceEvents(movements, batch.id), [movements, batch.id]);
@@ -130,6 +135,10 @@ const BatchTracePanel: React.FC<{
   const days = daysUntil(batch.expiry_date, today);
   const expiryHint =
     days == null ? '' : days < 0 ? `${Math.abs(days)}d overdue` : days <= EXPIRY_WARNING_DAYS ? `${days}d left` : '';
+  const traceUrl = batchTraceUrl(
+    batch.id,
+    typeof window !== 'undefined' ? window.location.origin + window.location.pathname : ''
+  );
 
   return (
     <aside className="inv-card inv-trace" aria-label={`Trace for batch ${batch.batch_no}`}>
@@ -167,6 +176,24 @@ const BatchTracePanel: React.FC<{
       </div>
 
       <div className="inv-trace-body">
+        <div className="inv-trace-qr">
+          <div className="inv-trace-qr-code">
+            <QrCode value={traceUrl} label={`Trace QR for batch ${batch.batch_no}`} />
+          </div>
+          <div className="inv-trace-qr-copy">
+            <b>Scan to trace this batch</b>
+            <span>Printed labels carry this QR and open the batch after sign-in.</span>
+            <button
+              type="button"
+              className="inv-btn inv-btn--ghost inv-btn--sm"
+              onClick={() => onPrintLabels(batch)}
+            >
+              <InvIcon name="label" />
+              Print labels
+            </button>
+          </div>
+        </div>
+
         <dl className="inv-meta">
           <div>
             <dt>Production date</dt>
@@ -288,6 +315,7 @@ export const InventoryView: React.FC = () => {
   const [selectedBatchId, setSelectedBatchId] = useState('');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [pendingBatchLink, setPendingBatchLink] = useState<string | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
@@ -309,6 +337,36 @@ export const InventoryView: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A scanned label opens /?batch=<id>. Consume the parameter once (so going
+  // back Home does not reopen the batch) and remember it until data arrives.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('batch')) return;
+    const value = (url.searchParams.get('batch') || '').trim();
+    url.searchParams.delete('batch');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    setPendingBatchLink(value);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingBatchLink || !data) return;
+    const match = data.batches.find((batch) => batch.id === pendingBatchLink);
+    if (match) {
+      setTab('stock');
+      setStatus('all');
+      setQuery('');
+      setSelectedBatchId(match.id);
+      setNotice({ tone: 'ok', text: `Opened the trace for batch ${match.batch_no}.` });
+    } else {
+      setNotice({
+        tone: 'error',
+        text: 'This trace link does not match a batch in your inventory. It may be from another factory or the batch was removed.',
+      });
+    }
+    setPendingBatchLink(null);
+  }, [pendingBatchLink, data]);
 
   const handleSaved = (outcome: SavedOutcome) => {
     setDialog(null);
@@ -826,6 +884,7 @@ export const InventoryView: React.FC = () => {
                     today={today}
                     canWrite={canWrite}
                     onEdit={(batch) => setDialog({ type: 'batch', batch })}
+                    onPrintLabels={(batch) => setDialog({ type: 'label', batch })}
                   />
                 )}
               </div>
@@ -1293,6 +1352,20 @@ export const InventoryView: React.FC = () => {
           initialBatchId={dialog.batchId}
           onClose={() => setDialog(null)}
           onSaved={handleSaved}
+        />
+      )}
+      {dialog?.type === 'label' && (
+        <LabelDialog
+          batch={dialog.batch}
+          item={itemById.get(dialog.batch.item_id)}
+          warehouse={warehouseById.get(dialog.batch.warehouse_id)}
+          traceUrl={batchTraceUrl(
+            dialog.batch.id,
+            typeof window !== 'undefined'
+              ? window.location.origin + window.location.pathname
+              : ''
+          )}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>

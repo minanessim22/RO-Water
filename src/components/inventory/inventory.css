@@ -2216,3 +2216,444 @@ dialog.inv-dialog {
     animation: none;
   }
 }
+
+/* ------------------------------ QR + labels ------------------------------- */
+.inv-qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.inv-qr--unavailable {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.4rem;
+  background: #ffffff;
+  color: #0b1f28;
+  font: 800 0.6rem/1 'Inter', sans-serif;
+}
+
+.inv-trace-qr {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.7rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.8rem;
+  background: var(--surface-1);
+}
+
+.inv-trace-qr-code {
+  flex: none;
+  width: 5.3rem;
+  height: 5.3rem;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.inv-trace-qr-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.inv-trace-qr-copy b {
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.inv-trace-qr-copy span {
+  color: var(--text-tertiary);
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+.inv-trace-qr-copy .inv-btn {
+  margin-top: 0.2rem;
+}
+
+.inv-label-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.85rem;
+  background: #ffffff;
+  color: #0b1f28;
+  box-shadow: var(--elev-card);
+}
+
+.inv-label-preview-qr {
+  flex: none;
+  width: 5.8rem;
+  height: 5.8rem;
+  overflow: hidden;
+  border-radius: 0.45rem;
+  background: #ffffff;
+}
+
+.inv-label-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.inv-label-preview-brand {
+  color: #0e7c86;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.inv-label-preview-batch {
+  color: #0b1f28;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.inv-label-preview-item {
+  color: #122831;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.inv-label-preview-meta {
+  color: #465a64;
+  font-size: 0.64rem;
+  line-height: 1.45;
+}
+
+.inv-label-preview-dates {
+  color: #556a74;
+  font-family: 'Inter', 'Cairo', sans-serif;
+  font-size: 0.6rem;
+  line-height: 1.45;
+}
+
+.inv-label-options {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.inv-label-copies {
+  max-width: 12rem;
+}
+
+.inv-copies-control {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--border-input);
+  border-radius: 0.64rem;
+  background: var(--surface-1);
+}
+
+.inv-copies-control:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-accent) 17%, transparent);
+}
+
+.inv-copies-control button {
+  flex: none;
+  width: 2.35rem;
+  min-height: 2.38rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.inv-copies-control button:hover:not(:disabled) {
+  background: var(--surface-hi);
+}
+
+.inv-copies-control button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.inv-copies-control input {
+  flex: 1;
+  width: 3rem;
+  min-width: 0;
+  min-height: 2.38rem;
+  margin: 0;
+  padding: 0 0.25rem;
+  border: 0;
+  border-inline: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.inv-copies-control input::-webkit-outer-spin-button,
+.inv-copies-control input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.inv-copies-control input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.inv-label-sheet-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--surface-1) 60%, transparent);
+  color: var(--text-tertiary);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.inv-label-sheet-info b {
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.inv-print-root {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .inv-label-options {
+    grid-template-columns: 1fr;
+  }
+
+  .inv-label-preview {
+    gap: 0.6rem;
+    padding: 0.62rem;
+  }
+
+  .inv-label-preview-qr {
+    width: 4.9rem;
+    height: 4.9rem;
+  }
+
+  .inv-label-preview-batch {
+    font-size: 0.85rem;
+  }
+}
+
+/* Print: the app shell is hidden and only the label sheet is shown. The A4
+   page margins come from the shared @page rule in forms.css (A4 portrait,
+   9/8/10 mm), so the 2 × 5 grid of 92 × 50 mm labels (188 × 266 mm) fits. */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+  }
+
+  body.has-inv-print {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.has-inv-print > #root {
+    display: none !important;
+  }
+
+  body.has-inv-print .inv-print-root {
+    display: block !important;
+  }
+
+  .inv-print-root {
+    color: #122831;
+    font-family: 'Cairo', 'Inter', sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .inv-label-page {
+    display: grid;
+    grid-template-columns: repeat(2, 92mm);
+    grid-auto-rows: 50mm;
+    gap: 4mm;
+    justify-content: center;
+    align-content: start;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .inv-label-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .inv-label {
+    display: flex;
+    align-items: stretch;
+    gap: 2.6mm;
+    box-sizing: border-box;
+    width: 92mm;
+    height: 50mm;
+    padding: 2.4mm;
+    overflow: hidden;
+    border: 0.3mm dashed #94a6ae;
+    border-radius: 1.2mm;
+    background: #ffffff;
+    color: #122831;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .inv-label-qr {
+    flex: none;
+    align-self: center;
+    width: 36mm;
+    height: 36mm;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .inv-label-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.6mm;
+  }
+
+  .inv-label-brand {
+    overflow: hidden;
+    color: #0e7c86;
+    font-family: 'Inter', sans-serif;
+    font-size: 5.4pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .inv-label-batch {
+    overflow: hidden;
+    color: #0b1f28;
+    font-family: 'Inter', sans-serif;
+    font-size: 12.5pt;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inv-label-item {
+    display: -webkit-box;
+    overflow: hidden;
+    color: #122831;
+    font-family: 'Cairo', sans-serif;
+    font-size: 9pt;
+    font-weight: 700;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .inv-label-meta {
+    overflow: hidden;
+    color: #465a64;
+    font-family: 'Cairo', sans-serif;
+    font-size: 6.6pt;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inv-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2mm;
+    margin-top: 0.4mm;
+  }
+
+  .inv-label-qty {
+    color: #0b1f28;
+    font-family: 'Inter', sans-serif;
+    font-size: 9.5pt;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .inv-label-qty small {
+    margin-inline-start: 0.6mm;
+    color: #465a64;
+    font-family: 'Cairo', sans-serif;
+    font-size: 6.8pt;
+    font-weight: 700;
+  }
+
+  .inv-label-qc {
+    max-width: 22mm;
+    overflow: hidden;
+    color: #465a64;
+    font-family: 'Inter', sans-serif;
+    font-size: 6.2pt;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inv-label-dates {
+    color: #314b57;
+    font-family: 'Inter', 'Cairo', sans-serif;
+    font-size: 6.4pt;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .inv-label-scan {
+    margin-top: 0.6mm;
+    color: #0e7c86;
+    font-family: 'Inter', sans-serif;
+    font-size: 5.2pt;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+}

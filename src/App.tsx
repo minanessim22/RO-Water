@@ -60,6 +60,14 @@ export const AppContent: React.FC = () => {
     if (!hasSidebar) setNavOpen(false);
   }, [hasSidebar]);
 
+  // QR label deep link: /?batch=<id> opens the Inventory workspace after
+  // sign-in. InventoryView consumes the parameter and selects the batch.
+  useEffect(() => {
+    if (isBooting || !session || loginRequired || currentView !== 'home') return;
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).has('batch')) setView('inventory');
+  }, [isBooting, session, loginRequired, currentView, setView]);
+
   // Scroll reveal observer matching app.js
   useEffect(() => {
     if (typeof window === 'undefined') return;
