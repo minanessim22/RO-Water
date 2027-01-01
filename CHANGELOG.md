@@ -8,6 +8,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **English-first item and warehouse names outside Forms & Documents**:
+  Inventory tables, the trace panel, batch/movement dialogs, new-batch item
+  and warehouse pickers, the label preview/print sheet and new audit details
+  now display the English item/warehouse name when set, falling back to the
+  Arabic data name. New `itemDisplayName` / `warehouseDisplayName` helpers
+  (with unit tests) are used for display and English-first sorting; the
+  underlying data was not modified. Migration `20270101135157_audit_english_labels.sql`
+  updates the batch audit trigger to store English-first item/warehouse
+  labels in new audit entries (keys, actions and RLS unchanged). Suite now
+  **284 tests / 51 suites**; regressions Trace 22/22, QR 24/24 (label
+  expectations updated to English-first names), Inventory 48/48, Home 26/26,
+  Admin 85/85, Forms 48/48.
 - **English interface everywhere except Forms & Documents**:
   - The public batch trace page (`/?trace=<code>`) is now **English LTR**:
     status labels, expiry hints, dates, batch/quantity meta, warehouse, staff
@@ -28,7 +40,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     updates `get_public_batch_trace` to return the warehouse's English name
     when available (falling back to Arabic); the returned keys and the public
     whitelist are unchanged.
-  - **Tests/QA** — typecheck OK; **282 tests / 50 suites**. Trace QA was
+  - **Tests/QA** — typecheck OK; **284 tests / 51 suites**. Trace QA was
     updated for English/LTR and passed **22/22** (public view, hidden
     internals, expired/unknown/empty/error+retry, phone + dark, staff timeline
     with English labels, QR decode, quick movement, open in Inventory, viewer

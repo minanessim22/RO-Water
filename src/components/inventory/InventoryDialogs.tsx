@@ -17,7 +17,9 @@ import {
   formatInventoryStamp,
   formatQty,
   inventoryErrorMessage,
+  itemDisplayName,
   parseInventoryNumber,
+  warehouseDisplayName,
 } from '../../domain/inventory.ts';
 import type {
   InventoryBatch,
@@ -607,12 +609,12 @@ export const BatchDialog: React.FC<{
       <div className="inv-identity-box">
         <div>
           <span>Item</span>
-          <b dir="auto">{shownItem ? shownItem.name_ar : '—'}</b>
+          <b dir="auto">{shownItem ? itemDisplayName(shownItem) || '—' : '—'}</b>
           <small>{shownItem ? shownItem.sku : ''}</small>
         </div>
         <div>
           <span>Warehouse</span>
-          <b dir="auto">{shownWarehouse ? shownWarehouse.name_ar : '—'}</b>
+          <b dir="auto">{shownWarehouse ? warehouseDisplayName(shownWarehouse) || '—' : '—'}</b>
           <small>{shownWarehouse ? shownWarehouse.code : ''}</small>
         </div>
         <div>
@@ -656,7 +658,7 @@ export const BatchDialog: React.FC<{
                 )}
                 {items.map((entry) => (
                   <option key={entry.id} value={entry.id}>
-                    {entry.sku} · {entry.name_ar}
+                    {entry.sku} · {itemDisplayName(entry)}
                   </option>
                 ))}
               </select>
@@ -675,7 +677,7 @@ export const BatchDialog: React.FC<{
                 )}
                 {warehouses.map((entry) => (
                   <option key={entry.id} value={entry.id}>
-                    {entry.code} · {entry.name_ar}
+                    {entry.code} · {warehouseDisplayName(entry)}
                   </option>
                 ))}
               </select>
@@ -811,7 +813,7 @@ export const MovementDialog: React.FC<{
       items
         .filter((item) => item.active)
         .slice()
-        .sort((a, b) => a.name_ar.localeCompare(b.name_ar, 'ar')),
+        .sort((a, b) => itemDisplayName(a).localeCompare(itemDisplayName(b), 'en')),
     [items]
   );
   const activeWarehouses = useMemo(
@@ -843,8 +845,8 @@ export const MovementDialog: React.FC<{
         .filter((batch) => itemById.has(batch.item_id) && batchAllowed(batch, kind))
         .slice()
         .sort((a, b) => {
-          const an = itemById.get(a.item_id)?.name_ar ?? '';
-          const bn = itemById.get(b.item_id)?.name_ar ?? '';
+      const an = itemDisplayName(itemById.get(a.item_id));
+      const bn = itemDisplayName(itemById.get(b.item_id));
           return an.localeCompare(bn, 'ar') || a.batch_no.localeCompare(b.batch_no);
         }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1114,7 +1116,7 @@ export const MovementDialog: React.FC<{
                 const warehouse = warehouseById.get(batch.warehouse_id);
                 return (
                   <option key={batch.id} value={batch.id}>
-                    {item?.name_ar ?? '—'} · {batch.batch_no} · {warehouse?.code ?? '—'} ·{' '}
+          {item ? itemDisplayName(item) || '—' : '—'} · {batch.batch_no} · {warehouse?.code ?? '—'} ·{' '}
                     {formatQty(batch.qty_on_hand)} {item?.unit ?? ''}
                     {batch.status !== 'available'
                       ? ` · ${BATCH_STATUS_META[batch.status].en}`
@@ -1131,10 +1133,10 @@ export const MovementDialog: React.FC<{
               <div>
                 <b>
                   <span className="inv-mono">{selectedBatch.batch_no}</span> ·{' '}
-                  <span dir="auto">{selectedItem.name_ar}</span>
+            <span dir="auto">{itemDisplayName(selectedItem)}</span>
                 </b>
                 <small dir="auto">
-                  {selectedWarehouse?.name_ar} ({selectedWarehouse?.code}) · On hand{' '}
+            {selectedWarehouse ? warehouseDisplayName(selectedWarehouse) : '—'} ({selectedWarehouse?.code}) · On hand{' '}
                   {formatQty(selectedBatch.qty_on_hand)} {selectedItem.unit}
                   {selectedBatch.expiry_date
                     ? ` · expires ${selectedBatch.expiry_date}`
@@ -1175,7 +1177,7 @@ export const MovementDialog: React.FC<{
                 <option value="">Select item…</option>
                 {activeItems.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name_ar} · {item.sku} ({item.unit})
+          {itemDisplayName(item)} · {item.sku} ({item.unit})
                   </option>
                 ))}
               </select>
@@ -1194,7 +1196,7 @@ export const MovementDialog: React.FC<{
                 <option value="">Select warehouse…</option>
                 {activeWarehouses.map((warehouse) => (
                   <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.name_ar} · {warehouse.code}
+          {warehouseDisplayName(warehouse)} · {warehouse.code}
                   </option>
                 ))}
               </select>
@@ -1415,7 +1417,7 @@ export const MovementEditDialog: React.FC<{
       <div className="inv-identity-box">
         <div>
           <span>Item</span>
-          <b dir="auto">{item ? item.name_ar : '—'}</b>
+            <b dir="auto">{item ? itemDisplayName(item) || '—' : '—'}</b>
           <small>{item ? item.sku : ''}</small>
         </div>
         <div>
@@ -1555,9 +1557,9 @@ export const LabelDialog: React.FC<{
     window.setTimeout(restore, 60000);
   };
 
-  const itemName = item?.name_ar ?? '—';
+  const itemName = itemDisplayName(item) || '—';
   const unit = item?.unit ?? '';
-  const warehouseName = warehouse?.name_ar ?? '—';
+  const warehouseName = warehouseDisplayName(warehouse) || '—';
   const warehouseCode = warehouse?.code ?? '';
 
   return (
