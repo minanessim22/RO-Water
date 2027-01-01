@@ -8,6 +8,7 @@
  */
 import { supabase } from './supabase.ts';
 import { normalizeStoredRole, type StoredRole } from '../domain/roles.ts';
+import { normalizePages, type PageKey } from '../domain/pages.ts';
 
 const REP = 'return=representation';
 
@@ -16,6 +17,8 @@ export interface UserAccess {
   email: string;
   role: StoredRole;
   timesheet: boolean;
+  /** Pages this account may use (administrators always have all). */
+  pages: PageKey[];
 }
 
 type Row = Record<string, unknown>;
@@ -26,6 +29,7 @@ export function mapUserAccess(row: Row): UserAccess {
     email: String(row.email ?? ''),
     role: normalizeStoredRole(row.role),
     timesheet: row.timesheet === true,
+    pages: normalizePages(row.pages),
   };
 }
 
@@ -33,7 +37,7 @@ export function mapUserAccess(row: Row): UserAccess {
 export async function listUserAccess(): Promise<UserAccess[]> {
   const rows = await supabase.api<Row[]>(
     'GET',
-    'user_roles?select=user_id,email,role,timesheet&order=email.asc'
+    'user_roles?select=user_id,email,role,timesheet,pages&order=email.asc'
   );
   return (Array.isArray(rows) ? rows : []).map(mapUserAccess);
 }
@@ -51,6 +55,25 @@ export async function updateUserAccess(
     'PATCH',
     `user_roles?user_id=eq.${encodeURIComponent(userId)}`,
     { role, timesheet },
+    true,
+    REP
+  );
+  if (!rows || !rows[0]) throw new Error('access_update_failed');
+  return mapUserAccess(rows[0]);
+}
+
+/**
+ * Save the pages an account may use. Administrators always have every page;
+ * the database enforces known page keys and keeps the role rules.
+ */
+export async function updateUserPages(
+  userId: string,
+  pages: PageKey[]
+): Promise<UserAccess> {
+  const rows = await supabase.api<Row[]>(
+    'PATCH',
+    `user_roles?user_id=eq.${encodeURIComponent(userId)}`,
+    { pages },
     true,
     REP
   );

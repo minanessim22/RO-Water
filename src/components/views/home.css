@@ -373,6 +373,29 @@
   line-height: 1.5;
 }
 
+.home-no-access {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1.2rem 1rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 1rem;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.home-no-access b {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.home-no-access span {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

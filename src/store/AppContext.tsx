@@ -14,6 +14,12 @@ import {
   normalizeAppRole,
   type AppRole,
 } from '../domain/roles.ts';
+import {
+  ALL_PAGES,
+  canUsePage,
+  normalizePages,
+  type PageKey,
+} from '../domain/pages.ts';
 
 export type ViewType =
   | 'home'
@@ -42,6 +48,9 @@ export interface AppContextType {
   session: AuthSession | null;
   role: AppRole | null;
   isAdmin: boolean;
+  /** Pages the signed-in account may use (administrators always have all). */
+  pages: PageKey[];
+  canAccessPage: (page: PageKey) => boolean;
   hasTs: boolean;
   canWrite: boolean;
   userEmail: string;
@@ -130,6 +139,12 @@ function uuid(): string {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSessionState] = useState<AuthSession | null>(() => supabase.loadSession());
   const [role, setRole] = useState<AppRole | null>(null);
+  const [pages, setPages] = useState<PageKey[]>([...ALL_PAGES]);
+  const pagesRef = useRef<PageKey[]>([...ALL_PAGES]);
+  const applyPages = useCallback((next: PageKey[]) => {
+    pagesRef.current = next;
+    setPages(next);
+  }, []);
   const [hasTs, setHasTs] = useState(false);
   const [currentView, setViewRaw] = useState<ViewType>('home');
   const [formsEpoch, setFormsEpoch] = useState(0);
@@ -172,6 +187,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const canWrite = canEditRole(role);
   const isAdmin = isAdminRole(role);
+  const canAccessPage = useCallback(
+    (page: PageKey) => canUsePage(role, pages, page),
+    [role, pages]
+  );
 
   const userEmail = useMemo(() => emailFromSession(session), [session]);
 
@@ -187,19 +206,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setView = useCallback(
     (v: ViewType) => {
-      if (v === 'calc' && !canWrite) v = 'home';
-      if (v === 'time' && !(session && hasTs)) v = 'home';
-      if (v === 'stats' && !session) v = 'home';
-      if (v === 'prod' && !session) v = 'home';
-      if (v === 'forms' && !session) v = 'home';
-      if (v === 'inventory' && !session) v = 'home';
+      if (v === 'main' && !canAccessPage('water')) v = 'home';
+      if (v === 'samp' && !canAccessPage('water')) v = 'home';
+      if (v === 'calc' && (!canWrite || !canAccessPage('water'))) v = 'home';
+      if (v === 'time' && (!(session && hasTs) || !canAccessPage('timesheet'))) v = 'home';
+      if (v === 'stats' && (!session || !canAccessPage('analysis'))) v = 'home';
+      if (v === 'prod' && (!session || !canAccessPage('production'))) v = 'home';
+      if (v === 'forms' && (!session || !canAccessPage('forms'))) v = 'home';
+      if (v === 'inventory' && (!session || !canAccessPage('inventory'))) v = 'home';
       if (v === 'admin' && !isAdmin) v = 'home';
       setViewRaw(v);
   // Choosing "Forms & Documents" again (even while already there) returns
       // to the documents hub instead of leaving a form editor open.
       if (v === 'forms') setFormsEpoch((n) => n + 1);
     },
-    [canWrite, session, hasTs, isAdmin]
+    [canAccessPage, canWrite, session, hasTs, isAdmin]
   );
 
   const setSelectedDay = useCallback((d: string) => {
@@ -207,27 +228,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedDayState(d);
   }, []);
 
-  const loadRole = useCallback(async (): Promise<{ r: AppRole | null; ts: boolean }> => {
+  const loadRole = useCallback(
+    async (): Promise<{ r: AppRole | null; ts: boolean; p: PageKey[] }> => {
     try {
       // Always filter to the signed-in user's own row. RLS lets administrators
       // read every user_roles row, so an unfiltered query would otherwise
       // return somebody else's role first.
       const current = supabase.getSession();
       const uid = current ? userIdFromSession(current) : '';
-      if (!uid) return { r: null, ts: false };
+      if (!uid) return { r: null, ts: false, p: [...ALL_PAGES] };
       const filter = `&user_id=eq.${encodeURIComponent(uid)}`;
       let r: any;
       try {
-        r = await supabase.api('GET', `user_roles?select=role,timesheet${filter}`);
+        r = await supabase.api('GET', `user_roles?select=role,timesheet,pages${filter}`);
       } catch (e: any) {
         if (e.net) throw e;
-        r = await supabase.api('GET', `user_roles?select=role${filter}`);
+        try {
+          r = await supabase.api('GET', `user_roles?select=role,timesheet${filter}`);
+        } catch (e2: any) {
+          if (e2.net) throw e2;
+          r = await supabase.api('GET', `user_roles?select=role${filter}`);
+        }
       }
       const fetchedRole = r && r[0] ? normalizeAppRole(r[0].role) : null;
       const fetchedTs = !!(r && r[0] && r[0].timesheet);
-      return { r: fetchedRole, ts: fetchedTs };
+      const fetchedPages = normalizePages(r && r[0] ? r[0].pages : undefined);
+      return { r: fetchedRole, ts: fetchedTs, p: fetchedPages };
     } catch {
-      return { r: null, ts: false };
+      return { r: null, ts: false, p: [...ALL_PAGES] };
     }
   }, []);
 
@@ -259,6 +287,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       OfflineStorage.saveCache({
         role,
+        pages: pagesRef.current,
         rows: newRows,
         limits: newLimits,
         ts: hasTs,
@@ -298,6 +327,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await supabase.signOut();
       setSessionState(null);
       setRole(null);
+      applyPages([...ALL_PAGES]);
       setHasTs(false);
       setServerRows([]);
       setLimits({});
@@ -313,7 +343,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       stopPoll();
       setLoginError(msg || '');
     },
-    [stopPoll]
+    [applyPages, stopPoll]
   );
 
   const enterApp = useCallback(
@@ -337,13 +367,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       setRole(roleInfo.r);
+      applyPages(roleInfo.p);
       // Administrators can read/write every timesheet row, so the personal
       // timesheet module is always available to them.
       setHasTs(roleInfo.ts || roleInfo.r === 'admin');
       await reload();
       startPoll();
     },
-    [loadRole, reload, signOut, startPoll]
+    [applyPages, loadRole, reload, signOut, startPoll]
   );
 
   const signIn = useCallback(
@@ -543,6 +574,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (cached && cached.role) {
             const cachedRole = normalizeAppRole(cached.role);
             setRole(cachedRole);
+            applyPages(normalizePages(cached.pages));
             setHasTs(!!cached.ts || cachedRole === 'admin');
             setServerRows(cached.rows || []);
             setLimits(cached.limits || {});
@@ -611,6 +643,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       session,
       role,
       isAdmin,
+      pages,
+      canAccessPage,
       hasTs,
       canWrite,
       userEmail,
@@ -657,6 +691,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       session,
       role,
       isAdmin,
+      pages,
+      canAccessPage,
       hasTs,
       canWrite,
       userEmail,

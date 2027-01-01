@@ -8,6 +8,31 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Per-user page access in Administration · Users & access**:
+  - New **Pages** column and **Page access** dialog for non-administrator
+    accounts: choose among six pages — Water Station, Inventory & Traceability,
+    Daily Production, Analysis, Forms & Documents, My Timesheet — with
+    Select all / Clear all and Save. Rows show `All pages` / `N of 6 pages` /
+    `No pages`; administrators always have every page (shown as read-only
+    `All pages`). Existing and new accounts default to all pages.
+  - Home shows only allowed workspace cards, hero shortcuts and quick
+    actions; the Water Station tools (Line Sample, Blend calculator, TDS
+    limits) follow the Water Station page while role rules still apply;
+    navigation guards block restricted views; the staff trace view requires
+    the Inventory page; users with zero pages still reach Home and see a
+    contact-administrator message. Pages are cached with the role for offline
+    use and refreshed on sign-in.
+  - Supabase migration `20270101140450_user_page_access.sql` adds
+    `user_roles.pages` (`text[]`, default all six pages, CHECK over the allowed
+    keys) and updates the access audit trigger to store pages before/after and
+    mark `pages updated` in the summary; the Audit log shows a Pages line
+    (friendly page labels). Verified on production inside a rolled-back
+    transaction.
+  - Domain `src/domain/pages.ts` + `tests/domain/pages.test.ts`; audit pages
+    tests. Suite now **296 tests / 53 suites**; Administrator QA **106/106**
+    (Pages dialog Save/Clear/Select all, PATCH, audit pages line, restricted
+    editor/viewer Home, zero pages, phone 390px dark); regressions Trace
+    22/22, QR 24/24, Inventory 48/48, Home 26/26, Forms 48/48.
 - **English-first item and warehouse names outside Forms & Documents**:
   Inventory tables, the trace panel, batch/movement dialogs, new-batch item
   and warehouse pickers, the label preview/print sheet and new audit details
@@ -17,7 +42,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   underlying data was not modified. Migration `20270101135157_audit_english_labels.sql`
   updates the batch audit trigger to store English-first item/warehouse
   labels in new audit entries (keys, actions and RLS unchanged). Suite now
-  **284 tests / 51 suites**; regressions Trace 22/22, QR 24/24 (label
+  **296 tests / 53 suites**; regressions Trace 22/22, QR 24/24 (label
   expectations updated to English-first names), Inventory 48/48, Home 26/26,
   Admin 85/85, Forms 48/48.
 - **English interface everywhere except Forms & Documents**:
@@ -40,7 +65,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     updates `get_public_batch_trace` to return the warehouse's English name
     when available (falling back to Arabic); the returned keys and the public
     whitelist are unchanged.
-  - **Tests/QA** — typecheck OK; **284 tests / 51 suites**. Trace QA was
+- **Tests/QA** — typecheck OK; **296 tests / 53 suites**. Trace QA was
     updated for English/LTR and passed **22/22** (public view, hidden
     internals, expired/unknown/empty/error+retry, phone + dark, staff timeline
     with English labels, QR decode, quick movement, open in Inventory, viewer

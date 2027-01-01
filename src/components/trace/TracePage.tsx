@@ -311,8 +311,8 @@ const TraceCard: React.FC<{
  * record a movement, print the label and open the batch in Inventory.
  */
 export const TracePage: React.FC<{ code: string }> = ({ code }) => {
-  const { role, session } = useApp();
-  const staff = !!session && !!role;
+  const { role, session, canAccessPage } = useApp();
+  const staff = !!session && !!role && canAccessPage('inventory');
   const canWrite = staff && canEditRole(role);
   const cleanCode = String(code ?? '').trim().toUpperCase();
   const base = appBase();

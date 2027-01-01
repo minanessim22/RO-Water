@@ -40,6 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   const {
     role,
     canWrite,
+    canAccessPage,
     currentView,
     userName,
     userEmail,
@@ -53,6 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   } = useApp();
 
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  const canWater = canAccessPage('water');
   const timerRef = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
 
@@ -153,21 +155,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
         <div className="side-scroll">
           <div className="side-group">
             <span className="side-label">Water Station</span>
-            <NavItem
-              id="navWaterBtn"
-              icon="💧"
-              label="Water Station"
-              active={currentView === 'main'}
-              onClick={() => go(() => setView('main'))}
-            />
-            <NavItem
-              id="navSampBtn"
-              icon="🧪"
-              label="Line Sample"
-              active={currentView === 'samp'}
-              onClick={() => go(() => setView('samp'))}
-            />
-            {canWrite && (
+            {canWater && (
+              <NavItem
+                id="navWaterBtn"
+                icon="💧"
+                label="Water Station"
+                active={currentView === 'main'}
+                onClick={() => go(() => setView('main'))}
+              />
+            )}
+            {canWater && (
+              <NavItem
+                id="navSampBtn"
+                icon="🧪"
+                label="Line Sample"
+                active={currentView === 'samp'}
+                onClick={() => go(() => setView('samp'))}
+              />
+            )}
+            {canWater && canWrite && (
               <NavItem
                 id="navCalcBtn"
                 icon="🧮"
@@ -176,7 +182,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
                 onClick={() => go(() => setView('calc'))}
               />
             )}
-            {canWrite && (
+            {canWater && canWrite && (
               <NavItem
                 id="navLimBtn"
                 icon="⚙️"

@@ -12,8 +12,16 @@ import {
   deleteUserAccess,
   listUserAccess,
   updateUserAccess,
+  updateUserPages,
 } from '../../api/adminUsers.ts';
 import type { UserAccess } from '../../api/adminUsers.ts';
+import {
+  PAGE_KEYS,
+  PAGE_META,
+  normalizePages,
+  pageAccessLabel,
+  type PageKey,
+} from '../../domain/pages.ts';
 import { fetchAuditLog } from '../../api/audit.ts';
 import type { AuditEntry } from '../../api/audit.ts';
 import {
@@ -64,6 +72,9 @@ function adminErrorMessage(error: unknown): string {
   }
   if (raw.includes('ADMIN_REQUIRED') || raw.includes('access_update_failed')) {
     return 'Only administrators can change user access.';
+  }
+  if (raw.includes('user_roles_pages_allowed') || raw.includes('23514')) {
+    return 'Page access contains an invalid page. Refresh the list and try again.';
   }
   if (e?.net) return 'No internet connection. Try again once you are online.';
   if (e?.status === 401 || e?.status === 403 || /permission|row-level/i.test(raw)) {
@@ -234,7 +245,8 @@ const AddUserDialog: React.FC<{
             <InvIcon name="lock" />
             The e-mail is marked confirmed, so the person can sign in straight away
             with the password you set. Share it through a secure channel — the app
-            never shows or stores it again.
+            never shows or stores it again. New accounts start with every page;
+            adjust them from the Pages column afterwards.
           </p>
           {error && (
             <div className="adm-form-error" role="alert">
@@ -267,6 +279,150 @@ const AddUserDialog: React.FC<{
 };
 
 /**
+ * Per-user page access dialog: choose which pages an account may use. Home is
+ * always the hub; role rules still apply inside an allowed page.
+ */
+const PagesDialog: React.FC<{
+  user: UserAccess;
+  onClose: () => void;
+  onSaved: (user: UserAccess, message: string) => void;
+}> = ({ user, onClose, onSaved }) => {
+  const [selected, setSelected] = useState<PageKey[]>(() => normalizePages(user.pages));
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const toggle = (key: PageKey) => {
+    setSelected((prev) =>
+      prev.includes(key)
+        ? prev.filter((entry) => entry !== key)
+        : PAGE_KEYS.filter((entry) => prev.includes(entry) || entry === key)
+    );
+    setError('');
+  };
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    setError('');
+    const ordered = PAGE_KEYS.filter((key) => selected.includes(key));
+    setBusy(true);
+    try {
+      const updated = await updateUserPages(user.user_id, ordered);
+      onSaved(
+        updated,
+        `Page access updated for ${user.email || 'this account'} — ${pageAccessLabel(updated.pages)}.`
+      );
+    } catch (err) {
+      setError(adminErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalDialog isOpen onClose={onClose} ariaLabel="Page access" className="adm-dialog">
+      <form className="sheet adm-sheet" onSubmit={submit} noValidate>
+        <div className="adm-sheet-head">
+          <div>
+            <span className="adm-sheet-kicker">Administration · page access</span>
+            <h2>Pages for {user.email || 'this account'}</h2>
+            <p>
+              Choose the pages this account can use. Home is always available as the hub;
+              actions inside an allowed page still follow the role ({ROLE_META[user.role].label}).
+            </p>
+          </div>
+          <button
+            type="button"
+            className="adm-icon-btn"
+            onClick={onClose}
+            aria-label="Close dialog"
+            disabled={busy}
+          >
+            <InvIcon name="close" />
+          </button>
+        </div>
+        <div className="adm-sheet-body">
+          <div className="adm-page-actions">
+            <button
+              type="button"
+              className="adm-btn adm-btn--ghost adm-btn--sm"
+              onClick={() => {
+                setSelected([...PAGE_KEYS]);
+                setError('');
+              }}
+              disabled={busy}
+            >
+              Select all
+            </button>
+            <button
+              type="button"
+              className="adm-btn adm-btn--ghost adm-btn--sm"
+              onClick={() => {
+                setSelected([]);
+                setError('');
+              }}
+              disabled={busy}
+            >
+              Clear all
+            </button>
+            <span>{pageAccessLabel(selected)}</span>
+          </div>
+
+          <div className="adm-page-list">
+            {PAGE_KEYS.map((key) => {
+              const meta = PAGE_META[key];
+              const checked = selected.includes(key);
+              return (
+                <label key={key} className={`adm-page-option${checked ? ' is-checked' : ''}`}>
+                  <input
+                    type="checkbox"
+                    name={`page_${key}`}
+                    checked={checked}
+                    onChange={() => toggle(key)}
+                    aria-label={`Allow ${meta.label}`}
+                  />
+                  <span className="adm-page-text">
+                    <b>{meta.label}</b>
+                    <small>{meta.description}</small>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+
+          <p className="adm-sheet-note">
+            <InvIcon name="lock" />
+            Administrators always have every page. A user with no pages can still sign in to
+            Home and will be asked to contact an administrator. The Timesheet switch also has
+            to be enabled for the My Timesheet page.
+          </p>
+
+          {error && (
+            <div className="adm-form-error" role="alert">
+              <InvIcon name="alert" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+        <div className="adm-sheet-foot">
+          <button
+            type="button"
+            className="adm-btn adm-btn--ghost"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button type="submit" className="adm-btn adm-btn--primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Save pages'}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
+  );
+};
+
+/**
  * Admin-only "Users & access" workspace.
  *  - Team access: list every account, approve/change roles, enable/disable
  *    timesheet access, add a sign-in account and delete an account.
@@ -288,6 +444,7 @@ export const AdminView: React.FC = () => {
   const [savingId, setSavingId] = useState('');
   const [query, setQuery] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [pagesFor, setPagesFor] = useState<UserAccess | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState('');
   const [deletingId, setDeletingId] = useState('');
 
@@ -403,6 +560,15 @@ export const AdminView: React.FC = () => {
           : `Account ${created.email} added as ${ROLE_META[created.role].label}. It can sign in now with the password you set.`,
     });
     void load(true);
+    void loadAudit();
+  };
+
+  const handlePagesSaved = (updated: UserAccess, message: string) => {
+    setRows((prev) =>
+      prev.map((row) => (row.user_id === updated.user_id ? updated : row))
+    );
+    setPagesFor(null);
+    setNotice({ tone: 'ok', text: message });
     void loadAudit();
   };
 
@@ -779,7 +945,7 @@ export const AdminView: React.FC = () => {
                     <p>
                       Changes apply immediately on the database. You cannot change or
                       delete your own account here, and the last administrator cannot
-                      be removed.
+                      be removed. Page access is set per account from the Pages column.
                     </p>
                   </div>
                   <div className="adm-toolbar-actions">
@@ -841,10 +1007,11 @@ export const AdminView: React.FC = () => {
                     <table className="adm-table">
                       <thead>
                         <tr>
-                          <th scope="col">Account</th>
-                          <th scope="col">Role</th>
-                          <th scope="col">Timesheet</th>
-                          <th scope="col" className="adm-actions">
+                      <th scope="col">Account</th>
+                      <th scope="col">Role</th>
+                      <th scope="col">Timesheet</th>
+                      <th scope="col">Pages</th>
+                      <th scope="col" className="adm-actions">
                             <span className="adm-sr">Actions</span>
                           </th>
                         </tr>
@@ -910,6 +1077,33 @@ export const AdminView: React.FC = () => {
                                   />
                                   <span>{draft.timesheet ? 'Enabled' : 'Disabled'}</span>
                                 </label>
+                              </td>
+                              <td className="adm-pages-cell">
+                                {self || row.role === 'admin' ? (
+                                  <span
+                                    className="adm-pages-all"
+                                    title="Administrators always have access to every page"
+                                  >
+                                    All pages
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={`adm-pages-btn${
+                                      normalizePages(row.pages).length === 0 ? ' is-empty' : ''
+                                    }`}
+                                    onClick={() => {
+                                      setPendingDeleteId('');
+                                      setNotice(null);
+                                      setPagesFor(row);
+                                    }}
+                                    disabled={saving || deleting}
+                                    aria-label={`Page access for ${row.email || 'account'}`}
+                                  >
+                                    <InvIcon name="layers" />
+                                    {pageAccessLabel(row.pages)}
+                                  </button>
+                                )}
                               </td>
                               <td className="adm-actions">
                                 <div className="adm-row-actions">
@@ -979,6 +1173,13 @@ export const AdminView: React.FC = () => {
 
       {addOpen && role === 'admin' && (
         <AddUserDialog onClose={() => setAddOpen(false)} onCreated={handleCreated} />
+      )}
+      {pagesFor && role === 'admin' && (
+        <PagesDialog
+          user={pagesFor}
+          onClose={() => setPagesFor(null)}
+          onSaved={handlePagesSaved}
+        />
       )}
     </div>
   );
