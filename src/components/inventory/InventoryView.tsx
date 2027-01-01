@@ -18,6 +18,8 @@ import {
   formatQty,
   inventoryErrorMessage,
   isLowStock,
+  itemDisplayName,
+  warehouseDisplayName,
   movementSigned,
   normalizeInventorySearch,
   publicTraceUrl,
@@ -154,9 +156,9 @@ const BatchTracePanel: React.FC<{
         </div>
         <div className="inv-trace-id">
           <span className="inv-trace-batch inv-mono">{batch.batch_no}</span>
-          <h2 dir="auto">{item.name_ar}</h2>
+          <h2 dir="auto">{itemDisplayName(item)}</h2>
           <p dir="auto">
-            {item.sku} · {warehouse.name_ar} ({warehouse.code})
+            {item.sku} · {warehouseDisplayName(warehouse)} ({warehouse.code})
           </p>
         </div>
         <div className="inv-trace-foot">
@@ -662,7 +664,7 @@ export const InventoryView: React.FC = () => {
               value={String(activeItemsInScope)}
               hint={
                 scopedWarehouse
-                  ? `${scopedWarehouse.name_ar} · ${scopedWarehouse.code}`
+                  ? `${warehouseDisplayName(scopedWarehouse)} · ${scopedWarehouse.code}`
                   : `${items.length} total · ${warehouses.filter((w) => w.active).length} active warehouses`
               }
             />
@@ -752,7 +754,7 @@ export const InventoryView: React.FC = () => {
                     aria-pressed={warehouseScope === warehouse.id}
                     onClick={() => setWarehouseScope(warehouse.id)}
                   >
-                    <span dir="auto">{warehouse.name_ar}</span>
+                    <span dir="auto">{warehouseDisplayName(warehouse)}</span>
                     <small className="inv-mono">{warehouse.code}</small>
                     <b>{warehouseCounts.get(warehouse.id) ?? 0}</b>
                   </button>
@@ -828,12 +830,12 @@ export const InventoryView: React.FC = () => {
                         icon="box"
                         title={
                           scopedWarehouse
-                            ? `No stock in ${scopedWarehouse.name_ar}`
+                            ? `No stock in ${warehouseDisplayName(scopedWarehouse)}`
                             : 'No stock batches yet'
                         }
                         text={
                           scopedWarehouse
-                            ? `Open the first batch in ${scopedWarehouse.name_ar} (${scopedWarehouse.code}) and record its opening receipt, production or adjustment.`
+                            ? `Open the first batch in ${warehouseDisplayName(scopedWarehouse)} (${scopedWarehouse.code}) and record its opening receipt, production or adjustment.`
                             : 'Open the first batch and record its opening receipt, production or adjustment. Every later quantity change is another movement.'
                         }
                         action={
@@ -911,7 +913,7 @@ export const InventoryView: React.FC = () => {
                                   <td>
                                     <div className="inv-cell-main">
                                       <span className="inv-cell-title" dir="auto">
-                                        {item.name_ar}
+                                        {itemDisplayName(item)}
                                       </span>
                                       <span className="inv-cell-sub">
                                         <span className="inv-mono">{item.sku}</span>
@@ -930,7 +932,7 @@ export const InventoryView: React.FC = () => {
                                         className="inv-cell-title inv-cell-title--sm"
                                         dir="auto"
                                       >
-                                        {warehouse.name_ar}
+                                        {warehouseDisplayName(warehouse)}
                                       </span>
                                       <span className="inv-cell-sub">
                                         <span className="inv-mono">{warehouse.code}</span>
@@ -1045,12 +1047,12 @@ export const InventoryView: React.FC = () => {
                         icon="history"
                         title={
                           scopedWarehouse
-                            ? `No movements in ${scopedWarehouse.name_ar} yet`
+                            ? `No movements in ${warehouseDisplayName(scopedWarehouse)} yet`
                             : 'No movements yet'
                         }
                         text={
                           scopedWarehouse
-                            ? `Every receipt, production, issue, return and adjustment for ${scopedWarehouse.name_ar} (${scopedWarehouse.code}) will appear here in order.`
+                            ? `Every receipt, production, issue, return and adjustment for ${warehouseDisplayName(scopedWarehouse)} (${scopedWarehouse.code}) will appear here in order.`
                             : 'Every receipt, production, issue, return and adjustment will appear here in order. Ledger entries never change or disappear.'
                         }
                         action={
@@ -1124,7 +1126,7 @@ export const InventoryView: React.FC = () => {
                                 <td>
                                   <div className="inv-cell-main">
                                     <span className="inv-cell-title inv-cell-title--sm" dir="auto">
-                                      {item ? item.name_ar : '—'}
+                                      {item ? itemDisplayName(item) || '—' : '—'}
                                     </span>
                                     <span className="inv-cell-sub">
                                       <span className="inv-mono">{batch?.batch_no ?? '—'}</span>
@@ -1310,15 +1312,15 @@ export const InventoryView: React.FC = () => {
                                 <td>
                                   <div className="inv-cell-main">
                                     <span className="inv-cell-title inv-cell-title--sm" dir="auto">
-                                      {item.name_ar}
+                                      {itemDisplayName(item)}
                                     </span>
-                                    {(item.name_en || item.notes) && (
+                                    {item.notes && (
                                       <span
                                         className="inv-cell-sub inv-cell-sub--clamp"
                                         dir="auto"
-                                        title={item.notes || item.name_en}
+                                        title={item.notes}
                                       >
-                                        {item.name_en || item.notes}
+                                        {item.notes}
                                       </span>
                                     )}
                                   </div>
@@ -1351,7 +1353,7 @@ export const InventoryView: React.FC = () => {
                                       type="button"
                                       className="inv-row-edit"
                                       onClick={() => setDialog({ type: 'item', item })}
-                                      aria-label={`Edit item ${item.name_ar}`}
+                                      aria-label={`Edit item ${itemDisplayName(item)}`}
                                     >
                                       <InvIcon name="edit" />
                                       <span>Edit</span>
@@ -1451,13 +1453,8 @@ export const InventoryView: React.FC = () => {
                                 <td>
                                   <div className="inv-cell-main">
                                     <span className="inv-cell-title inv-cell-title--sm" dir="auto">
-                                      {warehouse.name_ar}
+                                      {warehouseDisplayName(warehouse)}
                                     </span>
-                                    {warehouse.name_en && (
-                                      <span className="inv-cell-sub" dir="auto">
-                                        {warehouse.name_en}
-                                      </span>
-                                    )}
                                   </div>
                                 </td>
                                 <td>
@@ -1480,7 +1477,7 @@ export const InventoryView: React.FC = () => {
                                       onClick={() =>
                                         setDialog({ type: 'warehouse', warehouse })
                                       }
-                                      aria-label={`Edit warehouse ${warehouse.name_ar}`}
+                                      aria-label={`Edit warehouse ${warehouseDisplayName(warehouse)}`}
                                     >
                                       <InvIcon name="edit" />
                                       <span>Edit</span>

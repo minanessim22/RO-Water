@@ -144,6 +144,22 @@ export const STOCK_STATUS_FILTERS: Array<{ value: StockStatusFilter; label: stri
   { value: 'low', label: 'Low stock' },
 ];
 
+/**
+ * Preferred display names outside the Arabic Forms module: the English name
+ * when set, falling back to the Arabic name (data) when it is empty.
+ */
+export function itemDisplayName(
+  item: Pick<InventoryItem, 'name_ar' | 'name_en'> | null | undefined
+): string {
+  return (item?.name_en || '').trim() || (item?.name_ar || '').trim();
+}
+
+export function warehouseDisplayName(
+  warehouse: Pick<InventoryWarehouse, 'name_ar' | 'name_en'> | null | undefined
+): string {
+  return (warehouse?.name_en || '').trim() || (warehouse?.name_ar || '').trim();
+}
+
 export function num(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   if (typeof value === 'string') {

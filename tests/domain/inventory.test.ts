@@ -21,12 +21,14 @@ import {
   formatInventoryStamp,
   formatQty,
   inventoryErrorMessage,
+  itemDisplayName,
   isLowStock,
   itemTotalQty,
   movementSigned,
   normalizeInventorySearch,
   parseInventoryNumber,
   summarizeInventory,
+  warehouseDisplayName,
 } from '../../src/domain/inventory.ts';
 import type {
   InventoryBatch,
@@ -483,5 +485,27 @@ describe('inventory domain - error messages', () => {
 
     assert.match(inventoryErrorMessage(new Error('something unexpected')), /Could not complete/);
     assert.match(inventoryErrorMessage(null), /Could not complete/);
+  });
+});
+
+describe('inventory - English-first display names', () => {
+  test('item display name prefers English and falls back to the Arabic data name', () => {
+    assert.equal(
+      itemDisplayName({ name_ar: 'مياه معدنية 500 مل', name_en: 'Mineral Water 500 ml' }),
+      'Mineral Water 500 ml'
+    );
+    assert.equal(itemDisplayName({ name_ar: 'غطاء أحمر', name_en: '' }), 'غطاء أحمر');
+    assert.equal(itemDisplayName({ name_ar: 'غطاء أحمر', name_en: '   ' }), 'غطاء أحمر');
+    assert.equal(itemDisplayName(null), '');
+    assert.equal(itemDisplayName(undefined), '');
+  });
+
+  test('warehouse display name prefers English and falls back to the Arabic data name', () => {
+    assert.equal(
+      warehouseDisplayName({ name_ar: 'مخزن التام', name_en: 'Finished goods' }),
+      'Finished goods'
+    );
+    assert.equal(warehouseDisplayName({ name_ar: 'مخزن التام', name_en: '' }), 'مخزن التام');
+    assert.equal(warehouseDisplayName(null), '');
   });
 });
