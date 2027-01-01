@@ -53,6 +53,8 @@ export interface InventoryBatch {
   item_id: string;
   warehouse_id: string;
   batch_no: string;
+  /** Short public trace code printed on labels (immutable after creation). */
+  public_code: string;
   production_date: string | null;
   expiry_date: string | null;
   status: BatchStatus;
@@ -390,26 +392,39 @@ export function batchTraceEvents(movements: InventoryMovement[], batchId: string
     });
 }
 
-/**
- * Deep link that opens the Inventory workspace on one batch after sign-in
- * (`<base>/?batch=<id>`). The batch id is opaque; the app looks it up in the
- * inventory lists it is allowed to read. Returns '' for an empty base or id.
- */
-export function batchTraceUrl(batchId: string, base: string): string {
-  const id = String(batchId ?? '').trim();
+function appUrlWithParam(param: string, value: string, base: string): string {
+  const v = String(value ?? '').trim();
   const raw = String(base ?? '').trim();
-  if (!id || !raw) return '';
+  if (!v || !raw) return '';
   try {
     const url = new URL(raw);
     url.search = '';
     url.hash = '';
     url.pathname = url.pathname.replace(/[^/]*$/, '');
     if (!url.pathname.endsWith('/')) url.pathname += '/';
-    return `${url.toString()}?batch=${encodeURIComponent(id)}`;
+    return `${url.toString()}?${param}=${encodeURIComponent(v)}`;
   } catch {
     const clean = raw.replace(/[?#].*$/, '').replace(/\/+$/, '');
-    return clean ? `${clean}/?batch=${encodeURIComponent(id)}` : '';
+    return clean ? `${clean}/?${param}=${encodeURIComponent(v)}` : '';
   }
+}
+
+/**
+ * Staff deep link that opens the Inventory workspace on one batch after
+ * sign-in (`<base>/?batch=<id>`). The batch id is opaque; the app looks it up
+ * in the inventory lists it is allowed to read. Returns '' for empty input.
+ */
+export function batchTraceUrl(batchId: string, base: string): string {
+  return appUrlWithParam('batch', batchId, base);
+}
+
+/**
+ * Public label link (`<base>/?trace=<public_code>`). Scanning a printed label
+ * opens the dedicated trace page instead of the full app. The code is the
+ * short uppercase `RW-…` value stored on the batch, normalized to uppercase.
+ */
+export function publicTraceUrl(publicCode: string, base: string): string {
+  return appUrlWithParam('trace', String(publicCode ?? '').trim().toUpperCase(), base);
 }
 
 /** Turn Supabase/PostgREST errors into a readable message the UI can show. */
@@ -437,6 +452,9 @@ export function inventoryErrorMessage(error: unknown): string {
   }
   if (haystack.includes('INVENTORY_BATCH_IDENTITY')) {
     return 'A batch’s item, warehouse and batch number cannot be changed after creation.';
+  }
+  if (haystack.includes('INVENTORY_BATCH_CODE_LOCKED')) {
+    return 'The public trace code is locked after creation and cannot be changed.';
   }
   if (haystack.includes('INVENTORY_BATCH_NOT_FOUND')) {
     return 'Batch not found. Reload the page and try again.';

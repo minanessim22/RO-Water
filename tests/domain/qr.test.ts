@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { qrMatrix, safeQrMatrix } from '../../src/domain/qr.ts';
-import { batchTraceUrl } from '../../src/domain/inventory.ts';
+import { batchTraceUrl, publicTraceUrl } from '../../src/domain/inventory.ts';
 
 const TRACE = batchTraceUrl('19adcab5-0fb0-4063-8040-d4cad63e084b', 'https://panorama.qd.je/');
 
@@ -91,5 +91,39 @@ describe('qr - batch trace link', () => {
     assert.equal(batchTraceUrl('a b&c', 'https://panorama.qd.je/'), 'https://panorama.qd.je/?batch=a%20b%26c');
     assert.equal(batchTraceUrl('', 'https://panorama.qd.je/'), '');
     assert.equal(batchTraceUrl('b-1', ''), '');
+  });
+});
+
+describe('qr - public trace link', () => {
+  test('builds the /?trace= link for the dedicated trace page and uppercases the code', () => {
+    assert.equal(
+      publicTraceUrl('rw-46426da8051201b0', 'https://panorama.qd.je/'),
+      'https://panorama.qd.je/?trace=RW-46426DA8051201B0'
+    );
+    assert.equal(
+      publicTraceUrl('RW-46426DA8051201B0', 'https://panorama.qd.je'),
+      'https://panorama.qd.je/?trace=RW-46426DA8051201B0'
+    );
+  });
+
+  test('drops existing query/hash, keeps a sub-path and percent-encodes the code', () => {
+    assert.equal(
+      publicTraceUrl('rw-abc123', 'https://panorama.qd.je/?theme=dark#top'),
+      'https://panorama.qd.je/?trace=RW-ABC123'
+    );
+    assert.equal(
+      publicTraceUrl('rw-abc123', 'https://example.test/app/'),
+      'https://example.test/app/?trace=RW-ABC123'
+    );
+    assert.equal(
+      publicTraceUrl('rw-a b&c', 'https://panorama.qd.je/'),
+      'https://panorama.qd.je/?trace=RW-A%20B%26C'
+    );
+  });
+
+  test('returns an empty link for a missing code or base', () => {
+    assert.equal(publicTraceUrl('', 'https://panorama.qd.je/'), '');
+    assert.equal(publicTraceUrl('   ', 'https://panorama.qd.je/'), '');
+    assert.equal(publicTraceUrl('RW-ABC123', ''), '');
   });
 });

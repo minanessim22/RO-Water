@@ -85,33 +85,77 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   scannable QR and a printable label:
   - **QR in the trace panel** — the selected batch shows an SVG QR (white quiet
     zone, dark modules, scannable in light and dark themes) plus **Print
-    labels**. The payload is `<origin>/?batch=<batch-id>` built by
-    `batchTraceUrl()`.
+    labels**. The payload is `<origin>/?trace=<public_code>` built by
+    `publicTraceUrl()` (the earlier `/?batch=` link is kept for staff handoff).
   - **Label dialog** — preview, **Copies** 1–30 (clamped; 10 labels per A4
     page), and a print-only body copy hidden on screen. Each 92 × 50 mm label
     shows the QR, `RO-WATER · PANORAMA FACTORY`, batch number, Arabic item
     name, SKU · warehouse, quantity + unit, QC reference, production/expiry
-    dates and `SCAN TO TRACE`. The sheet prints as 2 × 5 labels on A4 with
+    dates and `SCAN TO TRACE · <public_code>`. The sheet prints as 2 × 5 labels on A4 with
     dashed cut guides (12 labels = 2 pages, 10 = 1); `window.print()` sets a
     label file title and restores it on `afterprint`; viewers can print labels
     too.
-  - **Deep links** — scanning with a phone camera opens
-    `https://panorama.qd.je/?batch=<id>`; after sign-in the app routes to
-    Inventory, consumes and cleans the query parameter, selects that batch and
-    shows a confirmation notice. Unknown ids show a clear error while stock
-    stays usable.
+  - **Staff deep links** — the earlier `https://panorama.qd.je/?batch=<id>` link
+    (kept for staff handoff) routes to Inventory, consumes and cleans the query
+    parameter, selects that batch and shows a confirmation notice; unknown ids
+    show a clear error while stock stays usable. The public label payload is
+    handled by the dedicated trace page below.
   - **Offline, dependency-free QR** — vendored Project Nayuki QR generator
     (`src/vendor/qrcodegen.js`, MIT, compiled to ESM JS with a `.d.ts`) behind
     `src/domain/qr.ts` and `QrCode.tsx`; no external service, no npm
     dependency change.
   - **Tests/QA** — `tests/domain/qr.test.ts` adds **7 domain tests** (matrix
     square/finder patterns/path, determinism, ECC levels, safe failures, trace
-    URLs); suite now **262 tests / 45 suites**. Headless-Chrome QR QA passed
-    **23/23 checks**, including real jsQR decoding of the on-screen, preview,
+    URLs); the suite then had **262 tests / 45 suites**. Headless-Chrome QR QA
+    passed **24/24 checks** after the public-trace update, including real jsQR
+    decoding of the on-screen, preview,
     print and dark-theme QR; copy clamping; print media + PDF page counts
     (12 labels = 2 pages, 10 = 1); valid/invalid/viewer deep links; 390px
     phone; 0 console errors. Existing Inventory QA (48/48), Home QA (26/26)
     and Forms QA (48/48) still pass.
+- **Dedicated public trace page for label scans (`/?trace=<code>`)**: scanning a
+  printed label now opens a standalone Arabic RTL trace page instead of the
+  whole app or the login screen.
+  - **Public view (no login)** — the page renders outside the app shell,
+    sidebar, Home and login gate and takes the whole viewport. Visitors see only
+    whitelisted facts: product name (Arabic/English), batch number, quantity +
+    unit, derived status (available / quarantine / blocked / expiring / expired
+    / out of stock), production & expiry dates with a day countdown, warehouse
+    and last update. QC reference, SKU, notes, users, references and the
+    movement ledger are never shown publicly; a locked section invites staff to
+    sign in. Unknown/empty codes and network failures show Arabic states with
+    retry.
+  - **Staff view (signed-in Viewer/Editor)** — the same URL detects the session
+    and adds SKU, QC reference, batch notes and the full movement ledger with
+    Arabic movement labels and running balances. Actions: **تسجيل حركة**
+    (Editor only, reuses the movement dialog on that batch), **طباعة الملصق**
+    (label dialog) and **فتح في المخزون** (`/?batch=<id>` handoff, which
+    Inventory cleans once consumed). Viewers get no write action.
+  - **Public trace codes** — every batch gets a short immutable code
+    `RW-<16 uppercase hex>`; label QR payloads are
+    `<origin>/?trace=<public_code>` (built by `publicTraceUrl()`) and the code
+    is printed on the label (`SCAN TO TRACE · <code>`) and shown in the label
+    preview. Existing batches were backfilled. Changing a code after creation
+    is rejected (`INVENTORY_BATCH_CODE_LOCKED`).
+  - **Supabase migration `20270101121949_inventory_public_trace.sql`** (applied
+    as `inventory_public_trace`): adds `public_code` with generator trigger,
+    NOT NULL + unique + length check, and an UPDATE guard; adds
+    `get_public_batch_trace(text)` — SECURITY DEFINER, stable, search_path
+    pinned, granted to anon + authenticated — returning only the whitelisted
+    public object or `{found:false}`. Direct anon table access stays denied and
+    the editor/viewer RLS is unchanged. Verified through the live REST endpoint
+    as anon on the owner's real batch (public fields only) and with an unknown
+    code; test writes were removed.
+  - **Tests/QA** — three new domain tests for `publicTraceUrl()`
+    (`tests/domain/qr.test.ts`); suite now **265 tests / 46 suites**.
+    Headless-Chrome Trace-page QA passed **22/22 checks**: public limited view
+    without any app shell or login gate; absence of QC/notes/SKU/users/refs/
+    timeline in public HTML; expired/unknown/empty/error states + retry; phone
+    390px; dark theme; staff full ledger with Arabic labels and balances;
+    label-preview QR decoded by jsQR to `/?trace=`; quick issue updating balance
+    120 → 100 and the ledger; open-in-Inventory handoff; viewer read-only; no
+    unexpected console errors. Updated QR QA is **24/24** (QR payload now
+    `?trace=`), Inventory QA **48/48**, Home QA **26/26**, Forms QA **48/48**.
 - **Roadmap**: e-commerce (B2B/B2C storefronts) was dropped from the plan by
   owner decision; the focus stays on internal factory operations (inventory,
   traceability, production, quality, maintenance and management reporting).

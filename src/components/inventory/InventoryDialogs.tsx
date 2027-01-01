@@ -1277,7 +1277,7 @@ export const LabelDialog: React.FC<{
       <InvSheet
         kicker="Batch labels · QR trace"
         title={`Print labels · ${batch.batch_no}`}
-        subtitle="Every label carries a scannable QR that opens this batch's trace after sign-in."
+        subtitle="Every label carries a QR that opens this batch's public trace page. Staff sign in for the full history."
         onClose={onClose}
         onSubmit={(event) => {
           event.preventDefault();
@@ -1306,6 +1306,7 @@ export const LabelDialog: React.FC<{
               Prod {formatInventoryDate(batch.production_date)} · Exp{' '}
               {formatInventoryDate(batch.expiry_date)}
             </span>
+            <span className="inv-label-preview-code">{batch.public_code}</span>
           </div>
         </div>
 
@@ -1398,7 +1399,9 @@ export const LabelDialog: React.FC<{
                           Prod {formatInventoryDate(batch.production_date)} · Exp{' '}
                           {formatInventoryDate(batch.expiry_date)}
                         </div>
-                        <div className="inv-label-scan">SCAN TO TRACE →</div>
+                        <div className="inv-label-scan">
+                          SCAN TO TRACE · {batch.public_code}
+                        </div>
                       </div>
                     </div>
                   ))}

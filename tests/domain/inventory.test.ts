@@ -83,6 +83,7 @@ function makeBatch(
     item_id: itemId,
     warehouse_id: warehouseId,
     batch_no: 'B-' + id.toUpperCase(),
+    public_code: 'RW-' + id.toUpperCase().padEnd(16, '0'),
     production_date: '2026-12-01',
     expiry_date: '2027-12-31',
     status: 'available',
@@ -446,6 +447,7 @@ describe('inventory domain - error messages', () => {
     assert.match(inventoryErrorMessage('INVENTORY_BATCH_NOT_AVAILABLE'), /on hold or blocked/);
     assert.match(inventoryErrorMessage('INVENTORY_QTY_MANAGED'), /updated automatically from movements/);
     assert.match(inventoryErrorMessage('INVENTORY_BATCH_IDENTITY'), /cannot be changed after creation/);
+    assert.match(inventoryErrorMessage('INVENTORY_BATCH_CODE_LOCKED'), /trace code is locked/);
     assert.match(inventoryErrorMessage('INVENTORY_BATCH_NOT_FOUND'), /Batch not found/);
     assert.match(inventoryErrorMessage('INVENTORY_INVALID_NEW_BATCH_KIND'), /cannot open a new batch/);
     assert.match(inventoryErrorMessage('INVENTORY_EDITOR_REQUIRED'), /permission/);
