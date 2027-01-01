@@ -1,6 +1,6 @@
 /* ============================================================================
    Factory operations hub — RO-Water home landing page
-   A water-inspired hero, five module cards and a compact shortcuts strip.
+   A water-inspired hero, six module cards and a compact shortcuts strip.
    Uses the existing Calm Graphite / Clean Light tokens so both themes follow
    the rest of the station app automatically.
    ========================================================================== */
@@ -375,7 +375,7 @@
 
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.85rem;
 }
 
@@ -457,6 +457,10 @@
 
 .home-card--water {
   --home-accent: #0e7c86;
+}
+
+.home-card--inventory {
+  --home-accent: #2f6f9e;
 }
 
 .home-card--production {
@@ -650,6 +654,59 @@
   box-shadow: 0 0 0 0.18rem rgba(154, 241, 219, 0.18);
 }
 
+/* Inventory card: the second featured card — deep ocean blue, white type. */
+.home-card.home-card--inventory {
+  --home-accent: #d9f1ff;
+  border-color: rgba(140, 205, 240, 0.36);
+  background:
+    radial-gradient(440px 260px at 91% 8%, rgba(140, 210, 246, 0.32), transparent 66%),
+    radial-gradient(300px 220px at 4% 100%, rgba(64, 128, 179, 0.3), transparent 70%),
+    linear-gradient(135deg, #0b2740 0%, #123e60 46%, #1f6c98 100%);
+  box-shadow:
+    0 30px 52px -34px rgba(8, 46, 76, 0.82),
+    var(--elev-card);
+}
+
+.home-card.home-card--inventory::before {
+  background: radial-gradient(circle, rgba(178, 226, 250, 0.3), transparent 68%);
+}
+
+.home-card.home-card--inventory:hover:not(:disabled) {
+  border-color: rgba(178, 232, 250, 0.58);
+  box-shadow:
+    0 34px 56px -32px rgba(8, 46, 76, 0.86),
+    var(--elev-card);
+}
+
+.home-card--inventory .home-card-ico {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.home-card--inventory .home-card-open {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #eaf8ff;
+}
+
+.home-card--inventory .home-card-kicker {
+  color: rgba(224, 245, 253, 0.72);
+}
+
+.home-card--inventory .home-card-desc {
+  color: rgba(235, 248, 254, 0.86);
+}
+
+.home-card--inventory .home-card-meta {
+  color: rgba(232, 248, 255, 0.86);
+}
+
+.home-card--inventory .home-card-meta-dot {
+  background: #a8dcff;
+  box-shadow: 0 0 0 0.18rem rgba(168, 220, 255, 0.18);
+}
+
 /* ------------------------------ quick actions ----------------------------- */
 .home-quick {
   display: flex;
@@ -786,6 +843,15 @@
     radial-gradient(300px 220px at 4% 100%, rgba(42, 132, 152, 0.25), transparent 70%),
     linear-gradient(135deg, #07323f 0%, #0a5362 46%, #0f7c89 100%);
   border-color: rgba(124, 222, 232, 0.3);
+}
+
+:root[data-theme='dark'] .home-card.home-card--inventory {
+  --home-accent: #d9f1ff;
+  background:
+    radial-gradient(440px 260px at 91% 8%, rgba(108, 190, 236, 0.26), transparent 66%),
+    radial-gradient(300px 220px at 4% 100%, rgba(50, 122, 170, 0.26), transparent 70%),
+    linear-gradient(135deg, #082233 0%, #0d3a59 46%, #17648e 100%);
+  border-color: rgba(140, 210, 244, 0.32);
 }
 
 :root[data-theme='dark'] .home-meta-pill {

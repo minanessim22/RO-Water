@@ -11,8 +11,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - **Factory operations home, sidebar-free**: the app opens on a polished
   **Home** view after sign-in (`view = 'home'`) with a water-inspired hero
   showing the user's name, Cairo date, access level and offline status. A bento
-  grid links the five main workspaces — **Water Station** (featured, with
-  today's shift-log entry count), **Daily Production**, **Analysis**,
+  grid links the six main workspaces — **Water Station** (featured, with
+  today's shift-log entry count), **Inventory & Traceability** (second
+  featured card, see below), **Daily Production**, **Analysis**,
   **Forms & Documents** and **My Timesheet** — plus quick shortcuts for
   Line Sample, Blend calculator, History, Export Excel and TDS Limits.
   Home has **no sidebar**. The rail is reserved for the Water Station workspace
@@ -21,7 +22,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   a top-bar **Home** return control, with a top-bar theme switch where no rail
   exists. My Timesheet stays visible but locked for accounts without access.
   Includes light/dark styling and a one-column phone layout; verified by
-  **25 headless-Chrome checks** (0 console issues).
+  **26 headless-Chrome checks** (0 console issues) after the Inventory card
+  joined the grid.
 - **Saved-documents register + complete form save**: saving a form now sends
   the complete canonical `FormData` payload (`fields`, all table rows,
   `choices`, `notes`, `sigs`, and F-13 `tags`). A **Saved documents** register
@@ -34,6 +36,51 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   with **5 new domain tests** (suite: **235 tests / 37 suites**). Expanded
   headless-Chrome Forms QA passed **48 checks** with 0 console issues; all five
   tested PDFs remain one A4 page each.
+- **Inventory & Traceability — Phase 1 foundation**: the new **Inventory &
+  Traceability** Home card (view `'inventory'`, no sidebar) opens a workspace
+  for the factory's stock and its history:
+  - **Master data** — items/SKUs (Arabic/English names, type, unit, reorder
+    point, active) and warehouses (code, kind, active) with add/edit dialogs.
+  - **Batch stock** — batch rows (item/SKU, warehouse, on-hand quantity with
+    unit, expiry with day hints, derived status chips and a low-stock badge),
+    status filter chips (All / Available / Quarantine / Blocked / Expiring
+    soon / Expired / Low stock) and Arabic-aware multi-token search across
+    item, SKU, batch, warehouse and QC reference. A **Batch trace** panel
+    shows the selected batch's identity, quantity, production/expiry dates,
+    QC reference, notes and a chronological movement timeline with the
+    running balance after each entry.
+  - **Movements** — an append-only ledger (receipt, production, issue/sale,
+    adjustment in/out, return) with signed quantities, references, users and
+    notes, searchable by item, batch, kind, reference, note or user; no
+    edit/delete controls.
+  - **KPIs** — active items, in-stock batches (quarantine count), low-stock
+    items below their reorder point and expiry alerts (expired + expiring
+    within 30 days). Quantities are never summed across different units.
+  - **Dialog flows** — add/edit item, add/edit warehouse, batch status/dates/
+    QC/notes (identity and quantity locked), recording a movement on an
+    existing batch, and opening a **new batch with its first inbound
+    movement**. Outbound issues are checked client-side and by the database;
+    editor-only controls with a read-only banner for viewers; responsive phone
+    layout and light/dark themes.
+  - **Supabase migration** `20270101112222_inventory_foundation.sql`: four
+    additive tables (`inventory_warehouses`, `inventory_items`,
+    `inventory_batches`, `inventory_movements`), RLS (viewers read, editors
+    write; movements are select/insert only), audit-stamp triggers, a movement
+    trigger that is the only writer of `qty_on_hand` (rejects over-issue and
+    issues from held batches, and the batch trigger rejects direct quantity or
+    identity edits), and the editor-checked
+    `create_inventory_batch_with_movement` RPC that opens a batch together
+    with its first inbound movement. Seeds the `RAW`, `FG` and `PK`
+    warehouses. No existing table, policy or dependency changed. Verified
+    against live Supabase inside rolled-back transactions as real
+    editor/viewer/anon contexts; no test rows were retained.
+  - **Tests/QA** — `src/domain/inventory.ts` with **20 new domain tests**
+    (suite now **255 tests / 43 suites**); headless-Chrome Inventory QA
+    passed **48/48 checks** (editor journey, client + mapped database
+    validation errors, viewer read-only, dark theme, 390px phone without page
+    overflow, and 0 unexpected console logs — the only two logged HTTP errors
+    are the intentional 409/400 mock negative paths). Home QA was updated for
+    six cards and passes **26/26**; Forms QA still passes **48/48**.
 - Analytics **Average Transfer Time** card: weighted minutes per ton (sum of
   transfer minutes ÷ sum of tons), same-day End → next Start gap mean and median,
   completed-transfer count, total litres and total minutes for the selected range,
