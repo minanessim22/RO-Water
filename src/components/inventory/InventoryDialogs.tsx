@@ -267,7 +267,7 @@ export const ItemDialog: React.FC<{
             dir="auto"
             value={nameAr}
             onChange={(e) => setNameAr(e.target.value)}
-            placeholder="مثال: مياه معدنية 500 مل"
+            placeholder="Enter the Arabic product name"
             maxLength={140}
           />
         </label>
@@ -462,7 +462,7 @@ export const WarehouseDialog: React.FC<{
             dir="auto"
             value={nameAr}
             onChange={(e) => setNameAr(e.target.value)}
-            placeholder="مثال: مخزن التام"
+            placeholder="Enter the Arabic warehouse name"
             maxLength={100}
           />
         </label>

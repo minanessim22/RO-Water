@@ -111,16 +111,6 @@
   flex: none;
 }
 
-.inv-eyebrow-ar {
-  padding-inline-start: 0.5rem;
-  border-inline-start: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 .inv-hero h1 {
   margin: 0.55rem 0 0;
   font-size: clamp(1.45rem, 2.5vw, 2rem);

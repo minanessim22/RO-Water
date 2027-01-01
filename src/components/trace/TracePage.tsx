@@ -38,25 +38,11 @@ function expiryHint(
   if (days == null) return null;
   if (days < 0) {
     const n = Math.abs(days);
-    const text =
-      n === 1
-        ? 'منتهي منذ يوم'
-        : n === 2
-          ? 'منتهي منذ يومين'
-          : n <= 10
-            ? `منتهي منذ ${n} أيام`
-            : `منتهي منذ ${n} يومًا`;
+    const text = n === 1 ? 'Expired 1 day ago' : `Expired ${n} days ago`;
     return { text, tone: 'bad' };
   }
-  if (days === 0) return { text: 'ينتهي اليوم', tone: 'warn' };
-  const text =
-    days === 1
-      ? 'متبقي يوم واحد'
-      : days === 2
-        ? 'متبقي يومان'
-        : days <= 10
-          ? `متبقي ${days} أيام`
-          : `متبقي ${days} يومًا`;
+  if (days === 0) return { text: 'Expires today', tone: 'warn' };
+  const text = days === 1 ? '1 day left' : `${days} days left`;
   return { text, tone: days <= 30 ? 'warn' : 'ok' };
 }
 
@@ -87,27 +73,27 @@ const STATUS_NOTICE: Partial<
   expired: {
     tone: 'bad',
     icon: 'alert',
-    text: 'انتهت صلاحية هذه التشغيلة — لا يتم صرفها أو بيعها.',
+    text: 'This batch has expired — it must not be issued or sold.',
   },
   blocked: {
     tone: 'bad',
     icon: 'lock',
-    text: 'هذه التشغيلة محجوزة حاليًا ولا يتم الصرف منها.',
+    text: 'This batch is currently blocked and cannot be issued.',
   },
   quarantine: {
     tone: 'warn',
     icon: 'clock',
-    text: 'هذه التشغيلة تحت الفحص وبانتظار اعتماد الجودة.',
+    text: 'This batch is under quarantine pending QA release.',
   },
   empty: {
     tone: 'muted',
     icon: 'box',
-    text: 'تم صرف كامل كمية هذه التشغيلة.',
+    text: 'All stock in this batch has been issued.',
   },
   expiring: {
     tone: 'warn',
     icon: 'clock',
-    text: 'قرب انتهاء الصلاحية — يرجى مراجعة المخزون.',
+    text: 'Expiry is approaching — please review this stock.',
   },
 };
 
@@ -131,27 +117,22 @@ const TraceCard: React.FC<{
   const notice = STATUS_NOTICE[statusKey];
 
   return (
-    <article className="tr-card tr-card--trace" aria-label={`تتبع التشغيلة ${data.batchNo}`}>
+    <article className="tr-card tr-card--trace" aria-label={`Batch trace ${data.batchNo}`}>
       <section className={`tr-hero tr-hero--${statusKey}`}>
         <div className="tr-hero-top">
           <span className="tr-kicker">
             <InvIcon name="trace" />
-            تتبع التشغيلة · BATCH TRACE
+            Batch trace
           </span>
-          <span className={`tr-status tr-status--${statusMeta.tone}`}>{statusMeta.ar}</span>
+          <span className={`tr-status tr-status--${statusMeta.tone}`}>{statusMeta.en}</span>
         </div>
 
         <h1 className="tr-item" dir="auto">
-          {data.itemNameAr || '—'}
+          {data.itemNameEn || data.itemNameAr || '—'}
         </h1>
-        {data.itemNameEn && (
-          <p className="tr-item-en" dir="ltr">
-            {data.itemNameEn}
-          </p>
-        )}
 
         <div className="tr-batch-row">
-          <span>رقم التشغيلة</span>
+          <span>Batch number</span>
           <b className="tr-batch" dir="ltr">
             {data.batchNo}
           </b>
@@ -159,7 +140,7 @@ const TraceCard: React.FC<{
 
         <div className="tr-hero-bottom">
           <div className="tr-qty">
-            <small>الكمية المسجلة</small>
+            <small>Quantity on hand</small>
             <div>
               <strong>{formatQty(data.qty)}</strong>
               <span dir="auto">{data.unit}</span>
@@ -167,7 +148,7 @@ const TraceCard: React.FC<{
           </div>
           <span className="tr-verified">
             <InvIcon name="check" />
-            بيانات من نظام المخزون
+            Inventory system data
           </span>
         </div>
       </section>
@@ -182,33 +163,33 @@ const TraceCard: React.FC<{
 
         <dl className="tr-meta">
           <div>
-            <dt>تاريخ الإنتاج</dt>
+            <dt>Production date</dt>
             <dd>{formatInventoryDate(data.production)}</dd>
           </div>
           <div>
-            <dt>تاريخ الصلاحية</dt>
+            <dt>Expiry date</dt>
             <dd>
               {formatInventoryDate(data.expiry)}
               {hint && <small className={`tr-hint--${hint.tone}`}>{hint.text}</small>}
             </dd>
           </div>
           <div>
-            <dt>المخزن</dt>
+            <dt>Warehouse</dt>
             <dd dir="auto">{data.warehouse || '—'}</dd>
           </div>
           <div>
-            <dt>آخر تحديث</dt>
+            <dt>Last updated</dt>
             <dd>{formatInventoryStamp(data.updatedAt)}</dd>
           </div>
           {staff && data.sku && (
             <div>
-              <dt>كود الصنف (SKU)</dt>
+              <dt>SKU</dt>
               <dd dir="ltr">{data.sku}</dd>
             </div>
           )}
           {staff && data.qcRef && (
             <div>
-              <dt>مرجع الجودة (QC)</dt>
+              <dt>QC reference</dt>
               <dd dir="auto">{data.qcRef}</dd>
             </div>
           )}
@@ -216,7 +197,7 @@ const TraceCard: React.FC<{
 
         {staff && data.notes && (
           <div className="tr-notes">
-            <b>ملاحظات التشغيلة</b>
+            <b>Batch notes</b>
             <p dir="auto">{data.notes}</p>
           </div>
         )}
@@ -227,28 +208,28 @@ const TraceCard: React.FC<{
               {canWrite && (
                 <button type="button" className="tr-btn tr-btn--primary" onClick={onMovement}>
                   <InvIcon name="plus" />
-                  تسجيل حركة
+                  Record movement
                 </button>
               )}
               <button type="button" className="tr-btn" onClick={onLabels}>
                 <InvIcon name="label" />
-                طباعة الملصق
+                Print label
               </button>
               <button type="button" className="tr-btn tr-btn--ghost" onClick={onInventory}>
                 <InvIcon name="layers" />
-                فتح في المخزون
+                Open in Inventory
               </button>
             </div>
 
             <div className="tr-timeline-head">
-              <h2>سجل الحركات</h2>
+              <h2>Movement history</h2>
               <span>
-                {ledger.length} {ledger.length === 1 ? 'حركة' : 'حركات'} · السجل غير قابل للتعديل
+                {ledger.length} {ledger.length === 1 ? 'entry' : 'entries'} · append-only
               </span>
             </div>
 
             {ledger.length === 0 ? (
-              <p className="tr-empty">لا توجد حركات مسجلة لهذه التشغيلة بعد.</p>
+              <p className="tr-empty">No movements recorded for this batch yet.</p>
             ) : (
               <ol className="tr-timeline">
                 {ledger.map(({ movement, balance }) => {
@@ -262,7 +243,7 @@ const TraceCard: React.FC<{
                       <span className="tr-tl-dot" aria-hidden="true" />
                       <div className="tr-tl-card">
                         <div className="tr-tl-row">
-                          <b>{meta.ar}</b>
+                          <b>{meta.en}</b>
                           <span className={`tr-tl-qty ${isIn ? 'is-in' : 'is-out'}`}>
                             {movementSigned(movement.kind, movement.qty)}{' '}
                             <small dir="auto">{data.unit}</small>
@@ -278,7 +259,7 @@ const TraceCard: React.FC<{
                         </div>
                         {movement.ref_no && (
                           <div className="tr-tl-ref">
-                            <span>مرجع</span>
+                            <span>Ref</span>
                             <b dir="auto">{movement.ref_no}</b>
                           </div>
                         )}
@@ -288,7 +269,7 @@ const TraceCard: React.FC<{
                           </p>
                         )}
                         <div className="tr-tl-balance">
-                          الرصيد بعدها <b>{formatQty(balance)}</b>{' '}
+                          Balance after <b>{formatQty(balance)}</b>{' '}
                           <span dir="auto">{data.unit}</span>
                         </div>
                       </div>
@@ -304,14 +285,15 @@ const TraceCard: React.FC<{
               <InvIcon name="lock" />
             </span>
             <div>
-              <b>سجل الحركات الكامل متاح للموظفين</b>
+              <b>Full movement history is available to staff</b>
               <p>
-                سجّل الدخول بحساب موظف (Viewer أو Editor) ثم امسح الملصق مرة أخرى لعرض السجل
-                الكامل وخيارات الطباعة وفتح التشغيلة في المخزون.
+                Sign in with a staff account (Viewer or Editor), then scan the label
+                again to see the full history, printing options and open the batch in
+                Inventory.
               </p>
             </div>
             <a className="tr-btn tr-btn--primary" href={base}>
-              دخول الموظفين
+              Staff sign-in
             </a>
           </div>
         )}
@@ -386,8 +368,8 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
         const net = (error as { net?: boolean } | null)?.net;
         setPublicError(
           net
-            ? 'لا يوجد اتصال بالإنترنت. تحقق من الاتصال وحاول مرة أخرى.'
-            : 'تعذر الاتصال بالخادم. حاول مرة أخرى بعد قليل.'
+            ? 'No internet connection. Check your connection and try again.'
+            : 'Could not reach the server. Please try again in a moment.'
         );
         setPublicState('error');
       }
@@ -415,7 +397,7 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
         setFull(snapshot);
       } catch {
         if (!alive) return;
-        setFullError('تعذر تحميل السجل الكامل. حاول إعادة المحاولة.');
+        setFullError('Could not load the full ledger. Please try again.');
       } finally {
         if (alive) setFullLoading(false);
       }
@@ -461,7 +443,7 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
         status: staffBatch.status,
         expiry: staffBatch.expiry_date,
         production: staffBatch.production_date,
-        warehouse: staffWarehouse.name_ar,
+        warehouse: staffWarehouse.name_en || staffWarehouse.name_ar,
         updatedAt: staffBatch.updated_at,
         sku: staffItem.sku,
         qcRef: staffBatch.qc_ref,
@@ -488,7 +470,12 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
     : null;
 
   const shownBatchNo = staffDisplay?.batchNo ?? publicDisplay?.batchNo ?? '';
-  const shownItemName = staffDisplay?.itemNameAr ?? publicDisplay?.itemNameAr ?? '';
+  const shownItemName =
+    staffDisplay?.itemNameEn ||
+    staffDisplay?.itemNameAr ||
+    publicDisplay?.itemNameEn ||
+    publicDisplay?.itemNameAr ||
+    '';
 
   useEffect(() => {
     if (!shownBatchNo) return;
@@ -516,9 +503,9 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
   };
 
   return (
-    <div className="tr-page" dir="rtl" lang="ar">
+    <div className="tr-page" dir="ltr" lang="en">
       <header className="tr-top">
-        <a className="tr-brand" href={base} aria-label="RO-WATER — الصفحة الرئيسية">
+        <a className="tr-brand" href={base} aria-label="RO-WATER — home">
           <span className="tr-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3.2c3.1 4.1 5.7 7.1 5.7 10.4a5.7 5.7 0 0 1-11.4 0C6.3 10.3 8.9 7.3 12 3.2Z" />
@@ -533,9 +520,9 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
         <div className="tr-top-side">
           <span className="tr-top-badge">
             <i aria-hidden="true" />
-            {staff ? 'وضع الموظف' : 'تتبع التشغيلة'}
+            {staff ? 'Staff mode' : 'Batch trace'}
           </span>
-          <button type="button" className="tr-icon-btn" onClick={retry} aria-label="تحديث البيانات">
+          <button type="button" className="tr-icon-btn" onClick={retry} aria-label="Refresh data">
             <InvIcon name="refresh" />
           </button>
         </div>
@@ -553,7 +540,7 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
               type="button"
               className="tr-notice-close"
               onClick={() => setNotice(null)}
-              aria-label="إغلاق الرسالة"
+              aria-label="Dismiss message"
             >
               <InvIcon name="close" />
             </button>
@@ -577,34 +564,35 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
             <span className="tr-state-ico">
               <InvIcon name="alert" />
             </span>
-            <h1>التشغيلة غير موجودة</h1>
+            <h1>Batch not found</h1>
             <p>
-              الكود <code className="tr-code" dir="ltr">{cleanCode || '—'}</code> غير مطابق
-              لأي تشغيلة في المخزون. تأكد من الكود الموجود على الملصق أو تواصل مع إدارة المصنع.
+              The code <code className="tr-code" dir="ltr">{cleanCode || '—'}</code> does
+              not match any batch in inventory. Check the code on the label or contact
+              the factory team.
             </p>
             <div className="tr-state-actions">
-              <a className="tr-btn tr-btn--ghost" href={base}>الرئيسية</a>
+              <a className="tr-btn tr-btn--ghost" href={base}>Home</a>
             </div>
           </section>
         ) : publicState === 'loading' ? (
           <section className="tr-card tr-state" role="status" aria-live="polite">
             <span className="tr-spinner" aria-hidden="true" />
-            <h1>جاري تحميل التشغيلة…</h1>
-            <p>لحظات ونعرض لك بيانات التشغيلة من نظام المخزون.</p>
+            <h1>Loading batch…</h1>
+            <p>Fetching the batch from the inventory system.</p>
           </section>
         ) : publicState === 'error' ? (
           <section className="tr-card tr-state" role="alert">
             <span className="tr-state-ico">
               <InvIcon name="alert" />
             </span>
-            <h1>تعذر تحميل بيانات التشغيلة</h1>
+            <h1>Could not load batch data</h1>
             <p>{publicError}</p>
             <div className="tr-state-actions">
               <button type="button" className="tr-btn tr-btn--primary" onClick={retry}>
                 <InvIcon name="refresh" />
-                إعادة المحاولة
+                Try again
               </button>
-              <a className="tr-btn tr-btn--ghost" href={base}>دخول الموظفين</a>
+              <a className="tr-btn tr-btn--ghost" href={base}>Staff sign-in</a>
             </div>
           </section>
         ) : publicState === 'missing' ? (
@@ -612,17 +600,17 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
             <span className="tr-state-ico">
               <InvIcon name="alert" />
             </span>
-            <h1>التشغيلة غير موجودة</h1>
+            <h1>Batch not found</h1>
             <p>
-              تأكد من الكود الموجود على الملصق، أو تواصل مع إدارة المصنع. الكود:{' '}
+              Check the code on the label, or contact the factory team. Code:{' '}
               <code className="tr-code" dir="ltr">{cleanCode || '—'}</code>
             </p>
             <div className="tr-state-actions">
               <button type="button" className="tr-btn tr-btn--ghost" onClick={retry}>
                 <InvIcon name="refresh" />
-                إعادة المحاولة
+                Try again
               </button>
-              <a className="tr-btn tr-btn--ghost" href={base}>دخول الموظفين</a>
+              <a className="tr-btn tr-btn--ghost" href={base}>Staff sign-in</a>
             </div>
           </section>
         ) : publicDisplay ? (
@@ -630,7 +618,7 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
             {staff && fullLoading && (
               <div className="tr-banner" role="status">
                 <span className="tr-spinner tr-spinner--sm" aria-hidden="true" />
-                جاري تحميل السجل الكامل للموظفين…
+                Loading the full staff ledger…
               </div>
             )}
             {staff && !fullLoading && fullError && (
@@ -638,7 +626,7 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
                 <InvIcon name="alert" />
                 <span>{fullError}</span>
                 <button type="button" className="tr-btn tr-btn--ghost" onClick={retry}>
-                  إعادة المحاولة
+                  Try again
                 </button>
               </div>
             )}
@@ -657,14 +645,14 @@ export const TracePage: React.FC<{ code: string }> = ({ code }) => {
         ) : (
           <section className="tr-card tr-state" role="status" aria-live="polite">
             <span className="tr-spinner" aria-hidden="true" />
-            <h1>جاري تحميل التشغيلة…</h1>
+            <h1>Loading batch…</h1>
           </section>
         )}
       </main>
 
       <footer className="tr-foot">
         RO-WATER · PANORAMA FACTORY STATION
-        <span>صفحة تتبع التشغيلة — امسح الكود الموجود على الملصق</span>
+        <span>Batch trace page — scan the code on the label</span>
       </footer>
 
       {dialog === 'label' && staffBatch && full && (
