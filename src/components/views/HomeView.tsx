@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { dateISO } from '../../domain/tz.ts';
 import { DEPARTMENTS, FORMS } from '../../domain/formRegistry.ts';
+import { roleAccessLabel } from '../../domain/roles.ts';
 import './home.css';
 
 type IconName =
@@ -143,7 +144,7 @@ export const HomeView: React.FC = () => {
     []
   );
 
-  const accessLabel = role === 'editor' ? 'Editor access' : 'Viewer access';
+  const accessLabel = roleAccessLabel(role);
   const waterMeta =
     todayEntries === 0
       ? 'No entries yet today'
@@ -408,6 +409,12 @@ export const HomeView: React.FC = () => {
             <button type="button" className="home-quick-btn" onClick={openLimitsModal}>
               <span className="home-quick-emoji" aria-hidden="true">⚙️</span>
               TDS limits
+            </button>
+          )}
+          {role === 'admin' && (
+            <button type="button" className="home-quick-btn" onClick={() => setView('admin')}>
+              <span className="home-quick-emoji" aria-hidden="true">🛡️</span>
+              Users &amp; access
             </button>
           )}
         </div>

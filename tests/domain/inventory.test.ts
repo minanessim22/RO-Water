@@ -450,6 +450,16 @@ describe('inventory domain - error messages', () => {
     assert.match(inventoryErrorMessage('INVENTORY_BATCH_CODE_LOCKED'), /trace code is locked/);
     assert.match(inventoryErrorMessage('INVENTORY_BATCH_NOT_FOUND'), /Batch not found/);
     assert.match(inventoryErrorMessage('INVENTORY_INVALID_NEW_BATCH_KIND'), /cannot open a new batch/);
+    assert.match(
+      inventoryErrorMessage(new Error('INVENTORY_BALANCE_WOULD_BE_NEGATIVE')),
+      /balance negative/
+    );
+    assert.match(
+      inventoryErrorMessage(
+        '{"code":"P0001","message":"INVENTORY_BALANCE_WOULD_BE_NEGATIVE"}'
+      ),
+      /Adjust or remove later movements first/
+    );
     assert.match(inventoryErrorMessage('INVENTORY_EDITOR_REQUIRED'), /permission/);
   });
 

@@ -14,6 +14,7 @@ import {
   WAREHOUSE_KIND_META,
   expiryState,
   formatInventoryDate,
+  formatInventoryStamp,
   formatQty,
   inventoryErrorMessage,
   parseInventoryNumber,
@@ -21,6 +22,7 @@ import {
 import type {
   InventoryBatch,
   InventoryItem,
+  InventoryMovement,
   InventoryWarehouse,
   ItemKind,
   MovementKind,
@@ -34,6 +36,7 @@ import {
   createWarehouse,
   updateBatchDetails,
   updateItem,
+  updateMovement,
   updateWarehouse,
 } from '../../api/inventory.ts';
 import type { ItemInput, WarehouseInput } from '../../api/inventory.ts';
@@ -502,22 +505,49 @@ export const BatchDialog: React.FC<{
   batch: InventoryBatch;
   item: InventoryItem | undefined;
   warehouse: InventoryWarehouse | undefined;
+  /** Administrators may also correct item, warehouse and batch number. */
+  isAdmin?: boolean;
+  items?: InventoryItem[];
+  warehouses?: InventoryWarehouse[];
   onClose: () => void;
   onSaved: (outcome: SavedOutcome) => void;
-}> = ({ batch, item, warehouse, onClose, onSaved }) => {
+}> = ({ batch, item, warehouse, isAdmin = false, items = [], warehouses = [], onClose, onSaved }) => {
   const [status, setStatus] = useState(batch.status);
   const [productionDate, setProductionDate] = useState(batch.production_date ?? '');
   const [expiryDate, setExpiryDate] = useState(batch.expiry_date ?? '');
   const [qcRef, setQcRef] = useState(batch.qc_ref);
   const [notes, setNotes] = useState(batch.notes);
+  const [itemId, setItemId] = useState(batch.item_id);
+  const [warehouseId, setWarehouseId] = useState(batch.warehouse_id);
+  const [batchNo, setBatchNo] = useState(batch.batch_no);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const shownItem = isAdmin ? items.find((entry) => entry.id === itemId) ?? item : item;
+  const shownWarehouse = isAdmin
+    ? warehouses.find((entry) => entry.id === warehouseId) ?? warehouse
+    : warehouse;
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     setError('');
 
+    const cleanBatchNo = batchNo.trim().toUpperCase();
+    if (isAdmin) {
+      if (cleanBatchNo.length < 2 || cleanBatchNo.length > 60) {
+        setError('Batch number must be 2–60 characters.');
+        return;
+      }
+      if (!itemId || !items.some((entry) => entry.id === itemId)) {
+        setError('Select the item this batch belongs to.');
+        return;
+      }
+      if (!warehouseId || !warehouses.some((entry) => entry.id === warehouseId)) {
+        setError('Select the warehouse this batch is stored in.');
+        return;
+      }
+    }
     if (productionDate && expiryDate && expiryDate < productionDate) {
       setError('Expiry date cannot be before the production date.');
       return;
@@ -533,14 +563,25 @@ export const BatchDialog: React.FC<{
 
     setBusy(true);
     try {
-      await updateBatchDetails(batch.id, {
+      const details = {
         status,
         production_date: productionDate,
         expiry_date: expiryDate,
         qc_ref: qcRef.trim(),
         notes: notes.trim(),
+      };
+      await updateBatchDetails(
+        batch.id,
+        isAdmin
+          ? { ...details, item_id: itemId, warehouse_id: warehouseId, batch_no: cleanBatchNo }
+          : details
+      );
+      onSaved({
+        message: `Batch ${isAdmin ? cleanBatchNo : batch.batch_no} updated.${
+          isAdmin && cleanBatchNo !== batch.batch_no ? ' The public trace code did not change.' : ''
+        }`,
+        batchId: batch.id,
       });
-      onSaved({ message: `Batch ${batch.batch_no} updated.`, batchId: batch.id });
     } catch (err) {
       setError(inventoryErrorMessage(err));
     } finally {
@@ -550,9 +591,13 @@ export const BatchDialog: React.FC<{
 
   return (
     <InvSheet
-      kicker="Batch control · status & details"
+      kicker={isAdmin ? 'Administrator · batch override' : 'Batch control · status & details'}
       title={`Batch ${batch.batch_no}`}
-      subtitle="Identity and quantity are locked. Corrections to quantity are made with new movements."
+      subtitle={
+        isAdmin
+          ? 'Administrators can correct the item, warehouse and batch number. Quantity stays derived from the movement ledger, and the public trace code never changes.'
+          : 'Identity and quantity are locked. Corrections to quantity are made with new movements.'
+      }
       onClose={onClose}
       onSubmit={submit}
       error={error}
@@ -562,13 +607,13 @@ export const BatchDialog: React.FC<{
       <div className="inv-identity-box">
         <div>
           <span>Item</span>
-          <b dir="auto">{item ? item.name_ar : '—'}</b>
-          <small>{item ? item.sku : ''}</small>
+          <b dir="auto">{shownItem ? shownItem.name_ar : '—'}</b>
+          <small>{shownItem ? shownItem.sku : ''}</small>
         </div>
         <div>
           <span>Warehouse</span>
-          <b dir="auto">{warehouse ? warehouse.name_ar : '—'}</b>
-          <small>{warehouse ? warehouse.code : ''}</small>
+          <b dir="auto">{shownWarehouse ? shownWarehouse.name_ar : '—'}</b>
+          <small>{shownWarehouse ? shownWarehouse.code : ''}</small>
         </div>
         <div>
           <span>On hand</span>
@@ -596,13 +641,83 @@ export const BatchDialog: React.FC<{
           </select>
           <span className="inv-field-hint">Only Available batches can be issued.</span>
         </label>
-        <div className="inv-field">
-          <span className="inv-field-label">Locked fields</span>
-          <div className="inv-locked">
-            <InvIcon name="lock" />
-            <span>Item, warehouse, batch number &amp; quantity</span>
+        {isAdmin ? (
+          <>
+            <label className="inv-field">
+              <span className="inv-field-label">Item</span>
+              <select
+                className="inv-select"
+                name="batch_item"
+                value={itemId}
+                onChange={(e) => setItemId(e.target.value)}
+              >
+                {!items.some((entry) => entry.id === itemId) && (
+                  <option value={itemId}>{batch.batch_no} · current item</option>
+                )}
+                {items.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.sku} · {entry.name_ar}
+                  </option>
+                ))}
+              </select>
+              <span className="inv-field-hint">Corrects which product this batch belongs to.</span>
+            </label>
+            <label className="inv-field">
+              <span className="inv-field-label">Warehouse</span>
+              <select
+                className="inv-select"
+                name="batch_warehouse"
+                value={warehouseId}
+                onChange={(e) => setWarehouseId(e.target.value)}
+              >
+                {!warehouses.some((entry) => entry.id === warehouseId) && (
+                  <option value={warehouseId}>Current warehouse</option>
+                )}
+                {warehouses.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.code} · {entry.name_ar}
+                  </option>
+                ))}
+              </select>
+              <span className="inv-field-hint">Moves the whole batch and its ledger together.</span>
+            </label>
+            <label className="inv-field">
+              <span className="inv-field-label">
+                Batch number <i>*</i>
+              </span>
+              <input
+                className="inv-input inv-input--code"
+                name="batch_no"
+                value={batchNo}
+                onChange={(e) => setBatchNo(e.target.value)}
+                maxLength={60}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <span className="inv-field-hint">
+                2–60 characters · saved uppercase · public trace code stays the same
+              </span>
+            </label>
+            <div className="inv-field inv-field--full">
+              <span className="inv-field-label">Quantity</span>
+              <div className="inv-locked">
+                <InvIcon name="lock" />
+                <span>
+                  On hand {formatQty(batch.qty_on_hand)} {shownItem?.unit ?? ''} · derived from
+                  the ledger, corrected only by editing movements
+                </span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="inv-field">
+            <span className="inv-field-label">Locked fields</span>
+            <div className="inv-locked">
+              <InvIcon name="lock" />
+              <span>Item, warehouse, batch number &amp; quantity</span>
+            </div>
           </div>
-        </div>
+        )}
         <label className="inv-field">
           <span className="inv-field-label">Production date</span>
           <input
@@ -1216,6 +1331,179 @@ export const MovementDialog: React.FC<{
     </InvSheet>
   );
 };
+
+// ---------------------------------------------------------------------------
+// Administrator override: edit one ledger movement
+// ---------------------------------------------------------------------------
+
+/**
+ * Edits a posted movement (kind, quantity, reference, note). The database
+ * recalculates the batch balance from the whole ledger and refuses a negative
+ * result; the movement's date and original author stamp are preserved.
+ */
+export const MovementEditDialog: React.FC<{
+  movement: InventoryMovement;
+  batch: InventoryBatch | undefined;
+  item: InventoryItem | undefined;
+  onClose: () => void;
+  onSaved: (outcome: SavedOutcome) => void;
+}> = ({ movement, batch, item, onClose, onSaved }) => {
+  const [kind, setKind] = useState<MovementKind>(movement.kind);
+  const [qtyRaw, setQtyRaw] = useState(String(movement.qty));
+  const [refNo, setRefNo] = useState(movement.ref_no);
+  const [note, setNote] = useState(movement.note);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    setError('');
+
+    const qtyNum = parseInventoryNumber(qtyRaw);
+    if (!qtyRaw.trim() || !Number.isFinite(qtyNum) || qtyNum <= 0) {
+      setError('Quantity must be a number greater than zero.');
+      return;
+    }
+    if (qtyNum > MONEY_LIMIT) {
+      setError('Quantity is too large.');
+      return;
+    }
+    if (refNo.trim().length > 80) {
+      setError('Reference must be 80 characters or fewer.');
+      return;
+    }
+    if (note.trim().length > 500) {
+      setError('Note must be 500 characters or fewer.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await updateMovement(movement.id, {
+        kind,
+        qty: qtyNum,
+        ref_no: refNo.trim(),
+        note: note.trim(),
+      });
+      onSaved({
+        message: `Movement updated to ${MOVEMENT_META[kind].en} · ${movementSignedLabel(kind, qtyNum)}. The batch balance was recalculated from the ledger.${
+          batch ? ` (${batch.batch_no})` : ''
+        }`,
+        batchId: movement.batch_id,
+      });
+    } catch (err) {
+      setError(inventoryErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const meta = MOVEMENT_META[kind];
+
+  return (
+    <InvSheet
+      kicker="Administrator · movement override"
+      title="Edit movement"
+      subtitle="Changes are applied as an administrator override. The batch balance is recalculated from the full ledger and can never go negative."
+      onClose={onClose}
+      onSubmit={submit}
+      error={error}
+      submitLabel="Save override"
+      busy={busy}
+    >
+      <div className="inv-identity-box">
+        <div>
+          <span>Item</span>
+          <b dir="auto">{item ? item.name_ar : '—'}</b>
+          <small>{item ? item.sku : ''}</small>
+        </div>
+        <div>
+          <span>Batch</span>
+          <b>{batch ? batch.batch_no : '—'}</b>
+          <small>On hand now: {batch ? formatQty(batch.qty_on_hand) : '—'} {item?.unit ?? ''}</small>
+        </div>
+        <div>
+          <span>Recorded</span>
+          <b>{formatInventoryStamp(movement.moved_at)}</b>
+          <small>Date and author are kept from the original entry</small>
+        </div>
+      </div>
+
+      <div className="inv-form-grid">
+        <label className="inv-field">
+          <span className="inv-field-label">
+            Movement type <i>*</i>
+          </span>
+          <select
+            className="inv-select"
+            name="movement_kind"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as MovementKind)}
+          >
+            {MOVEMENT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {MOVEMENT_META[k].en} · {MOVEMENT_META[k].direction === 'in' ? 'stock in (+)' : 'stock out (−)'}
+              </option>
+            ))}
+          </select>
+          <span className="inv-field-hint">
+            The movement type sets the sign ({meta.direction === 'in' ? 'stock in' : 'stock out'}) applied to the batch.
+          </span>
+        </label>
+        <label className="inv-field">
+          <span className="inv-field-label">
+            Quantity <i>*</i>
+          </span>
+          <input
+            className="inv-input"
+            name="movement_qty"
+            type="text"
+            inputMode="decimal"
+            dir="ltr"
+            value={qtyRaw}
+            onChange={(e) => setQtyRaw(e.target.value)}
+            placeholder="e.g. 100"
+            autoComplete="off"
+          />
+          <span className="inv-field-hint">
+            Unit: {item?.unit || '—'} · the sign follows the movement type
+          </span>
+        </label>
+        <label className="inv-field inv-field--full">
+          <span className="inv-field-label">Reference no.</span>
+          <input
+            className="inv-input"
+            name="movement_ref_no"
+            dir="auto"
+            value={refNo}
+            onChange={(e) => setRefNo(e.target.value)}
+            placeholder="e.g. WO-100 · SO-2031"
+            maxLength={80}
+          />
+        </label>
+        <label className="inv-field inv-field--full">
+          <span className="inv-field-label">Note</span>
+          <textarea
+            className="inv-textarea"
+            name="movement_note"
+            dir="auto"
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            placeholder="Reason for this correction"
+          />
+        </label>
+      </div>
+    </InvSheet>
+  );
+};
+
+function movementSignedLabel(kind: MovementKind, qty: number): string {
+  const sign = MOVEMENT_META[kind].direction === 'in' ? '+' : '−';
+  return `${sign}${formatQty(qty)}`;
+}
 
 // ---------------------------------------------------------------------------
 // QR label dialog: label preview, copy count and the printable A4 sheet

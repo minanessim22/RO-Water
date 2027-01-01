@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../store/AppContext.tsx';
 import { dateISO } from '../../domain/tz.ts';
+import { canEditRole } from '../../domain/roles.ts';
 import {
   EFFECTIVE_STATUS_META,
   MOVEMENT_META,
@@ -329,8 +330,8 @@ const TraceCard: React.FC<{
  */
 export const TracePage: React.FC<{ code: string }> = ({ code }) => {
   const { role, session } = useApp();
-  const staff = !!session && (role === 'viewer' || role === 'editor');
-  const canWrite = staff && role === 'editor';
+  const staff = !!session && !!role;
+  const canWrite = staff && canEditRole(role);
   const cleanCode = String(code ?? '').trim().toUpperCase();
   const base = appBase();
   const today = dateISO(Date.now());

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store/AppContext.tsx';
+import { roleBadgeLabel } from '../domain/roles.ts';
 import { ThemeToggle } from './ThemeToggle.tsx';
 
 interface NavItemProps {
@@ -198,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
               <small id="sideEmail">{userEmail}</small>
             </div>
             <span className="badge" id="roleBadge">
-              {role === 'editor' ? 'Editor' : 'Viewer'}
+              {roleBadgeLabel(role)}
             </span>
           </div>
           <button

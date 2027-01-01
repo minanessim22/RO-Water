@@ -2668,3 +2668,22 @@ dialog.inv-dialog {
     text-transform: uppercase;
   }
 }
+
+/* Administrator overrides: per-row movement actions in the ledger */
+.inv-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.inv-trace-btn.is-danger {
+  border-color: color-mix(in srgb, var(--bad-text) 45%, var(--border-subtle));
+  background: var(--bad-fill);
+  color: var(--bad-text);
+}
+
+.inv-trace-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
