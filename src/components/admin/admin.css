@@ -776,6 +776,112 @@
   .adm-role-grid {
     grid-template-columns: 1fr;
   }
+
+  /* Phone: each account becomes a card instead of a horizontally scrolling row. */
+  .adm-table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .adm-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .adm-table thead {
+    display: none;
+  }
+
+  .adm-table tbody {
+    display: block;
+  }
+
+  .adm-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 0.6rem;
+    margin-bottom: 0.55rem;
+    padding: 0.72rem 0.68rem 0.78rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.85rem;
+    background: var(--surface-2);
+  }
+
+  .adm-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .adm-table tbody tr.is-self {
+    background: color-mix(in srgb, var(--surface-hi) 42%, var(--surface-2));
+  }
+
+  .adm-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  .adm-table tbody tr.is-self td {
+    background: transparent;
+  }
+
+  .adm-table tbody td:nth-child(1) {
+    grid-column: 1 / -1;
+    padding-bottom: 0.15rem;
+  }
+
+  .adm-table tbody td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .adm-table tbody td:nth-child(2)::before {
+    content: 'Role';
+    display: block;
+    margin-bottom: 0.22rem;
+    color: var(--text-tertiary);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .adm-table tbody td:nth-child(3) {
+    grid-column: 1 / 2;
+    justify-self: start;
+  }
+
+  .adm-table tbody td:nth-child(3)::before {
+    content: 'Timesheet';
+    display: block;
+    margin-bottom: 0.1rem;
+    color: var(--text-tertiary);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .adm-table tbody td:nth-child(3) .adm-check {
+    min-height: 2.1rem;
+  }
+
+  .adm-table .adm-actions {
+    grid-column: 2 / 3;
+    width: auto;
+    align-self: end;
+    justify-self: end;
+    padding-bottom: 0.1rem;
+  }
+
+  .adm-table .adm-select {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

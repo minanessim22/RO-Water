@@ -47,13 +47,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     no test rows retained).
   - **Tests/QA** — new `src/domain/roles.ts` + `tests/domain/roles.test.ts`
     (6 tests) and a negative-balance error test; suite now **271 tests / 47
-    suites**. New headless-Chrome Administrator QA passed **45/45** (admin Home
+    suites**. New headless-Chrome Administrator QA passed **51/51** (admin Home
     and sidebar badge, Users & access list/KPIs/search/role + timesheet save,
     own-row lock and last-admin error mapping, batch identity correction,
     movement edit/delete with live balance recalculation, negative-balance
-    rejection, editor and viewer hiding of admin controls, 0 unexpected console
-    errors); regressions: Trace 22/22, QR 24/24, Inventory 48/48, Home 26/26,
-    Forms 48/48.
+    rejection, editor and viewer hiding of admin controls, plus 390px phone /
+    dark-theme checks where account rows become cards and the override dialog
+    fits the viewport; 0 unexpected console errors); regressions: Trace 22/22,
+    QR 24/24, Inventory 48/48, Home 26/26, Forms 48/48.
 - **Factory operations home, sidebar-free**: the app opens on a polished
   **Home** view after sign-in (`view = 'home'`) with a water-inspired hero
   showing the user's name, Cairo date, access level and offline status. A bento
